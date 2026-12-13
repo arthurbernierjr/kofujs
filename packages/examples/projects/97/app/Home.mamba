@@ -1,0 +1,51 @@
+grab {main, section, div, p, h1, h2, button} from 'kofujs/view'
+grab {Studio, toggle} from './studio'
+
+library = [
+  {name: 'Patterns in sound', tags: ['Audio', 'Design']}
+  {name: 'Field recordings', tags: ['Audio', 'Nature']}
+  {name: 'Botanical prints', tags: ['Nature', 'Design']}
+  {name: 'Night garden', tags: ['Nature']}
+]
+blueprint Home inheritsFrom Studio
+  state: -> {tags: ['Design'], done: []}
+  komponentDidMount: -> @setState done: @restore 'completed', []
+
+  card: (match) =>
+    {name, reasons} = match
+    finish = =>
+      done = @state.done.concat([name])
+      if @persist 'completed', done
+        @setState {done}
+    section {key: name}, ->
+      h2 name
+      p 'Matches ' + reasons.join(' + ')
+      button {onclick: finish, 'aria-label': 'Finish ' + name}, 'Complete'
+
+  present: ->
+    tags = @state.tags
+    done = @state.done
+    tag = (name) =>
+      click = => @setState tags: toggle tags, name
+      button {onclick: click, 'aria-pressed': tags.includes(name)}, name
+    rank = (item) ->
+      reasons = _.filter item.tags, (label) -> tags.includes label
+      {name: item.name, reasons}
+    keep = (item) -> item.reasons.length and not done.includes(item.name)
+    rows = _.filter _.map(library, rank), keep
+    rows.sort (a, b) -> b.reasons.length - a.reasons.length
+    reset = =>
+      if @persist 'completed', []
+        @setState done: []
+    main =>
+      @brand "Recommendations", "97"
+      h1 'For your queue'
+      p 'Choose interests to rank unfinished lessons.'
+      div '.row', -> tag name forEvery name in ['Design', 'Audio', 'Nature']
+      div '.grid', => @card item forEvery item in rows
+      unless rows.length
+        p 'No matching lessons left.'
+      button {onclick: reset}, "Reset completed (#{done.length})"
+      @notice()
+
+share {Home}

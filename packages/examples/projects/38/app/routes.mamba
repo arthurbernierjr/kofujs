@@ -1,0 +1,5 @@
+grab {route} from 'kofujs/router'
+grab {seating} from '../api/cinema.server'
+grab {Home} from './Home'
+routes = [route '/', Home, {loader: seating}]
+share {routes}

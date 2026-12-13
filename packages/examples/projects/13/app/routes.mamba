@@ -1,0 +1,9 @@
+grab {route} from 'kofujs/router'
+grab {resolveLink} from '../api/links.server'
+grab {Home} from './Home'
+routes = [
+  route '/', Home
+  route '/s/:slug', Home, {loader: resolveLink}
+  route '/guides/:topic', Home
+]
+share {routes}

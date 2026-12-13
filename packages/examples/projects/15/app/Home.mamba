@@ -1,0 +1,89 @@
+grab {main, section, div, form, p, h1, h2, button, span, pre} from 'kofujs/view'
+grab {Studio, toggle} from './studio'
+
+samples = [
+  {id: 'a', title: 'Filter a menu', tags: ['mamba', 'loops'], source: "serve = (foods) ->\n  present food forEvery food in foods when food isnt 'lettuce'\n"}
+  {id: 'b', title: 'Count open tasks', tags: ['mamba', 'data'], source: "countOpen = (tasks) ->\n  active = (task) -> not task.done\n  _.filter(tasks, active).length"}
+  {id: 'c', title: 'Work queue', tags: ['loops', 'data'], source: "drain = (queue) ->\n  while queue.length\n    present queue.shift()"}
+]
+
+blank = -> {title: '', tags: '', source: '', editing: '', selected: [], search: '', notice: ''}
+
+blueprint Home inheritsFrom Studio
+  state: -> Object.assign blank(), {items: samples}
+  komponentDidMount: -> @setState items: @restore 'snippets', samples
+
+  save: (event) =>
+    event.preventDefault()
+    title = @state.title.trim()
+    source = @state.source
+    normalize = (word) -> word.trim().toLowerCase()
+    tags = _.uniq _.filter(_.map(@state.tags.split(','), normalize), Boolean)
+    unless title and tags.length and source.trim()
+      return @setState notice: 'Add a title, a tag and code.'
+    id = @state.editing or crypto.randomUUID()
+    keep = (row) -> row.id isnt id
+    items = [{id, title, tags, source}].concat _.filter(@state.items, keep)
+    if @persist 'snippets', items
+      @setState Object.assign blank(), {items, notice: 'Snippet saved'}
+
+  copy: (item) =>
+    attempt
+      waitForIt navigator.clipboard.writeText item.source
+      @setState notice: "Copied #{item.title}"
+    onFail error
+      @setState notice: 'Clipboard blocked. Select the code and copy it manually.'
+
+  card: (item) =>
+    edit = => @setState {editing: item.id, title: item.title, tags: item.tags.join(', '), source: item.source}
+    remove = =>
+      rows = _.filter @state.items, (row) -> row.id isnt item.id
+      if @persist 'snippets', rows
+        @setState Object.assign blank(), {items: rows, notice: 'Removed'}
+    copy = => @copy item
+    section {key: item.id}, ->
+      div '.bar', ->
+        h2 item.title
+        span '.eyebrow', item.tags.join ' / '
+      pre item.source
+      div '.row', ->
+        button '.primary', {onclick: copy}, 'Copy code'
+        button {onclick: edit}, 'Edit'
+        button {onclick: remove}, 'Delete'
+
+  tag: (name) =>
+    selected = @state.selected
+    flip = => @setState selected: toggle selected, name
+    button {key: name, onclick: flip, 'aria-pressed': selected.includes(name)}, name
+
+  present: ->
+    items = @state.items
+    names = _.uniq _.flatten _.pluck(items, 'tags')
+    term = @state.search.trim().toLowerCase()
+    matches = (row) =>
+      includes = (name) -> row.tags.includes name
+      @state.selected.every(includes) and (row.title + ' ' + row.source).toLowerCase().includes(term)
+    results = _.filter items, matches
+    cancel = => @setState blank()
+    main =>
+      @brand "Snippet manager", "15"
+      h1 'Code shelf'
+      div '.split', =>
+        form {onsubmit: @save}, =>
+          h2 if @state.editing then 'Edit snippet' otherwise 'New snippet'
+          @field 'title', 'Title', {placeholder: 'Name this snippet'}
+          @field 'tags', 'Tags', {placeholder: 'mamba, data'}
+          @field 'source', 'Code', {rows: 7, spellcheck: 'false'}
+          div '.row', =>
+            button '.primary', {type: 'submit'}, 'Save snippet'
+            if @state.editing
+              button {type: 'button', onclick: cancel}, 'Cancel'
+        div =>
+          @field 'search', 'Search library', {placeholder: 'Search titles and code'}
+          div '.row', => @tag name forEvery name in names
+          @notice()
+          if results.length is 0
+            p 'No matches. Try removing a tag.'
+          @card item forEvery item in results
+
+share {Home}

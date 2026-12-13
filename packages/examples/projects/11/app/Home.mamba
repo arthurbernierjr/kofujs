@@ -1,0 +1,78 @@
+grab {main, section, div, h1, input, button, span, label, textarea, img} from 'kofujs/view'
+grab {Studio, download} from './studio'
+
+blueprint Home inheritsFrom Studio
+  state: -> {text: 'A quiet morning\nabove the clouds', picture: '', tone: '#fff2c7'}
+  komponentDidMount: ->
+    @canvas = document.createElement 'canvas'
+    @canvas.width = 900
+    @canvas.height = 900
+    @draw()
+
+  draw: =>
+    ctx = @canvas.getContext '2d'
+    sky = ctx.createLinearGradient 0, 0, 0, 900
+    sky.addColorStop 0, '#292843'
+    sky.addColorStop 1, '#efa265'
+    ctx.fillStyle = sky
+    ctx.fillRect 0, 0, 900, 900
+    ctx.fillStyle = '#ffd790'
+    ctx.beginPath()
+    ctx.arc 630, 245, 130, 0, Math.PI * 2
+    ctx.fill()
+    if @photo
+      scale = Math.max 900 / @photo.width, 900 / @photo.height
+      w = @photo.width * scale
+      h = @photo.height * scale
+      ctx.drawImage @photo, (900 - w) / 2, (900 - h) / 2, w, h
+    lines = @state.text.split '\n'
+    ctx.font = 'bold 60px sans-serif'
+    ctx.fillStyle = @state.tone
+    ctx.shadowColor = '#15111d'
+    ctx.shadowBlur = 14
+    ctx.textBaseline = 'middle'
+    height = Math.min 84, 770 / lines.length
+    ctx.font = "bold #{Math.floor(height * 0.72)}px sans-serif"
+    paint = (line, i) -> ctx.fillText line, 54, 835 - (lines.length - 1 - i) * height, 792
+    _.each lines, paint
+    ctx.shadowBlur = 0
+    @setState picture: @canvas.toDataURL 'image/png'
+
+  change: (event) =>
+    text = event.target.value
+    if text.split('\n').length > 10
+      return @setState notice: 'Use up to ten lines.'
+    @setState {text, notice: ''}
+    @draw()
+
+  choose: (event) =>
+    file = event.target.files[0]
+    unless file
+      return
+    attempt
+      photo = waitForIt createImageBitmap file
+      @photo?.close()
+      @photo = photo
+      @draw()
+    onFail error
+      @setState notice: 'Choose a readable image.'
+
+  komponentWillUnmount: -> @photo?.close()
+  save: => @canvas.toBlob (blob) -> download 'caption.png', blob
+  present: ->
+    main =>
+      @brand "Caption editor", "11"
+      h1 'Picture this'
+      div '.split', =>
+        section =>
+          label =>
+            span 'Background'
+            input {type: 'file', accept: 'image/png,image/jpeg', onchange: @choose}
+          label =>
+            span 'Caption'
+            textarea {value: @state.text, rows: 6, oninput: @change}
+          button '.primary', {onclick: @save}, 'Download PNG'
+          @notice()
+        img {alt: 'Caption preview', src: @state.picture or missing}
+
+share {Home}

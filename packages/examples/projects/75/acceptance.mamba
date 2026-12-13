@@ -1,0 +1,26 @@
+grab assert from 'node:assert/strict'
+
+check = (page) ->
+  control = (name) -> page.getByRole 'button', {name, exact: yes}
+  click = (name) -> control(name).click()
+  see = (text) -> page.getByText(text, {exact: yes}).waitFor()
+  current = -> page.locator('section h2').textContent()
+  waitForIt click 'Play'
+  waitForIt see 'Playing'
+  waitForIt click 'Shuffle remaining'
+  played = [waitForIt current()]
+  forEvery turn in [1..3]
+    waitForIt click 'Next'
+    played.push waitForIt current()
+    waitForIt click 'Shuffle remaining'
+  assert.equal (make Set played).size, 4
+  assert.ok waitForIt control('Next').isDisabled()
+  waitForIt click 'Previous'
+  assert.equal (waitForIt current()), played[2]
+  waitForIt click 'Next'
+  assert.equal (waitForIt current()), played[3]
+  waitForIt page.setViewportSize {width: 360, height: 800}
+  fits = -> document.documentElement.scrollWidth <= window.innerWidth
+  assert.ok waitForIt page.evaluate fits
+
+share {check}

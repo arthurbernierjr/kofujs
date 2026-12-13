@@ -1,0 +1,17 @@
+grab express from 'express'
+grab {serve, anonymousViewer} from 'kofujs/server'
+grab {routes} from './app/routes'
+
+port = Number process.env.PORT
+unless Number.isInteger(port) and port > 0 and port <= 65535
+  panic 'Set a valid PORT.'
+
+app = express()
+app.disable 'x-powered-by'
+context = (request) ->
+  viewer: anonymousViewer request
+app.use serve {routes, context}
+server = app.listen port, '127.0.0.1'
+stop = -> server.close()
+process.once 'SIGINT', stop
+process.once 'SIGTERM', stop

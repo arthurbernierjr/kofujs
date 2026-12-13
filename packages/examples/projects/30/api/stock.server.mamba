@@ -1,0 +1,15 @@
+grab {serverFn, problem} from 'kofujs/server'
+stock = {balance: 12, log: []}
+readStock = serverFn -> stock
+change = serverFn (delta) ->
+  unless Number.isSafeInteger(delta) and delta and Math.abs(delta) <= 99999
+    panic problem 400, 'Invalid quantity'
+  balance = stock.balance + delta
+  if balance < 0
+    panic problem 409, 'Insufficient stock'
+  unless Number.isSafeInteger balance
+    panic problem 409, 'Capacity reached'
+  line = if delta > 0 then "Received #{delta}" otherwise "Withdrew #{-delta}"
+  stock = {balance, log: [line].concat(stock.log).slice(0, 10)}
+  stock
+share {readStock, change}

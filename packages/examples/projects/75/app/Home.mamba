@@ -1,0 +1,86 @@
+grab {main, aside, section, div, p, h1, h2, button} from 'kofujs/view'
+grab {Studio} from './studio'
+
+tracks = [
+  {title: 'First light', notes: [262, 330, 392, 523, 392, 330]}
+  {title: 'Copper wire', notes: [220, 330, 440, 392, 330, 247]}
+  {title: 'Blue hour', notes: [294, 349, 440, 523, 587, 440]}
+  {title: 'Skyline', notes: [392, 494, 587, 494, 440, 392]}
+]
+
+blueprint Home inheritsFrom Studio
+  state: -> {track: tracks[0], queue: tracks.slice(1), history: [], playing: no}
+  stop: =>
+    @audio?.close()
+    @audio = nothing
+
+  komponentWillUnmount: -> @stop()
+
+  play: =>
+    @stop()
+    ctx = make AudioContext()
+    @audio = ctx
+    @setState playing: yes
+    notes = @state.track.notes
+    note = (frequency, i) =>
+      osc = ctx.createOscillator()
+      gain = ctx.createGain()
+      time = ctx.currentTime + i * 0.45
+      osc.frequency.value = frequency
+      gain.gain.setValueAtTime 0, time
+      gain.gain.linearRampToValueAtTime 0.16, time + 0.03
+      gain.gain.exponentialRampToValueAtTime 0.001, time + 0.4
+      osc.connect(gain).connect ctx.destination
+      if i is notes.length - 1
+        osc.onended = =>
+          if ctx is @audio
+            @stop()
+            @setState playing: no
+      osc.start time
+      osc.stop time + 0.44
+    _.each notes, note
+
+  shuffle: =>
+    queue = @state.queue.slice()
+    i = queue.length
+    while i > 1
+      j = Math.floor Math.random() * i
+      i -= 1
+      temp = queue[i]
+      queue[i] = queue[j]
+      queue[j] = temp
+    @setState {queue}
+
+  next: =>
+    queue = @state.queue.slice()
+    if queue.length
+      @stop()
+      history = @state.history.concat([@state.track])
+      @setState {track: queue.shift(), queue, history, playing: no}
+
+  back: =>
+    history = @state.history.slice()
+    if history.length
+      @stop()
+      queue = [@state.track].concat @state.queue
+      @setState {track: history.pop(), history, queue, playing: no}
+
+  present: ->
+    main =>
+      @brand "Music queue", "75"
+      h1 'Pocket radio'
+      div '.split', =>
+        section =>
+          div '.disc'
+          p '.eyebrow', 'Now selected'
+          h2 @state.track.title
+          div '.row', =>
+            button {onclick: @back, disabled: @state.history.length is 0}, 'Previous'
+            button '.primary', {onclick: @play, disabled: @state.playing}, if @state.playing then 'Playing' otherwise 'Play'
+            button {onclick: @next, disabled: @state.queue.length is 0}, 'Next'
+        aside =>
+          h2 'Up next'
+          div '.line', {key: track.title}, track.title forEvery track in @state.queue
+          button {onclick: @shuffle}, 'Shuffle remaining'
+
+share {Home}

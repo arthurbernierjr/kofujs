@@ -1,0 +1,17 @@
+grab {serverFn, problem} from 'kofujs/server'
+seats = 'A1 A2 A3 A4 B1 B2 B3 B4 C1 C2 C3 C4'.split ' '
+owners = make Map()
+layout = (viewer) ->
+  show = (id) ->
+    owner = owners.get id
+    [id, if owner is viewer then 'Mine' otherwise if owner then 'Taken' otherwise '']
+  Object.fromEntries _.map(seats, show)
+seating = serverFn (data, context) -> layout context.viewer
+book = serverFn (id, context) ->
+  unless seats.includes id
+    panic problem 400, 'Invalid seat'
+  if owners.has id
+    panic problem 409, 'Already reserved'
+  owners.set id, context.viewer
+  layout context.viewer
+share {book, seating}

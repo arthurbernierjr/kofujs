@@ -1,0 +1,36 @@
+grab assert from 'node:assert/strict'
+
+check = (page) ->
+  control = (name) -> page.getByRole 'button', {name, exact: yes}
+  click = (name) -> control(name).click()
+  see = (text) -> page.getByText(text, {exact: yes}).waitFor()
+  field = (name) -> page.getByLabel name, {exact: yes}
+  fill = (name, value) -> field(name).fill value
+  waitForIt see '$63.00'
+  waitForIt click 'Move Rail pass'
+  waitForIt page.locator('section').getByText('Studio', {exact: yes}).first().click()
+  waitForIt see 'Moved Rail pass to Studio'
+  waitForIt see '$63.00'
+  waitForIt see '$44.55'
+  waitForIt see '$0.00'
+  waitForIt fill 'Description', 'Supplies'
+  waitForIt fill 'Amount', '0.009'
+  waitForIt click 'Add expense'
+  waitForIt see 'Enter a description and a positive amount with at most two decimals.'
+  waitForIt fill 'Amount', '0.10'
+  waitForIt click 'Add expense'
+  waitForIt see '$63.10'
+  waitForIt fill 'Description', 'Supplies'
+  waitForIt fill 'Amount', '0.20'
+  waitForIt click 'Add expense'
+  waitForIt page.reload()
+  waitForIt see '$63.30'
+  waitForIt see '$44.55'
+  waitForIt control('Move Supplies').first().click()
+  waitForIt click 'Delete expense'
+  waitForIt see '$63.10'
+  waitForIt page.setViewportSize {width: 360, height: 800}
+  fits = -> document.documentElement.scrollWidth <= window.innerWidth
+  assert.ok waitForIt page.evaluate fits
+
+share {check}

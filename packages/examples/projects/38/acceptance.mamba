@@ -1,0 +1,28 @@
+grab assert from 'node:assert/strict'
+
+check = (page) ->
+  control = (name) -> page.getByRole 'button', {name, exact: yes}
+  click = (name) -> control(name).click()
+  other = waitForIt page.context().browser().newPage()
+  attempt
+    waitForIt other.goto page.url()
+    results = []
+    observe = (res) ->
+      if res.url().endsWith 'cinema.book'
+        results.push res.status()
+    page.on 'response', observe
+    other.on 'response', observe
+    waitForIt Promise.all [click('B2'), other.getByText('B2').click()]
+    read = (tab) ->
+      waitForIt tab.getByText(/Receipt|Already reserved/).waitFor()
+      tab.getByRole('status').textContent()
+    notes = waitForIt Promise.all [read(page), read(other)]
+    assert.deepEqual results.sort(), [200, 409]
+    assert.deepEqual notes.sort(), ['Already reserved', 'Receipt · Seat B2']
+  regardless
+    waitForIt other.close()
+  waitForIt page.setViewportSize {width: 360, height: 800}
+  fits = -> document.documentElement.scrollWidth <= window.innerWidth
+  assert.ok waitForIt page.evaluate fits
+
+share {check}

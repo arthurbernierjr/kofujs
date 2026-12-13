@@ -1,0 +1,8 @@
+grab {route} from 'kofujs/router'
+grab {Home} from './Home'
+search = {genre: String}
+routes = [
+  route '/', Home, {name: 'shelf', search}
+  route '/books/:id', Home, {name: 'book', params: {id: String}, search}
+]
+share {routes}

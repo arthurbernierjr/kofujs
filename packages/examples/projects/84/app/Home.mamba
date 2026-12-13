@@ -1,0 +1,52 @@
+grab {main, section, div, form, p, h1, h2, input, button} from 'kofujs/view'
+grab {Studio} from './studio'
+
+stages = ['Backlog', 'Working', 'Done']
+seed = [{id: 'a', title: 'Test signup', stage: 0}, {id: 'b', title: 'Design forms', stage: 1}]
+blueprint Home inheritsFrom Studio
+  state: -> {cards: seed, title: ''}
+  komponentDidMount: -> @setState cards: @restore 'board', seed
+  add: (event) =>
+    event.preventDefault()
+    title = @state.title.trim()
+    if title
+      cards = @state.cards.concat([{id: crypto.randomUUID(), title, stage: 0}])
+      if @persist 'board', cards
+        @setState {cards, title: ''}
+
+  update: (card, patch) =>
+    replace = (row) -> if row.id is card.id then Object.assign({}, row, patch) otherwise row
+    cards = _.map @state.cards, replace
+    if @persist 'board', cards
+      @setState {cards}
+
+  card: (card) =>
+    edit = (event) => @update card, {title: event.target.value}
+    move = (step) =>
+      stage = card.stage + step
+      if stage >= 0 and stage < stages.length
+        @update card, {stage}
+    stroke = (event) ->
+      if event.altKey and event.key in ['ArrowRight', 'ArrowLeft']
+        event.preventDefault()
+        move (if event.key is 'ArrowRight' then 1 otherwise -1)
+    section {key: card.id, style: "grid-column:#{card.stage + 1}"}, ->
+      input {value: card.title, oninput: edit, onkeydown: stroke, 'aria-label': 'Task ' + card.id}
+      div '.row', ->
+        button {onclick: (-> move -1), disabled: card.stage is 0}, 'Left'
+        button {onclick: (-> move 1), disabled: card.stage is 2}, 'Right'
+      p stages[card.stage]
+  present: ->
+    main =>
+      @brand "Kanban board", "84"
+      h1 'Project board'
+      p 'Edit a title in place. Use Alt and the arrow keys to move the card.'
+      form {onsubmit: @add}, =>
+        @field 'title', 'New task'
+        button '.primary', 'Add task'
+      div '.board', =>
+        h2 title forEvery title in stages
+        @card card forEvery card in @state.cards
+      @notice()
+
+share {Home}

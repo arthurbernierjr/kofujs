@@ -67,7 +67,7 @@ Goat Cafe, Todo, the docs and the starters are separate checks. Each numbered ap
 | 23 | Map explorer | Zoom and regroup points while preserving the sum of the cluster counts. |
 | 75 | Music queue | Shuffle a full queue without repeats and restore the previous track. |
 
-Start with local state and forms. Use the bookstore to drive router work and weather to drive cache races. Add persistence and contested writes before offline, live and collaborative workflows. The [catalog](examples/projects/catalog.json) drives the test runner. Add source under `examples/projects/<id>/app` and a matching `acceptance.mamba` exporting `check(page)`. The [quiz](examples/projects/02) shows the contract.
+[Run a preview or a selection of tests](examples/projects/README.md). The [catalog](examples/projects/catalog.json) drives the test runner. Every listed project must build and pass its own `acceptance.mamba` test. The browser checks use fictional data and local services. See the application guide for persistence limits.
 
 ## Run the checks
 

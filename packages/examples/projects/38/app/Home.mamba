@@ -1,0 +1,33 @@
+grab {main, section, div, p, h1, button} from 'kofujs/view'
+grab {Studio} from './studio'
+grab {book, seating} from '../api/cinema.server'
+
+blueprint Home inheritsFrom Studio
+  state: -> {held: @props.data, busy: no}
+  reserve: (seat) =>
+    @setState busy: yes
+    attempt
+      held = waitForIt book seat
+      @setState {held, notice: "Receipt · Seat #{seat}"}
+    onFail error
+      @setState {notice: error.message}
+      @setState held: waitForIt seating()
+    regardless
+      @setState busy: no
+
+  seat: (seat) =>
+    status = @state.held[seat]
+    choose = => @reserve seat
+    button {key: seat, disabled: @state.busy or Boolean(status), onclick: choose, 'aria-pressed': status is 'Mine'}, status or seat
+
+  present: ->
+    main =>
+      @brand "Cinema seats", "38"
+      h1 'The last showing'
+      p 'Studio 1 · 7 PM · Choose a seat to reserve it.'
+      section =>
+        p '.screen', 'SCREEN'
+        div '.seats', => @seat seat forEvery seat in Object.keys(@state.held)
+        @notice()
+
+share {Home}

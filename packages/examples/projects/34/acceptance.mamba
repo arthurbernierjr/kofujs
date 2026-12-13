@@ -1,0 +1,31 @@
+grab assert from 'node:assert/strict'
+
+check = (page) ->
+  control = (name) -> page.getByRole 'button', {name, exact: yes}
+  click = (name) -> control(name).click()
+  see = (text) -> page.getByText(text, {exact: yes}).waitFor()
+  field = (name) -> page.getByLabel name, {exact: yes}
+  fill = (name, value) -> field(name).fill value
+  peer = waitForIt page.context().browser().newPage()
+  attempt
+    waitForIt peer.goto page.url()
+    waitForIt see 'Connected'
+    waitForIt fill 'Message', 'One'
+    waitForIt click 'Send'
+    waitForIt peer.getByText('One').waitFor()
+    forEvery word in ['Two', 'Three']
+      opened = page.waitForResponse '**/stream'
+      waitForIt click 'Reconnect'
+      waitForIt opened
+      waitForIt see 'Connected'
+      waitForIt peer.getByLabel('Message').fill word
+      waitForIt peer.getByText('Send').click()
+      waitForIt see word
+    assert.deepEqual (waitForIt page.locator('.line div').allTextContents()), ['One', 'Two', 'Three']
+  regardless
+    waitForIt peer.close()
+  waitForIt page.setViewportSize {width: 360, height: 800}
+  fits = -> document.documentElement.scrollWidth <= window.innerWidth
+  assert.ok waitForIt page.evaluate fits
+
+share {check}

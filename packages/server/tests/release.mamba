@@ -91,8 +91,9 @@ visit = (cwd, browser, env, check) ->
     assert.equal response.status(), 200
     waitForIt check page
     assert.deepEqual errors, []
-    waitForIt page.close()
   regardless
+    if page
+      waitForIt page.close()
     waitForIt stop child
 
 starters = (base, files, browser, env) ->
@@ -176,29 +177,47 @@ workshops = (base, files, browser, env) ->
 
 # Each project overlays a fresh, generated app with its own source and
 # browser assertions. The two starters always remain minimal.
-projects = (base, browser, env) ->
-  catalog = require '../../examples/projects/catalog.json'
-  ids = make Set()
+catalog = require '../../examples/projects/catalog.json'
+
+prepare = (base, id) ->
+  assert.ok catalog.some((row) -> row[0] is id)
+  src = path.resolve '../examples/projects', id
   version = JSON.parse(read('package.json')).version
+  dest = "project-#{id}"
+  args = ['exec', '--yes', "--package=./create-kofujs-app-#{version}.tgz", '--', 'create-kofujs-app', dest, '--template', 'basic', '--local', '.']
+  run base, args
+  cwd = path.join base, dest
+  if id isnt '02'
+    cpSync '../examples/projects/common', path.join(cwd, 'app'), {recursive: yes}
+  forEvery entry in ['app', 'api', 'shared', 'database', 'main.mamba', 'client.mamba']
+    input = path.join src, entry
+    if existsSync input
+      cpSync input, path.join(cwd, entry), {recursive: yes}
+  install cwd
+  cwd
+
+projects = (base, browser, env, selected = []) ->
+  ids = make Set()
+  failures = []
   forEvery [id, name] in catalog
     assert.match id, /^[0-9]{2}$/
     assert.ok not ids.has(id)
     ids.add id
+    if selected.length and not selected.includes(id)
+      keepGoing
     src = path.resolve '../examples/projects', id
-    if existsSync src
-      dest = "project-#{id}"
-      args = ['exec', '--yes', "--package=./create-kofujs-app-#{version}.tgz", '--', 'create-kofujs-app', dest, '--template', 'basic', '--local', '.']
-      run base, args
-      cwd = path.join base, dest
-      forEvery entry in ['app', 'api', 'shared', 'database', 'main.mamba', 'client.mamba']
-        input = path.join src, entry
-        if existsSync input
-          cpSync input, path.join(cwd, entry), {recursive: yes}
-      install cwd
+    assert.ok existsSync(src), "Missing project #{id}"
+    attempt
+      cwd = prepare base, id
       {check} = require path.join(src, 'acceptance.mamba')
       waitForIt visit cwd, browser, env, check
       present "Passed ##{id} #{name}"
+    onFail error
+      failures.push id
+      complain "Failed ##{id} #{name}", error
+  assert.deepEqual failures, []
   assert.equal ids.size, 20
+  assert.ok ids.has(id) forEvery id in selected
 
 release = (browser, env, production, unified = no) ->
   base = mkdtempSync path.join(tmpdir(), 'kofu-release-')
@@ -224,4 +243,4 @@ release = (browser, env, production, unified = no) ->
   regardless
     rmSync base, {recursive: yes, force: yes}
 
-share {release}
+share {release, prepare, projects}

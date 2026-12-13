@@ -1,0 +1,28 @@
+grab assert from 'node:assert/strict'
+
+check = (page) ->
+  control = (name) -> page.getByRole 'button', {name, exact: yes}
+  click = (name) -> control(name).click()
+  see = (text) -> page.getByText(text, {exact: yes}).waitFor()
+  other = waitForIt page.context().browser().newPage()
+  attempt
+    waitForIt other.goto page.url()
+    waitForIt page.context().setOffline yes
+    waitForIt see 'Offline'
+    waitForIt click 'Order a print'
+    waitForIt see 'Pending: 1'
+    waitForIt other.getByText('Order a print').click()
+    waitForIt other.getByText('Order confirmed').waitFor()
+    waitForIt page.context().setOffline no
+    waitForIt see 'Sold out. Order declined.'
+    waitForIt see 'Pending: 0'
+    waitForIt page.reload()
+    waitForIt see 'Last known stock: 0'
+    waitForIt see 'Pending: 0'
+  regardless
+    waitForIt other.close()
+  waitForIt page.setViewportSize {width: 360, height: 800}
+  fits = -> document.documentElement.scrollWidth <= window.innerWidth
+  assert.ok waitForIt page.evaluate fits
+
+share {check}

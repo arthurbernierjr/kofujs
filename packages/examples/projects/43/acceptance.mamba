@@ -1,0 +1,30 @@
+grab assert from 'node:assert/strict'
+
+check = (page) ->
+  control = (name) -> page.getByRole 'button', {name, exact: yes}
+  click = (name) -> control(name).click()
+  see = (text) -> page.getByText(text, {exact: yes}).waitFor()
+  field = (name) -> page.getByLabel name, {exact: yes}
+  fill = (name, value) -> field(name).fill value
+  waitForIt fill 'Item', 'Postcard'
+  waitForIt fill 'Unit price', '0.06'
+  waitForIt click 'Add line'
+  waitForIt fill 'Item', 'Stamp'
+  waitForIt fill 'Unit price', '0.06'
+  waitForIt click 'Add line'
+  waitForIt fill 'Item', 'Poster'
+  waitForIt fill 'Units', '3'
+  waitForIt fill 'Unit price', '1.99'
+  waitForIt click 'Add line'
+  waitForIt see 'Total $6.58'
+  waitForIt see 'Subtotal $6.09 · Tax $0.49'
+  waitForIt page.emulateMedia {media: 'print'}
+  assert.ok waitForIt page.getByText('Print').isHidden()
+  assert.equal (waitForIt page.locator('.line .bar strong').allTextContents()).join(','), '$0.06,$0.06,$6.46'
+  waitForIt see 'Total $6.58'
+  waitForIt page.emulateMedia {media: 'screen'}
+  waitForIt page.setViewportSize {width: 360, height: 800}
+  fits = -> document.documentElement.scrollWidth <= window.innerWidth
+  assert.ok waitForIt page.evaluate fits
+
+share {check}

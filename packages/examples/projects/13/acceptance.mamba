@@ -1,0 +1,25 @@
+grab assert from 'node:assert/strict'
+
+check = (page) ->
+  control = (name) -> page.getByRole 'button', {name, exact: yes}
+  click = (name) -> control(name).click()
+  see = (text) -> page.getByText(text, {exact: yes}).waitFor()
+  field = (name) -> page.getByLabel name, {exact: yes}
+  fill = (name, value) -> field(name).fill value
+  base = page.url()
+  waitForIt fill 'Alias', 'start'
+  waitForIt click 'Shorten'
+  waitForIt see '/s/start'
+  redirect = waitForIt page.request.get base + 's/start', {maxRedirects: 0}
+  assert.equal redirect.status(), 302
+  assert.equal redirect.headers().location, '/guides/kofu'
+  waitForIt page.getByText('/s/start').click()
+  waitForIt see 'Reading kofu'
+  assert.equal page.url(), base + 'guides/kofu'
+  response = waitForIt page.goto base + 's/unknown'
+  assert.equal response.status(), 404
+  waitForIt page.setViewportSize {width: 360, height: 800}
+  fits = -> document.documentElement.scrollWidth <= window.innerWidth
+  assert.ok waitForIt page.evaluate fits
+
+share {check}

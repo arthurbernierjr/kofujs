@@ -1,0 +1,40 @@
+grab {main, aside, section, div, h1, h2, span, strong} from 'kofujs/view'
+grab {Studio} from './studio'
+
+months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun']
+series = {Visits: [32, 55, 48, 70, 93, 82], Signups: [7, 12, 9, 21, 32, 26], Orders: [4, 8, 7, 13, 18, 11]}
+
+blueprint Home inheritsFrom Studio
+  state: -> {metric: 'Visits'}
+  choose: (metric) => @setState {metric}
+
+  present: ->
+    metric = @state.metric
+    data = series[metric]
+    total = _.reduce data, ((count, value) -> count + value), 0
+    peak = Math.max data...
+    bar = (value, i) ->
+      height = Math.round 175 * value / peak
+      div '.column', {key: months[i]}, ->
+        strong String value
+        div '.bar', {style: "height:#{height}px"}
+        span months[i]
+    row = (value, i) ->
+      div '.line.bar', {key: months[i], role: 'row'}, ->
+        span {role: 'rowheader'}, months[i]
+        strong {role: 'cell'}, String value
+    main =>
+      @brand "Data dashboard", "64"
+      h1 'Half-year report'
+      @choices Object.keys(series), metric, @choose
+      div '.split', ->
+        section ->
+          h2 {role: 'status'}, "#{metric} · #{total}"
+          div '.chart', -> bar value, i forEvery value, i in data
+        aside {role: 'table', 'aria-label': metric}, ->
+          row value, i forEvery value, i in data
+          div '.line.bar', {role: 'row'}, ->
+            span {role: 'rowheader'}, 'Total'
+            strong {role: 'cell'}, String total
+
+share {Home}

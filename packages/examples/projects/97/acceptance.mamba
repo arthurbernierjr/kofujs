@@ -1,0 +1,21 @@
+grab assert from 'node:assert/strict'
+
+check = (page) ->
+  control = (name) -> page.getByRole 'button', {name, exact: yes}
+  click = (name) -> control(name).click()
+  see = (text) -> page.getByText(text, {exact: yes}).waitFor()
+  waitForIt click 'Audio'
+  waitForIt see 'Matches Audio + Design'
+  assert.match (waitForIt page.locator('section').first().textContent()), /Patterns in sound/
+  waitForIt click 'Finish Patterns in sound'
+  waitForIt page.reload()
+  waitForIt see 'Reset completed (1)'
+  assert.equal (waitForIt page.getByText('Patterns in sound').count()), 0
+  waitForIt see 'Matches Design'
+  waitForIt click 'Reset completed (1)'
+  waitForIt see 'Patterns in sound'
+  waitForIt page.setViewportSize {width: 360, height: 800}
+  fits = -> document.documentElement.scrollWidth <= window.innerWidth
+  assert.ok waitForIt page.evaluate fits
+
+share {check}

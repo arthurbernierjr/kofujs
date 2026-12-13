@@ -1,0 +1,15 @@
+listeners = make Set()
+messages = []
+number = 0
+publish = (res) -> res.write 'data: ' + JSON.stringify(messages) + '\n\n'
+subscribe = (req, res) ->
+  res.writeHead 200, {'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no'}
+  listeners.add res
+  res.on 'close', -> listeners.delete res
+  publish res
+append = (name, text) ->
+  number += 1
+  messages = messages.concat([{id: number, text, name}]).slice -50
+  listeners.forEach publish
+  number
+share {subscribe, append}

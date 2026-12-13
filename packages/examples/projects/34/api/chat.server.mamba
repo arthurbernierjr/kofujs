@@ -1,0 +1,11 @@
+grab {serverFn, problem} from 'kofujs/server'
+grab {append} from '../shared/channel'
+grab {randomUUID} from 'node:crypto'
+names = make Map()
+send = serverFn (text, context) ->
+  unless typeof text is 'string' and text.trim() and text.length <= 300
+    panic problem 400, 'Invalid message.'
+  unless names.has context.viewer
+    names.set context.viewer, randomUUID().slice(0, 5)
+  append names.get(context.viewer), text.trim()
+share {send}

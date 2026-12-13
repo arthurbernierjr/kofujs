@@ -1,0 +1,5 @@
+grab {route} from 'kofujs/router'
+grab {stock} from '../api/orders.server'
+grab {Home} from './Home'
+routes = [route '/', Home, {loader: stock}]
+share {routes}

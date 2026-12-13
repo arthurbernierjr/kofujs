@@ -1,0 +1,20 @@
+grab assert from 'node:assert/strict'
+
+check = (page) ->
+  control = (name) -> page.getByRole 'button', {name, exact: yes}
+  click = (name) -> control(name).click()
+  counts = ->
+    labels = waitForIt page.locator('.marker').allTextContents()
+    assert.equal _.reduce(labels, ((sum, label) -> sum + Number(label)), 0), 9
+    labels.length
+  first = waitForIt counts()
+  assert.equal first, 4
+  waitForIt click 'Zoom in'
+  assert.ok (waitForIt counts()) > first
+  waitForIt click 'Zoom out'
+  assert.equal (waitForIt counts()), first
+  waitForIt page.setViewportSize {width: 360, height: 800}
+  fits = -> document.documentElement.scrollWidth <= window.innerWidth
+  assert.ok waitForIt page.evaluate fits
+
+share {check}

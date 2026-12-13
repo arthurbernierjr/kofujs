@@ -1,0 +1,63 @@
+grab {Komponent} from 'kofujs/core'
+grab {header, span, div, label, input, textarea, button, p} from 'kofujs/view'
+
+toggle = (list, item) ->
+  other = (value) -> value isnt item
+  if list.includes(item) then _.filter(list, other) otherwise list.concat([item])
+
+# Parse decimal text directly so no floating point multiplication touches the amount.
+cents = (raw :: String) ->
+  match = /^(\d{1,7})(?:\.(\d{1,2}))?$/.exec raw.trim()
+  unless match
+    return nothing
+  Number(match[1]) * 100 + Number((match[2] or '').padEnd(2, '0'))
+
+money = (amount :: Int) ->
+  dollars = Math.floor amount / 100
+  '$' + dollars.toLocaleString('en-US') + '.' + String(amount % 100).padStart(2, '0')
+
+download = (name, blob) ->
+  link = document.createElement 'a'
+  link.href = URL.createObjectURL blob
+  link.download = name
+  link.click()
+  revoke = -> URL.revokeObjectURL link.href
+  setTimeout revoke, 1000
+
+blueprint Studio inheritsFrom Komponent
+  brand: (title :: String, number :: String) ->
+    header ->
+      span '.wordmark', 'KOFU'
+      span '.product', title
+      span '.serial', "LAB / #{number}"
+
+  field: (key, title, options = {}) ->
+    edit = (event) => @setState {[key]: event.target.value, notice: ''}
+    attrs = Object.assign {value: @state[key], oninput: edit, 'aria-label': title}, options
+    label ->
+      span title
+      if options.rows then textarea attrs otherwise input attrs
+
+  choices: (items, current, change) ->
+    choice = (item) ->
+      selectItem = -> change item
+      button {key: item, type: 'button', onclick: selectItem, 'aria-pressed': current is item}, item
+    div '.row', -> choice item forEvery item in items
+
+  notice: -> p '.notice', {role: 'status'}, @state.notice or ''
+
+  persist: (key, value) ->
+    attempt
+      localStorage.setItem key, JSON.stringify(value)
+      yes
+    onFail error
+      @setState notice: 'Storage unavailable. Changes were not saved.'
+      no
+
+  restore: (key, fallback) ->
+    attempt
+      JSON.parse(localStorage.getItem(key)) orElse fallback
+    onFail error
+      fallback
+
+share {Studio, cents, money, toggle, download}

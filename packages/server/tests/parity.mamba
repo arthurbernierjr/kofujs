@@ -13,7 +13,10 @@ compare = (name) ->
 parity = ->
   folder = (dir) ->
     compare "#{dir}/#{file}" forEvery file in readdirSync(dir) when file.endsWith '.mamba'
-  forEvery dir in ['../examples/projects/02', '../examples/projects/02/app', '../examples/cafe', '../cli/src', '../create-kofu-app/src', '../examples/workshops', '../examples/workshops/app', '../examples/workshops/api']
+  projects = '../examples/projects'
+  files = readdirSync projects, {recursive: yes}
+  compare "#{projects}/#{file}" forEvery file in files when file.endsWith '.mamba'
+  forEvery dir in ['../examples/cafe', '../cli/src', '../create-kofu-app/src', '../examples/workshops', '../examples/workshops/app', '../examples/workshops/api']
     folder dir
   forEvery dir in ['common', 'basic/app', 'fullstack/app', 'fullstack/api']
     folder "../create-kofu-app/templates/#{dir}"

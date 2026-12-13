@@ -1,0 +1,27 @@
+grab assert from 'node:assert/strict'
+
+check = (page) ->
+  control = (name) -> page.getByRole 'button', {name, exact: yes}
+  click = (name) -> control(name).click()
+  see = (text) -> page.getByText(text, {exact: yes}).waitFor()
+  field = (name) -> page.getByLabel name, {exact: yes}
+  fill = (name, value) -> field(name).fill value
+  waitForIt fill 'Quantity', '13'
+  waitForIt click 'Withdraw'
+  waitForIt see 'Insufficient stock'
+  waitForIt page.reload()
+  waitForIt see '12 packs'
+  assert.equal (waitForIt page.locator('aside p').count()), 1
+  waitForIt fill 'Quantity', '12'
+  waitForIt click 'Withdraw'
+  waitForIt see '0 packs'
+  waitForIt click 'Withdraw'
+  waitForIt see 'Insufficient stock'
+  waitForIt click 'Receive'
+  waitForIt see '12 packs'
+  assert.equal (waitForIt page.locator('aside p').count()), 3
+  waitForIt page.setViewportSize {width: 360, height: 800}
+  fits = -> document.documentElement.scrollWidth <= window.innerWidth
+  assert.ok waitForIt page.evaluate fits
+
+share {check}

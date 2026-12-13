@@ -148,4 +148,4 @@ blueprint Router
     unless @options.queries
       @queries.clear()
 
-share {Router, route, matcher, redirect, QueryClient, createStore, derived, batch, collect}
+share {Router, route, matcher, local, redirect, QueryClient, createStore, derived, batch, collect}

@@ -1,0 +1,28 @@
+grab assert from 'node:assert/strict'
+
+check = (page) ->
+  control = (name) -> page.getByRole 'button', {name, exact: yes}
+  click = (name) -> control(name).click()
+  field = (name) -> page.getByLabel name, {exact: yes}
+  fill = (name, value) -> field(name).fill value
+  waitForIt fill 'Caption', 'First line\nMiddle line\nLast line'
+  pixels = ->
+    image = document.querySelector 'img'
+    waitForIt image.decode()
+    canvas = document.createElement 'canvas'
+    canvas.width = canvas.height = 900
+    ctx = canvas.getContext '2d'
+    ctx.drawImage image, 0, 0
+    hasInk = (y) -> ctx.getImageData(50, y, 600, 60).data.some (value, i) -> i % 4 is 2 and value > 170
+    [hasInk(637), hasInk(721), hasInk(805)]
+  assert.deepEqual (waitForIt page.evaluate pixels), [yes, yes, yes]
+  pending = page.waitForEvent 'download'
+  waitForIt click 'Download PNG'
+  file = waitForIt pending
+  content = require('node:fs').readFileSync waitForIt file.path()
+  assert.equal 'data:image/png;base64,' + content.toString('base64'), (waitForIt page.locator('img').getAttribute 'src')
+  waitForIt page.setViewportSize {width: 360, height: 800}
+  fits = -> document.documentElement.scrollWidth <= window.innerWidth
+  assert.ok waitForIt page.evaluate fits
+
+share {check}
