@@ -1,0 +1,13 @@
+grab {Komponent} from '@kofu/core'
+grab {route} from '@kofu/router'
+grab {main, span} from '@kofu/view'
+
+# Exactly 500 server-rendered elements inside the mount point.
+blueprint Panel inheritsFrom Komponent
+  present: ->
+    main =>
+      span "Item #{i}" forEvery i in [1..@props.data]
+
+loader = -> panic 'Hydration must reuse the transferred data.'
+routes = [route '/', Panel, {loader}]
+share {routes}

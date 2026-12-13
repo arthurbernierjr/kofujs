@@ -53,6 +53,14 @@ Validate inputs at runtime and check authorization on every action. Derive the v
 
 Run `npm run build`, then `npm start` with the runtime dependencies installed. Supply `PORT`, the exact browser origin in `KOFU_ORIGIN` and a persistent `KOFU_SESSION_KEY` generated from at least 32 random bytes. Use HTTPS away from loopback. Keep configuration, server code, the asset manifest and source maps private. The example server listens on loopback.
 
+### Serving requests
+
+Use `listen app, port` from the server module for a loopback HTTP server behind your proxy. It allows 10 seconds for headers, 30 seconds to receive the request and 5 seconds of idle keep-alive. It limits each connection to 1,000 requests. On SIGINT or SIGTERM it stops accepting connections and gives open HTTP responses 10 seconds to finish. Use `listen app, port, {graceMs: 15000}` to change that window. Call `server.shutdown()` for the same behavior in code. Close database clients on the server's close event. Upgraded sockets and background jobs need their own shutdown handlers.
+
+Each `serve` instance defaults to 64 concurrent page renders and a separate 64 action handlers. Set `maxPages` and `maxActions` to positive integers to tune the limits to your database pool and workload. Excess work receives HTTP 503 with Retry-After. A lost response does not cancel a running mutation. Apply deadlines in database and provider adapters. A loader can pass its signal to fetch to cancel a read when a viewer leaves.
+
+Kofu pages disallow inline scripts, cross-origin scripts, embedding by other origins, base URLs and object embeds by default. Set a custom Content-Security-Policy in earlier middleware for other needs. Personalized HTML and action results are not cacheable. The stable client asset URLs require revalidation. Serve only public assets and keep proxy limits and authentication appropriate to your app.
+
 This alpha supports nested routes and synchronous rendering. Development rebuilds restart the server. Refresh the browser to see changes. Low-level renderer, compiler adapter and action registry interfaces can change between alpha versions.
 
 ## Routing and shared state

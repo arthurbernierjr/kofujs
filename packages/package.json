@@ -8,7 +8,8 @@
     "launch:build": "npm run build && npm --prefix server run pack:alpha && npm --prefix docs run build",
     "readiness": "npm --prefix server run readiness",
     "verify": "npm test && npm --prefix core run test:browser && npm --prefix server run test:integration && npm --prefix server run test:workspace && npm run test:alpha && npm --prefix server run test:cafe",
-    "release:check": "npm run verify && npm run readiness",
+    "benchmark": "npm run build && npm --prefix server run benchmark",
+    "release:check": "npm run verify && npm run readiness && npm --prefix server run benchmark",
     "test:alpha": "npm run launch:build && npm --prefix docs test && npm --prefix server run test:alpha",
     "pack:local": "npm run build && npm --prefix server run pack:local",
     "test:release": "npm run pack:local && npm --prefix server run test:release"

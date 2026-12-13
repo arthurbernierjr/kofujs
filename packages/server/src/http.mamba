@@ -1,3 +1,4 @@
+grab {capacity} from './runtime'
 grab express from 'express'
 grab {isProblem} from './actions'
 grab {sessions} from './session'
@@ -27,6 +28,7 @@ serve = (options, session) ->
     panic 'Supply an action manifest and a context factory.'
   session or= sessions origin, secret
   router = express.Router {caseSensitive: yes, strict: yes}
+  enter = capacity options.maxActions
   parse = express.json {limit: '8kb', inflate: no}
 
   guard = (request, response, next) ->
@@ -56,16 +58,25 @@ serve = (options, session) ->
     unless validEnvelope request.body
       return fail response, 400, 'Expected one JSON input.'
     handler = actions.lookup request.params.id
-    ctx = waitForIt context request
-    data = waitForIt handler request.body.input, ctx
-    response.json {data: data orElse nothing}
+    release = enter()
+    unless release
+      response.set 'Retry-After', '1'
+      return fail response, 503, 'Server busy. Try again later.'
+    attempt
+      ctx = waitForIt context request
+      data = waitForIt handler request.body.input, ctx
+      response.json {data: data orElse nothing}
+    regardless
+      release()
 
   errors = (error, request, response, next) ->
     if response.headersSent
       return next error
     if isProblem error
       return fail response, error.status, error.message
-    consider error.type
+    if error areYouA URIError
+      return fail response, 400, 'Invalid action path.'
+    consider error?.type
       when 'entity.too.large' then fail response, 413, 'Request too large.'
       when 'encoding.unsupported', 'charset.unsupported' then fail response, 415, 'Unsupported encoding.'
       when 'entity.parse.failed' then fail response, 400, 'Invalid JSON.'
@@ -74,6 +85,8 @@ serve = (options, session) ->
   router.use '/_kofu', guard
   router.post '/_kofu/session', parse, open
   router.post '/_kofu/actions/:id', authorize, parse, dispatch
+  unknown = (request, response) -> fail response, 404, 'Unknown action.'
+  router.use '/_kofu', unknown
   router.use '/_kofu', errors
   router
 

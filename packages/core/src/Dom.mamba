@@ -3,20 +3,26 @@ grab {attributesModule} from 'snabbdom/modules/attributes'
 
 focusOnInsert = (node) -> node.elm.focus()
 
+empty = Object.freeze Object.create(nothing)
+
 domData = (props, key) ->
-  attrs = Object.create nothing
-  handlers = Object.create nothing
-  controls = {}
-  data = {key, attrs, handlers, controls}
+  data = {key, attrs: empty, controls: empty}
+  names = Object.keys props
+  unless names.length
+    return data
+  attrs = data.attrs = Object.create nothing
   assign = (name) ->
     value = props[name]
     lower = name.toLowerCase()
     if lower.startsWith 'on'
       unless typeof value is 'function'
         panic make TypeError "#{name} requires an event handler."
-      handlers[lower.substring(2)] = value
+      data.handlers or= Object.create nothing
+      data.handlers[lower.substring(2)] = value
     otherwise if lower in ['value', 'checked', 'disabled']
-      controls[lower] = if lower is 'value' then String(value) otherwise Boolean(value)
+      if data.controls is empty
+        data.controls = {}
+      data.controls[lower] = if lower is 'value' then String(value) otherwise Boolean(value)
     otherwise if lower is 'autofocus'
       if value
         data.hook = {insert: focusOnInsert}
@@ -26,16 +32,16 @@ domData = (props, key) ->
       attrs[name] = String value
     otherwise
       attrs[name] = value
-  assign name forEvery name in Object.keys(props) when name isnt 'key' and props[name] exists
+  assign name forEvery name in names when name isnt 'key' and props[name] exists
   data
 
 # Compare live properties, including when a failed write leaves both virtual
 # checked values equal. Assigning an unchanged text value can move the caret.
 syncControls = (before, node) ->
   controls = node.data.controls
-  unless controls
+  previous = before.data.controls orElse empty
+  if not controls or (controls is empty and previous is empty)
     return
-  previous = before.data.controls orElse {}
   sync = (name) ->
     if name of controls or name of previous
       fallback = if name is 'value' then '' otherwise no
@@ -58,6 +64,8 @@ blueprint Dom
     if handlers
       @handlers.set node.elm, handlers
       @listen name forEvery name in Object.keys(handlers) when not @events.has(name)
+    otherwise if before.data.handlers
+      @handlers.delete node.elm
 
   unbindNode: (node) =>
     @handlers.delete node.elm

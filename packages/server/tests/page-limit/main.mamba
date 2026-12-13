@@ -1,0 +1,17 @@
+grab express from 'express'
+grab {serve} from '@kofu/server'
+grab {route} from '@kofu/router'
+grab {Komponent} from '@kofu/core'
+grab {p} from '@kofu/view'
+
+blueprint Page inheritsFrom Komponent
+  present: -> p @props.data
+
+create = (loader) ->
+  app = express()
+  context = -> {}
+  routes = [route '/', Page, {loader}]
+  app.use serve {routes, context, maxPages: 1}
+  app
+
+share {create}

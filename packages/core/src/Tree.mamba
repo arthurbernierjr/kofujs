@@ -60,20 +60,22 @@ blueprint Tree
       return @component item, before
     tag = item.tag
     previous = before.children if before and before.tag is tag
-    children = make Map()
+    children = nothing
     nodes = []
     # An alert inserted before the list must not remount every row.
-    occurrences = make Map()
+    occurrences = nothing
     append = (child, index) =>
       unless child.kind
         nodes.push String child
         return
       if child.kind is 'element' and not child.key exists
+        occurrences or= make Map()
         count = occurrences.get(child.tag) orElse 0
         occurrences.set child.tag, count + 1
         key = "tag:#{child.tag}:#{count}"
       otherwise
         key = slotFor child, index
+      children or= make Map()
       if children.has key
         panic make Error "Duplicate sibling key #{key}"
       oldChild = previous.get key if previous

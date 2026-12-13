@@ -7,7 +7,7 @@
     "./render": "./dist/render.js"
   },
   "scripts": {
-    "build": "mamba --strict -c --cjs ../router/src/*.mamba -o ../router/dist && mamba --strict -c --cjs ../view/src/*.mamba -o ../view/dist && mamba --strict -c --cjs src/*.mamba -o dist",
+    "build": "mamba --strict -c --cjs ../router/src/*.mamba -o ../router/dist && mamba --strict -c --cjs ../view/src/*.mamba -o ../view/dist && mamba --strict -c --cjs src/*.mamba -o dist && mamba --strict -c --esm ../router/src/*.mamba -o ../router/dist/browser && mamba --strict -c --esm ../view/src/index.mamba -o ../view/dist/browser && mamba --strict -c --esm src/*.mamba -o dist/browser",
     "test:browser": "npm run build && mamba --strict tests/browser.mamba",
     "test:legacy": "esbuild tests/fixtures/legacy.jsx --platform=node --jsx-factory=h --outfile=tests/generated/legacy.cjs && mamba --strict tests/legacy.mamba",
     "test:core": "npm run build && mamba --strict tests/komponent.mamba && mamba --strict tests/todo.mamba && mamba --strict tests/render.mamba && mamba --strict tests/data.mamba && mamba --strict tests/page.mamba && mamba --strict tests/hydrate.mamba && mamba --strict tests/navigation.mamba && mamba --strict tests/rest.mamba",

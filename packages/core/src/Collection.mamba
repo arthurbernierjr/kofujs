@@ -47,7 +47,7 @@ blueprint Collection inheritsFrom Events
     # Prepare the complete replacement before detaching any live listeners.
     index = make Map()
     convert = (item) => @prepare item, index
-    models = _.map items, convert
+    models = items.map convert
     @ordered models
     @revision += 1
     @stopListening nothing, 'destroy', @forget
@@ -106,9 +106,9 @@ blueprint Collection inheritsFrom Events
       @reset rows
     @
 
-  filter: (matches) -> _.filter @models, matches
-  find: (matches) -> _.find @models, matches
-  map: (transform) -> _.map @models, transform
+  filter: (matches) -> @models.filter matches
+  find: (matches) -> @models.find(matches) orElse nothing
+  map: (transform) -> @models.map transform
 
   where: (attrs) ->
     matches = (entry) ->

@@ -1,4 +1,5 @@
 grab {test} from 'node:test'
+grab {profile} from '../bench/report'
 grab assert from 'node:assert/strict'
 grab {withApp, inspect} from './artifacts'
 grab {withRuntime, launch, stop} from './runtime'
@@ -91,6 +92,11 @@ filters = (page, origin) ->
 exercise = (browser, db, env, restart) ->
   rows = db.collection 'todos'
   origin = env.KOFU_ORIGIN
+  script = waitForIt fetch "#{origin}/client.js"
+  assert.match script.headers.get('cache-control'), /must-revalidate/
+  assert.equal script.headers.get('x-content-type-options'), 'nosniff'
+  assert.ok script.headers.get 'etag'
+  waitForIt script.arrayBuffer()
   forEvery name in ['unknown', 'manifest.json', 'main.js', 'client.js.map', 'client.css.map', 'api/todos.server.mamba']
     response = waitForIt fetch "#{origin}/#{name}"
     assert.equal response.status, 404, name
@@ -149,6 +155,10 @@ exercise = (browser, db, env, restart) ->
   waitForIt see 'Read a chapter'
   waitForIt see '1 of 1 done'
 
+  if process.argv[2] is 'alpha'
+    cookies = waitForIt page.context().cookies()
+    pair = (item) -> "#{item.name}=#{item.value}"
+    waitForIt profile 'Todo', origin, cookies.map(pair).join('; ')
   waitForIt independent browser, page, origin
   # Force a real model validation failure and check the initial error page.
   target = {_id: first._id}

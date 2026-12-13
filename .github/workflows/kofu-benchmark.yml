@@ -1,0 +1,39 @@
+name: Kofu browser budgets
+on:
+  pull_request:
+    paths:
+      - 'packages/**'
+      - '.github/workflows/kofu-benchmark.yml'
+  push:
+    paths:
+      - 'packages/**'
+      - '.github/workflows/kofu-benchmark.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: packages
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --global pnpm@10.28.2
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm --dir server exec playwright install --with-deps chromium
+      - run: npm run benchmark
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kofu-browser-samples
+          path: packages/dist/benchmark.json
+          if-no-files-found: warn

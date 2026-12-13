@@ -1,0 +1,105 @@
+grab assert from 'node:assert/strict'
+grab {readFileSync, writeFileSync, mkdirSync} from 'node:fs'
+grab {gzipSync} from 'node:zlib'
+grab {build} from 'esbuild'
+grab {cs2js} from 'mambascript'
+grab {compile} from 'svelte/compiler'
+grab {chromium} from 'playwright'
+grab {Router, Routed} from '@kofu/core'
+grab {render} from '@kofu/core/render'
+grab {browserAliases} from '../dist/entries'
+grab {summarize} from './report'
+grab {routes} from './view'
+
+# No external runtime dependencies are excluded from the measured bundle.
+alias = browserAliases()
+bundle = (entry, plugins = []) ->
+  result = waitForIt build
+    entryPoints: [entry]
+    platform: 'browser'
+    format: 'esm'
+    minify: yes
+    bundle: yes
+    write: no
+    resolveExtensions: ['.js', '.mamba']
+    alias: alias
+    plugins: plugins
+  result.outputFiles[0]
+
+setup = (builder) ->
+  load = (file) ->
+    src = readFileSync file.path, 'utf8'
+    contents: cs2js src, {filename: file.path, typeCheck: 'error', modules: 'esm', bare: yes}
+    loader: 'js'
+  builder.onLoad {filter: /[.]mamba$/}, load
+  resolve = -> {path: 'List.svelte', namespace: 'fixture'}
+  component = ->
+    template = '<ul>{#each $$props.rows as row (row.id)}<li data-id={row.id} class={row.id === $$props.selected ? "selected" : ""}><span>{row.label}</span></li>{/each}</ul>'
+    out = compile template, {filename: 'List.svelte', compatibility: {componentApi: 4}}
+    {contents: out.js.code, resolveDir: __dirname, loader: 'js'}
+  builder.onResolve {filter: /^bench:list$/}, resolve
+  builder.onLoad {filter: /.*/, namespace: 'fixture'}, component
+
+markup = ->
+  router = make Router {routes}
+  attempt
+    transfer = {path: '/', data: 499}
+    result = waitForIt router.resolve '/', nothing, transfer
+    body = render Routed, {router, result}
+    "<div id=kofu>#{body}</div><script id=kofu-data type=application/json>#{JSON.stringify(transfer)}</script>"
+  regardless
+    router.stop()
+
+run = ->
+  core = waitForIt bundle alias['@kofu/core']
+  gzip = gzipSync(core.contents, {level: 9}).length
+  present "Full core #{gzip} bytes gzipped"
+  script = waitForIt bundle 'bench/rows.mamba', [{name: 'fixture', setup}]
+  html = waitForIt markup()
+  warmup = 3
+  count = 20
+  browser = waitForIt chromium.launch()
+  attempt
+    page = waitForIt browser.newPage()
+    errors = []
+    page.on 'pageerror', (error) -> errors.push error.message
+    deliver = (request) -> request.fulfill {contentType: 'text/html', body: '<!doctype html>' + html}
+    waitForIt page.route 'https://bench.example/', deliver
+    waitForIt page.goto 'https://bench.example/'
+    painted = -> performance.getEntriesByName('first-contentful-paint').length > 0
+    waitForIt page.waitForFunction painted, nothing, {timeout: 5000}
+    waitForIt page.addScriptTag {content: script.text, type: 'module'}
+    assert.deepEqual errors, []
+    ready = -> typeof window.adoption is 'function'
+    waitForIt page.waitForFunction ready, nothing, {timeout: 5000}
+    report = {gzip, warmup, count, node: process.version, chromium: browser.version(), timings: {}, samples: {}}
+    adopt = (source) ->
+      document.body.innerHTML = source
+      height = document.body.offsetHeight
+      window.adoption()
+    collect = (name, callback, data) ->
+      rows = []
+      forEvery i in [0...warmup + count]
+        result = waitForIt page.evaluate callback, data
+        if i >= warmup
+          rows.push result
+      assert.equal rows.length, count
+      report.samples[name] = rows
+      report.timings[name] = summarize rows
+      present name, report.timings[name]
+    waitForIt collect 'SSR', adopt, html
+    measure = (name) -> window.sample name
+    forEvery name in ['Kofu', 'Preact', 'Lit', 'Svelte']
+      waitForIt collect name, measure, name
+    assert.deepEqual errors, []
+    mkdirSync '../dist', {recursive: yes}
+    writeFileSync '../dist/benchmark.json', JSON.stringify(report, nothing, 2) + '\n'
+    assert.ok gzip <= 15000, 'Full browser core exceeds 15,000 bytes gzipped.'
+    assert.ok report.timings.SSR.hydrate500.p95 < 50, '500-element hydration p95 exceeds the budget.'
+  regardless
+    waitForIt browser.close()
+
+fail = (error) ->
+  complain error
+  process.exitCode = 1
+run().catch fail

@@ -5,6 +5,7 @@ grab {Router, local} from '@kofu/router'
 grab {Routed} from '@kofu/core'
 grab {createManifest} from './actions'
 grab {sessions} from './session'
+grab {capacity} from './runtime'
 grab {serve: transport} from './http'
 
 head = [
@@ -53,7 +54,8 @@ serve = (options) ->
   router = express.Router {caseSensitive: yes, strict: yes}
   origin = process.env.KOFU_ORIGIN
   session = sessions origin, process.env.KOFU_SESSION_KEY
-  router.use transport {actions, context: options.context, origin}, session
+  enter = capacity options.maxPages
+  router.use transport {actions, context: options.context, origin, maxActions: options.maxActions}, session
 
   assets = JSON.parse readFileSync(path.join(__dirname, 'manifest.json'), 'utf8')
   unless assets.script is '/client.js' and (not assets.style or assets.style is '/client.css')
@@ -61,6 +63,7 @@ serve = (options) ->
   asset = (name) ->
     send = (request, response) ->
       response.set 'X-Content-Type-Options', 'nosniff'
+      response.set 'Cache-Control', 'public, max-age=0, must-revalidate'
       response.sendFile path.join(__dirname, 'public', name), {cacheControl: no}
     router.get "/#{name}", send
   asset 'client.js'
@@ -72,20 +75,41 @@ serve = (options) ->
     target = request.url
     if /^\/_kofu(?:\/|$)/.test target
       return next()
+    response.set 'X-Content-Type-Options', 'nosniff'
+    unless response.hasHeader 'Referrer-Policy'
+      response.set 'Referrer-Policy', 'strict-origin-when-cross-origin'
+    unless response.hasHeader 'Content-Security-Policy'
+      response.set 'Content-Security-Policy', "base-uri 'none'; object-src 'none'; frame-ancestors 'self'; script-src 'self'"
     navigation = make Router {routes: options.routes, error: options.error, notFound: options.notFound, publicState: options.publicState}
     response.set 'Cache-Control', 'private, no-store'
     attempt
       route = navigation.match target
       unless route or options.notFound
         return next()
+      release = enter()
+      unless release
+        response.set 'Retry-After', '1'
+        return response.status(503).type('text').end 'Server busy. Try again later.'
       session.open request, response
+      cancel = -> navigation.stop()
+      response.once 'close', cancel
       context = waitForIt options.context?(request)
+      if response.destroyed
+        return
       result = waitForIt navigation.resolve target, context
+      if response.destroyed
+        return
       response.status(result.status).type('html').end documentFor(navigation, result, assets)
     onFail error
-      if error.destination
-        return response.redirect 302, local(error.destination).pathname + local(error.destination).search
-      status = if error.status in [400, 403, 404] then error.status otherwise 500
+      if response.destroyed
+        return
+      if error?.destination
+        attempt
+          destination = local error.destination
+          return response.redirect 302, destination.pathname + destination.search
+        onFail invalid
+          return response.status(400).type('text').end 'Invalid redirect.'
+      status = if error?.status in [400, 403, 404] then error.status otherwise 500
       custom = (stage) -> stage.error or stage.notFound
       if options.error or options.notFound or route?.chain.some(custom)
         attempt
@@ -95,6 +119,9 @@ serve = (options) ->
           nothing
       response.status(status).send '<!doctype html><p role="alert">Could not load this page. Please refresh to try again.</p>'
     regardless
+      release?()
+      if cancel
+        response.off 'close', cancel
       navigation.stop()
   router.use page
   router

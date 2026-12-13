@@ -22,6 +22,8 @@ parity = ->
     folder "../create-kofu-app/templates/#{dir}"
   folder 'src'
   folder 'scripts'
+  folder 'bench'
+  folder 'tests/page-limit'
   folder 'tests'
 
 test 'Strict fast and PEG output matches for server, build, client and tests', parity

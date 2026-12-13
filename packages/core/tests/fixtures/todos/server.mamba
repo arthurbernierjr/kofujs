@@ -1,7 +1,7 @@
 grab {once} from 'node:events'
 grab express from 'express'
 grab {MongoClient} from 'mongodb'
-grab {serve, anonymousViewer} from '@kofu/server'
+grab {serve, anonymousViewer, listen} from '@kofu/server'
 grab {Todos} from './database/Todos'
 grab {routes} from './app/routes'
 
@@ -26,12 +26,10 @@ start = ->
     app = express()
     app.disable 'x-powered-by'
     app.use serve {routes, context}
-    server = app.listen port, '127.0.0.1'
+    server = listen app, port
     waitForIt once server, 'listening'
     close = -> mongo.close()
-    stop = -> server.close close
-    process.once 'SIGTERM', stop
-    process.once 'SIGINT', stop
+    server.once 'close', close
     server
   onFail error
     waitForIt mongo.close()
