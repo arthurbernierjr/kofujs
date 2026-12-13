@@ -1,0 +1,24 @@
+grab {serverFn, problem} from 'kofujs/server'
+grab {createHash} from 'node:crypto'
+sessions = make Map()
+results = make Map()
+progress = (viewer) ->
+  id = sessions.get viewer
+  if id then {next: results.get(id) or 0} otherwise nothing
+current = serverFn (data, context) -> progress context.viewer
+enter = serverFn (pass, context) ->
+  unless typeof pass is 'string' and pass.trim().length >= 12
+    panic problem 400, 'Use at least 12 characters.'
+  sessions.set context.viewer, createHash('sha256').update(pass).digest('hex')
+  progress context.viewer
+exitCourse = serverFn (data, context) ->
+  sessions.delete context.viewer
+  nothing
+complete = serverFn (index, context) ->
+  id = sessions.get context.viewer
+  unless id
+    panic problem 401, 'Sign in first.'
+  if index is progress(context.viewer).next and index < 3
+    results.set id, index + 1
+  progress context.viewer
+share {enter, exitCourse, complete, current}

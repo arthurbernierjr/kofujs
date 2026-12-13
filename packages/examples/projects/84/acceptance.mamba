@@ -1,0 +1,22 @@
+grab assert from 'node:assert/strict'
+
+check = (page) ->
+  field = (name) -> page.getByLabel name, {exact: yes}
+  fill = (name, value) -> field(name).fill value
+  task = field 'Task a'
+  waitForIt task.fill 'QA draft'
+  waitForIt task.evaluate (el) -> window.originalTask = el
+  forEvery stage in ['Working', 'Done']
+    waitForIt task.press 'Alt+ArrowRight'
+    card = page.locator('section').filter {has: task}
+    waitForIt card.getByText(stage).waitFor()
+    assert.ok waitForIt page.evaluate -> document.activeElement is window.originalTask
+    assert.equal (waitForIt task.inputValue()), 'QA draft'
+  waitForIt page.reload()
+  waitForIt page.locator('section').filter({has: task}).getByText('Done').waitFor()
+  assert.equal (waitForIt task.inputValue()), 'QA draft'
+  waitForIt page.setViewportSize {width: 360, height: 800}
+  fits = -> document.documentElement.scrollWidth <= window.innerWidth
+  assert.ok waitForIt page.evaluate fits
+
+share {check}

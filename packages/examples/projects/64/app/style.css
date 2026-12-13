@@ -1,0 +1,2 @@
+@import "./studio.css";
+.split{grid-template-columns:2fr 1fr;margin-top:24px}.chart{display:flex;justify-content:space-between;gap:8px;align-items:end;margin-top:30px}.column{flex:1;text-align:center}.column .bar{background:linear-gradient(#f8d477,#a1743b);border-radius:6px 6px 0 0;margin:10px 0}.line{padding:8px 0}@media(max-width:740px){.split{grid-template-columns:100%}}

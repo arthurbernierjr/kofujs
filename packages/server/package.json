@@ -18,6 +18,7 @@
     "test:app": "npm --prefix ../core run build && npm run build && mamba --strict tests/app.mamba",
     "test:integration": "npm --prefix ../core run build && npm run build && mamba --strict tests/integration.mamba",
     "readiness": "mamba --strict scripts/readiness.mamba",
+    "projects": "mamba --strict scripts/projects.mamba",
     "test:course": "mamba --strict scripts/course.mamba",
     "test:cafe": "mamba --strict tests/cafe.mamba",
     "test:alpha": "mamba --strict tests/app.mamba alpha",

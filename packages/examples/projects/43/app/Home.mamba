@@ -1,0 +1,52 @@
+grab {main, section, div, form, p, h1, h2, button, strong} from 'kofujs/view'
+grab {Studio, money, cents} from './studio'
+
+blueprint Home inheritsFrom Studio
+  state: -> {rows: [], qty: '1', price: '', title: '', notice: ''}
+
+  add: (event) =>
+    event.preventDefault()
+    rate = cents @state.price
+    title = @state.title.trim()
+    unless rate and title and /^[1-9]\d{0,2}$/.test(@state.qty) and @state.rows.length < 75
+      return @setState notice: 'Use a title, a price in cents and 1–999 units. Limit 75 lines.'
+    qty = Number @state.qty
+    amount = qty * rate
+    tax = Math.floor ((amount * 825 + 5000) / 10000)
+    row = {title, amount, id: crypto.randomUUID(), tax, rate, qty}
+    @setState {rows: @state.rows.concat([row]), title: '', price: '', qty: '1', notice: ''}
+
+  line: (row) =>
+    remove = =>
+      keep = (item) -> item.id isnt row.id
+      @setState rows: _.filter @state.rows, keep
+    div '.line', {key: row.id}, ->
+      strong row.title
+      p "#{row.qty} × #{money row.rate} · Tax #{money row.tax}"
+      div '.bar', ->
+        strong money(row.amount + row.tax)
+        button {onclick: remove}, 'Remove'
+
+  present: ->
+    sum = (key) => _.reduce @state.rows, ((total, row) -> total + row[key]), 0
+    subtotal = sum 'amount'
+    tax = sum 'tax'
+    main =>
+      @brand "Invoice editor", "43"
+      h1 'Invoice'
+      div '.split', =>
+        form {onsubmit: @add}, =>
+          @field 'title', 'Item'
+          @field 'qty', 'Units'
+          @field 'price', 'Unit price'
+          button '.primary', 'Add line'
+          @notice()
+        section =>
+          h2 'Statement · USD'
+          p 'Example tax of 8.25% rounded per line'
+          @line row forEvery row in @state.rows
+          p "Subtotal #{money subtotal} · Tax #{money tax}"
+          h2 "Total #{money(subtotal + tax)}"
+          button {onclick: (-> window.print())}, 'Print'
+
+share {Home}

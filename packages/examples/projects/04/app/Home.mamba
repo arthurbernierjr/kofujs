@@ -1,0 +1,58 @@
+grab {main, section, div, form, p, h1, h2, button} from 'kofujs/view'
+grab {Studio, download} from './studio'
+
+initial = [{title: 'Northwind', detail: 'An illustrated atlas of imagined islands.'}, {title: 'Night Shift', detail: 'Visual identity for an independent cinema.'}]
+
+blueprint Home inheritsFrom Studio
+  state: -> {projects: initial, index: 0, title: initial[0].title, detail: initial[0].detail}
+  komponentDidMount: ->
+    @setState projects: @restore 'folio', initial
+    @select 0
+
+  select: (index) =>
+    row = @state.projects[index] or {title: '', detail: ''}
+    @setState {index, title: row.title, detail: row.detail, notice: ''}
+
+  save: (event) =>
+    event.preventDefault()
+    projects = @state.projects.slice()
+    projects[@state.index] = {title: @state.title, detail: @state.detail}
+    if @persist 'folio', projects
+      @setState {projects, notice: 'Project saved'}
+
+  exportPage: =>
+    body = document.getElementById('folio').outerHTML
+    head = '<!doctype html><meta charset="utf-8"><title>Selected work</title><style>body{max-width:720px;margin:8% auto;padding:20px;font:20px/1.6 system-ui;background:#efe9da;color:#17191b}section{border-top:1px solid;padding:25px 0}</style>'
+    download 'portfolio.html', make Blob [head, body], {type: 'text/html'}
+
+  tab: (row, i) =>
+    choose = => @select i
+    button {key: String(i), onclick: choose, 'aria-pressed': i is @state.index}, row.title
+
+  present: ->
+    rows = @state.projects.slice()
+    rows[@state.index] = {title: @state.title, detail: @state.detail}
+    card = (row) ->
+      section ->
+        h2 row.title
+        p row.detail
+    add = => @select @state.projects.length
+    main =>
+      @brand "Portfolio builder", "04"
+      h1 'Publish your work'
+      div '.row', =>
+        @tab item, i forEvery item, i in @state.projects
+        button {onclick: add}, '+ New project'
+      div '.split', =>
+        form {onsubmit: @save}, =>
+          @field 'title', 'Project title', {required: yes}
+          @field 'detail', 'Description', {rows: 5, required: yes}
+          button '.primary', 'Save project'
+          @notice()
+        div =>
+          div '#folio', ->
+            h1 'Selected work'
+            card item forEvery item in rows
+          button {onclick: @exportPage}, 'Export HTML'
+
+share {Home}

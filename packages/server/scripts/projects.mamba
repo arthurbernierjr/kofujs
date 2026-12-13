@@ -1,0 +1,36 @@
+grab {randomBytes} from 'node:crypto'
+grab {mkdtempSync, rmSync} from 'node:fs'
+grab {tmpdir} from 'node:os'
+grab path from 'node:path'
+grab {execFileSync} from 'node:child_process'
+grab {chromium} from 'playwright'
+grab {prepare, projects} from '../tests/release'
+grab {freePort, launch, stop} from '../tests/runtime'
+
+run = ->
+  base = mkdtempSync path.join(tmpdir(), 'kofu-apps-')
+  attempt
+    version = require('../package.json').version
+    execFileSync 'unzip', ['-q', path.resolve("../dist/kofujs-#{version}.zip")], {cwd: base}
+    port = waitForIt freePort()
+    env = {PORT: String(port), KOFU_SESSION_KEY: randomBytes(32).toString('hex'), KOFU_ORIGIN: "http://127.0.0.1:#{port}"}
+    ids = process.argv.slice 2
+    if ids[0] is 'preview'
+      cwd = prepare base, ids[1]
+      execFileSync 'npm', ['run', 'build'], {cwd, stdio: 'inherit'}
+      child = waitForIt launch path.join(cwd, 'dist'), env
+      present env.KOFU_ORIGIN
+      shutdown = -> stop child
+      process.once 'SIGTERM', shutdown
+      process.once 'SIGINT', shutdown
+      waitForIt make Promise (resolve) -> child.once 'exit', resolve
+    otherwise
+      browser = waitForIt chromium.launch()
+      attempt
+        waitForIt projects base, browser, env, ids
+      regardless
+        waitForIt browser.close()
+  regardless
+    rmSync base, {recursive: yes, force: yes}
+
+waitForIt run()

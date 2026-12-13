@@ -1,0 +1,16 @@
+grab {serverFn, problem} from 'kofujs/server'
+grab {redirect} from 'kofujs/router'
+links = make Map()
+shorten = serverFn (data) ->
+  unless typeof data?.slug is 'string' and /^[a-z0-9-]{2,32}$/.test(data.slug) and typeof data.path is 'string' and /^\/guides\/[a-z0-9-]{1,50}$/.test(data.path)
+    panic problem 400, 'Choose a guide and a simple alias.'
+  if links.has data.slug
+    panic problem 409, 'Alias already used.'
+  links.set data.slug, data.path
+  "/s/#{data.slug}"
+resolveLink = serverFn (data) ->
+  path = links.get data?.params?.slug
+  unless path
+    panic problem 404, 'Unknown link.'
+  redirect path
+share {shorten, resolveLink}

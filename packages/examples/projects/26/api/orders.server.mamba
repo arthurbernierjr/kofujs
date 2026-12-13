@@ -1,0 +1,15 @@
+grab {serverFn, problem} from 'kofujs/server'
+available = 1
+receipts = make Map()
+stock = serverFn -> available
+order = serverFn (id, context) ->
+  unless typeof id is 'string' and /^[a-f0-9-]{36}$/.test id
+    panic problem 400, 'Order id required'
+  key = context.viewer + id
+  unless receipts.has key
+    accepted = available > 0
+    if accepted
+      available -= 1
+    receipts.set key, accepted
+  {available, accepted: receipts.get(key)}
+share {order, stock}

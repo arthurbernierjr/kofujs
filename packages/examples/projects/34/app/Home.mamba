@@ -1,0 +1,56 @@
+grab {main, section, div, form, p, h1, button, span} from 'kofujs/view'
+grab {Studio} from './studio'
+grab {send} from '../api/chat.server'
+
+blueprint Home inheritsFrom Studio
+  state: -> {messages: [], draft: '', connected: no, busy: no}
+
+  komponentDidMount: -> @connect()
+  komponentWillUnmount: -> @stream?.close()
+
+  connect: =>
+    @stream?.close()
+    stream = make EventSource '/stream'
+    @stream = stream
+    @setState connected: no
+    stream.onopen = => @setState connected: yes
+    stream.onerror = => @setState connected: no
+    stream.onmessage = (event) =>
+      if stream is @stream
+        @setState messages: JSON.parse event.data
+
+  post: (event) =>
+    event.preventDefault()
+    text = @state.draft.trim()
+    if @state.busy or not text
+      return
+    @setState busy: yes
+    attempt
+      waitForIt send text
+      @setState {draft: '', notice: ''}
+    onFail error
+      @setState notice: 'Message could not be delivered.'
+    regardless
+      @setState busy: no
+
+  present: ->
+    message = (row) ->
+      div '.line', {key: String(row.id)}, ->
+        span '.eyebrow', "Guest #{row.name}"
+        div row.text
+    main =>
+      @brand "Live chat", "34"
+      div '.bar', =>
+        h1 'Studio chat'
+        button {onclick: @connect}, 'Reconnect'
+      p if @state.connected then 'Connected' otherwise 'Connecting'
+      section {'aria-live': 'polite'}, =>
+        unless @state.messages.length
+          p 'Start the conversation.'
+        message row forEvery row in @state.messages
+      form {onsubmit: @post}, =>
+        @field 'draft', 'Message', {maxlength: 300, disabled: @state.busy}
+        button '.primary', {disabled: @state.busy}, 'Send'
+        @notice()
+
+share {Home}

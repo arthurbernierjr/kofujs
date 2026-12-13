@@ -1,0 +1,9 @@
+grab {serverFn, problem} from 'kofujs/server'
+grab {setTimeout} from 'node:timers/promises'
+data = {Seabrook: {temp: 13, sky: 'Mist'}, Fairhaven: {temp: 22, sky: 'Clear'}, Hillcrest: {temp: 18, sky: 'Showers'}}
+forecast = serverFn (city) ->
+  unless typeof city is 'string' and Object.hasOwn(data, city)
+    panic problem 404, 'Unknown station'
+  waitForIt setTimeout (if city is 'Seabrook' then 500 otherwise 20)
+  data[city]
+share {forecast}

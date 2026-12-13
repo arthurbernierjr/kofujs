@@ -1,0 +1,34 @@
+grab {main, section, div, p, h1, h2, button} from 'kofujs/view'
+grab {Studio} from './studio'
+
+slots = ['2026-11-01T05:30:00Z', '2026-11-01T06:30:00Z', '2026-11-01T07:30:00Z']
+zones = ['America/New_York', 'America/Los_Angeles', 'UTC']
+blueprint Home inheritsFrom Studio
+  state: -> {zone: zones[0], booked: ''}
+  komponentDidMount: -> @setState booked: @restore 'appointment', ''
+
+  choose: (instant) =>
+    if @persist 'appointment', instant
+      @setState {booked: instant}
+
+  present: ->
+    formatter = make Intl.DateTimeFormat 'en-US', {timeZone: @state.zone, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short'}
+    show = (time) -> formatter.format make Date time
+    zone = (zone) => @setState {zone}
+    card = (instant) =>
+      book = => @choose instant
+      button {key: instant, onclick: book, 'aria-pressed': instant is @state.booked}, show instant
+    main =>
+      @brand "Scheduling", "39"
+      h1 'Book a session'
+      p 'Choose a display zone and time for the November workshop.'
+      @choices zones, @state.zone, zone
+      section =>
+        div '.row', -> card slot forEvery slot in slots
+        if @state.booked
+          h2 'Booked · ' + show(@state.booked)
+          p @state.booked
+          button {onclick: (=> @choose '')}, 'Cancel booking'
+        @notice()
+
+share {Home}

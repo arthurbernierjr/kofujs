@@ -1,0 +1,18 @@
+grab assert from 'node:assert/strict'
+
+check = (page) ->
+  control = (name) -> page.getByRole 'button', {name, exact: yes}
+  click = (name) -> control(name).click()
+  see = (text) -> page.getByText(text, {exact: yes}).waitFor()
+  waitForIt see 'Nov 1, 1:30 AM EDT'
+  waitForIt click 'Nov 1, 1:30 AM EST'
+  waitForIt click 'UTC'
+  waitForIt see 'Booked · Nov 1, 6:30 AM UTC'
+  waitForIt see '2026-11-01T06:30:00Z'
+  waitForIt page.reload()
+  waitForIt see 'Booked · Nov 1, 1:30 AM EST'
+  waitForIt page.setViewportSize {width: 360, height: 800}
+  fits = -> document.documentElement.scrollWidth <= window.innerWidth
+  assert.ok waitForIt page.evaluate fits
+
+share {check}

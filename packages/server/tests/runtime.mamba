@@ -88,4 +88,4 @@ withRuntime = (exercise) ->
     regardless
       waitForIt client.close()
 
-share {withRuntime, launch, stop}
+share {withRuntime, launch, stop, freePort}

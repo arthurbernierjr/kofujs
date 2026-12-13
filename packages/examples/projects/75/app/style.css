@@ -1,0 +1,2 @@
+@import "./studio.css";
+.disc{width:80%;max-width:230px;aspect-ratio:1;border-radius:50%;margin:6px auto 30px;background:radial-gradient(circle,#181716 0 3%,#f7c661 4% 28%,transparent 29%),repeating-radial-gradient(circle,#18181b 0 3px,#37373c 4px 5px);box-shadow:0 10px 30px #0009}aside button{margin-top:24px}

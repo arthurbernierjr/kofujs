@@ -1,0 +1,5 @@
+grab {route} from 'kofujs/router'
+grab {current} from '../api/study.server'
+grab {Home} from './Home'
+routes = [route '/', Home, {loader: current}]
+share {routes}

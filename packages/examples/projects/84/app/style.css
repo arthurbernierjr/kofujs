@@ -1,0 +1,2 @@
+@import "./studio.css";
+.board{display:grid;gap:12px;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-flow:row dense;margin-top:34px}.board section{margin:0;border-top:3px solid var(--gold)}.board input{margin-bottom:20px}form{display:flex;gap:10px;align-items:end;flex-wrap:wrap}label{margin:0;flex:1}@media(max-width:730px){.board{display:flex;flex-direction:column}.board h2{display:none}}

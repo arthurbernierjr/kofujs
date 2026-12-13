@@ -1,0 +1,34 @@
+grab {main, form, p, h1, h2, button, a} from 'kofujs/view'
+grab {Studio} from './studio'
+grab {shorten} from '../api/links.server'
+
+blueprint Home inheritsFrom Studio
+  state: -> {slug: '', destination: '/guides/kofu', result: ''}
+  create: (event) =>
+    event.preventDefault()
+    path = @state.destination.trim()
+    slug = @state.slug.trim().toLowerCase()
+    @setState result: ''
+    attempt
+      result = waitForIt shorten {slug, path}
+      @setState {result, notice: 'Link ready'}
+    onFail error
+      @setState notice: error.message
+  present: ->
+    main =>
+      @brand "Short links", "13"
+      h1 'Short cuts'
+      if @props.params.topic
+        h2 "Reading #{@props.params.topic}"
+        a {href: '/'}, 'Create a link'
+      otherwise
+        p 'Give a guide a short address. Links last until this server restarts.'
+        form {onsubmit: @create}, =>
+          @field 'destination', 'Guide path'
+          @field 'slug', 'Alias', {placeholder: 'start'}
+          button '.primary', 'Shorten'
+          @notice()
+          if @state.result
+            a {href: @state.result}, @state.result
+
+share {Home}

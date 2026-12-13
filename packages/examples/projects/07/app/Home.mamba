@@ -1,0 +1,81 @@
+grab {main, section, div, form, p, h1, h2, button, span, strong} from 'kofujs/view'
+grab {Studio, money, cents} from './studio'
+
+groups = ['Food', 'Travel', 'Studio']
+seed = [
+  {id: 'a', title: 'Market', amount: 1845, group: 'Food'}
+  {id: 'b', title: 'Rail pass', amount: 3220, group: 'Travel'}
+  {id: 'c', title: 'Sketchbook', amount: 1235, group: 'Studio'}
+]
+total = (rows) -> _.reduce rows, ((sum, row) -> sum + row.amount), 0
+
+blueprint Home inheritsFrom Studio
+  state: -> {rows: seed, amount: '', title: '', group: groups[0], notice: '', moving: ''}
+  komponentDidMount: -> @setState rows: @restore 'expenses', seed
+
+  commit: (rows, notice) ->
+    unless Number.isSafeInteger total(rows)
+      return @setState notice: 'Total exceeds the supported range.'
+    if @persist 'expenses', rows
+      @setState {rows, moving: '', notice}
+      return yes
+    no
+
+  add: (event) =>
+    event.preventDefault()
+    amount = cents @state.amount
+    title = @state.title.trim()
+    unless title and amount
+      return @setState notice: 'Enter a description and a positive amount with at most two decimals.'
+    record = {id: crypto.randomUUID(), title, amount, group: @state.group}
+    if @commit [record].concat(@state.rows), 'Expense added'
+      @setState {title: '', amount: ''}
+
+  line: (row) =>
+    choose = => @setState moving: if row.id is @state.moving then '' otherwise row.id
+    change = (group) =>
+      move = (item) -> if item.id is row.id then Object.assign({}, row, {group}) otherwise item
+      @commit _.map(@state.rows, move), "Moved #{row.title} to #{group}"
+    remove = =>
+      keep = (item) -> item.id isnt row.id
+      @commit _.filter(@state.rows, keep), 'Expense deleted'
+    div '.line', {key: row.id}, =>
+      div '.bar', =>
+        strong row.title
+        span '.price', money row.amount
+        button {onclick: choose, 'aria-label': "Move #{row.title}", 'aria-expanded': row.id is @state.moving}, row.group
+      if @state.moving is row.id
+        @choices groups, row.group, change
+        button {onclick: remove}, 'Delete expense'
+
+  summary: (name) =>
+    matches = (row) -> row.group is name
+    part = total _.filter(@state.rows, matches)
+    percent = if part then part * 100 / total(@state.rows) otherwise 0
+    div '.summary', {key: name}, ->
+      div '.bar', ->
+        span name
+        strong money part
+      div '.track', -> div '.fill', {style: "width:#{percent}%"}
+
+  present: ->
+    selectGroup = (group) => @setState {group}
+    main =>
+      @brand "Expense tracker", "07"
+      p '.eyebrow', 'Total spent · USD'
+      h1 money total(@state.rows)
+      div '.grid', => @summary name forEvery name in groups
+      div '.split', =>
+        form {onsubmit: @add}, =>
+          h2 'Add expense'
+          @field 'title', 'Description', {placeholder: 'What did you buy?'}
+          @field 'amount', 'Amount', {inputmode: 'decimal', placeholder: '0.00'}
+          @choices groups, @state.group, selectGroup
+          button '.primary', {type: 'submit'}, 'Add expense'
+          @notice()
+        section =>
+          h2 'Transactions'
+          p 'Select a category to move or delete an expense.'
+          @line row forEvery row in @state.rows
+
+share {Home}

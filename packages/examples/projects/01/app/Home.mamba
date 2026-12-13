@@ -1,0 +1,36 @@
+grab {main, section, div, p, h1, h2, span} from 'kofujs/view'
+grab {Studio, money} from './studio'
+grab {Link} from 'kofujs/core'
+
+books = [
+  {id: 'sand', title: 'Sand & Stone', genre: 'Design', price: 1800}
+  {id: 'type', title: 'A Life in Type', genre: 'Design', price: 2500}
+  {id: 'fog', title: 'Under Fog', genre: 'Fiction', price: 1200}
+]
+blueprint Home inheritsFrom Studio
+  present: ->
+    {params, search, router} = @props
+    choice = search.genre or 'All'
+    selected = books.find (book) -> book.id is params.id
+    filter = (genre) -> router.navigate {name: 'shelf', search: {genre}}
+    card = (book) ->
+      section {key: book.id}, ->
+        span '.eyebrow', book.genre
+        h2 book.title
+        Link router, {name: 'book', params: {id: book.id}, search: {genre: choice}}, 'View ' + book.title
+    main =>
+      @brand "Bookstore", "01"
+      h1 'Paper & ink'
+      if params.id
+        if selected
+          h2 selected.title
+          p money selected.price
+        otherwise
+          p 'Book unavailable'
+        Link router, {name: 'shelf', search: {genre: choice}}, 'Back to shelf'
+      otherwise
+        @choices ['All', 'Design', 'Fiction'], choice, filter
+        div '.grid', ->
+          card book forEvery book in books when choice is 'All' or choice is book.genre
+
+share {Home}

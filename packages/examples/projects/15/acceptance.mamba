@@ -1,0 +1,42 @@
+grab assert from 'node:assert/strict'
+
+check = (page) ->
+  control = (name) -> page.getByRole 'button', {name, exact: yes}
+  click = (name) -> control(name).click()
+  see = (text) -> page.getByText(text, {exact: yes}).waitFor()
+  field = (name) -> page.getByLabel name, {exact: yes}
+  fill = (name, value) -> field(name).fill value
+  waitForIt page.context().grantPermissions ['clipboard-read', 'clipboard-write']
+  waitForIt click 'loops'
+  waitForIt click 'mamba'
+  assert.equal (waitForIt page.locator('section').count()), 1
+  waitForIt click 'Copy code'
+  waitForIt see 'Copied Filter a menu'
+  read = -> navigator.clipboard.readText()
+  assert.equal (waitForIt page.evaluate read), "serve = (foods) ->\n  present food forEvery food in foods when food isnt 'lettuce'\n"
+  waitForIt click 'data'
+  waitForIt see 'No matches. Try removing a tag.'
+  waitForIt fill 'Title', 'Indent'
+  waitForIt fill 'Tags', 'Data, mamba, data'
+  raw = "  # Start\n\tpresent 'Hi'  \n\n"
+  waitForIt fill 'Code', raw
+  waitForIt click 'Save snippet'
+  waitForIt see 'Snippet saved'
+  waitForIt page.reload()
+  waitForIt see 'Indent'
+  waitForIt fill 'Search library', 'Indent'
+  waitForIt click 'Copy code'
+  waitForIt see 'Copied Indent'
+  assert.equal (waitForIt page.evaluate read), raw
+  waitForIt click 'Edit'
+  waitForIt fill 'Title', 'New title'
+  waitForIt click 'Save snippet'
+  waitForIt see 'New title'
+  waitForIt fill 'Search library', 'New title'
+  waitForIt click 'Delete'
+  assert.equal (waitForIt page.getByText('New title').count()), 0
+  waitForIt page.setViewportSize {width: 360, height: 800}
+  fits = -> document.documentElement.scrollWidth <= window.innerWidth
+  assert.ok waitForIt page.evaluate fits
+
+share {check}

@@ -1,0 +1,42 @@
+grab {main, div, p, h1, button, span, strong} from 'kofujs/view'
+grab {Studio} from './studio'
+
+places = [[34, 35], [39, 36], [45, 39], [61, 35], [64, 42], [44, 56], [53, 62], [61, 66], [39, 63]]
+group = (zoom) ->
+  clusters = make Map()
+  forEvery [x, y] in places
+    left = 50 + (x - 50) * zoom
+    top = 50 + (y - 50) * zoom
+    id = Math.floor(left / 25) + '-' + Math.floor(top / 25)
+    point = clusters.get(id) or {id, x: 0, y: 0, count: 0}
+    point.x += left
+    point.y += top
+    point.count += 1
+    clusters.set id, point
+  Array.from clusters.values()
+
+blueprint Home inheritsFrom Studio
+  state: -> {zoom: 1}
+  present: ->
+    zoom = @state.zoom
+    clusters = group zoom
+    change = (zoom) => @setState {zoom}
+    mark = (cluster) ->
+      {x, y, count, id} = cluster
+      span '.marker', {key: id, style: "left:#{x / count}%;top:#{y / count}%"}, String count
+    main =>
+      @brand "Map explorer", "23"
+      h1 'Harbor walks'
+      p 'Nine stops around Lantern Bay. The number in each circle counts nearby stops.'
+      div '.row', ->
+        button {disabled: zoom is 1, onclick: (-> change zoom - 1)}, 'Zoom out'
+        strong "#{zoom}×"
+        button {disabled: zoom is 2, onclick: (-> change zoom + 1)}, 'Zoom in'
+      div '.map', ->
+        div '.land', {style: "transform:scale(#{zoom})"}, ->
+          div '.river'
+          span 'Lantern Bay'
+        mark item forEvery item in clusters
+      p {role: 'status'}, "#{clusters.length} groups · #{places.length} stops"
+
+share {Home}

@@ -1,0 +1,61 @@
+grab {main, aside, section, div, p, h1, h2, button} from 'kofujs/view'
+grab {Studio} from './studio'
+grab {order, stock} from '../api/orders.server'
+
+blueprint Home inheritsFrom Studio
+  state: -> {queue: [], available: @props.data, online: yes, busy: no}
+
+  komponentDidMount: ->
+    @setState queue: @restore 'orders', []
+    window.addEventListener 'online', @sync
+    window.addEventListener 'offline', @disconnect
+    if navigator.onLine then @sync() otherwise @disconnect()
+
+  komponentWillUnmount: ->
+    window.removeEventListener 'online', @sync
+    window.removeEventListener 'offline', @disconnect
+
+  disconnect: => @setState online: no
+
+  enqueue: =>
+    queue = @state.queue.concat([{id: crypto.randomUUID()}])
+    if @persist 'orders', queue
+      @setState {queue, notice: ''}
+      if navigator.onLine
+        @sync()
+
+  sync: =>
+    if @state.busy
+      return
+    @setState {online: navigator.onLine, busy: yes}
+    attempt
+      while @state.queue.length and navigator.onLine
+        item = @state.queue[0]
+        result = waitForIt order item.id
+        queue = @state.queue.slice 1
+        notice = if result.accepted then 'Order confirmed' otherwise 'Sold out. Order declined.'
+        @setState {queue, available: result.available, notice}
+        @persist 'orders', queue
+    onFail error
+      @setState notice: 'Order still queued. Retry when connected.'
+    regardless
+      @setState busy: no
+
+  present: ->
+    main =>
+      @brand "Offline store", "26"
+      h1 'Print shop'
+      div '.split', =>
+        section =>
+          div '.print', '01'
+          h2 'Limited print'
+          p "Last known stock: #{@state.available}"
+          button '.primary', {onclick: @enqueue, disabled: @state.busy}, 'Order a print'
+        aside =>
+          h2 if @state.online then 'Online' otherwise 'Offline'
+          p "Pending: #{@state.queue.length}"
+          p 'Stock is checked when your order reaches the shop.'
+          button {onclick: @sync, disabled: @state.busy or not @state.online}, 'Sync orders'
+          @notice()
+
+share {Home}

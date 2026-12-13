@@ -1,0 +1,39 @@
+grab {main, aside, section, div, p, h1, h2, button, span} from 'kofujs/view'
+grab {Studio} from './studio'
+grab {readStock, change} from '../api/stock.server'
+
+blueprint Home inheritsFrom Studio
+  state: -> {stock: @props.data, count: '1', busy: no}
+
+  adjust: (direction) =>
+    unless /^[1-9][0-9]{0,4}$/.test @state.count
+      return @setState notice: 'Enter a positive whole number.'
+    @setState busy: yes
+    attempt
+      stock = waitForIt change direction * Number(@state.count)
+      @setState {stock, notice: 'Stock updated'}
+    onFail error
+      @setState notice: error.message
+    regardless
+      @setState busy: no
+
+  present: ->
+    stock = @state.stock
+    main =>
+      @brand "Inventory", "30"
+      h1 'Stock room'
+      div '.split', =>
+        section =>
+          span '.eyebrow', 'Paper · A4'
+          h1 "#{stock.balance} packs"
+          @field 'count', 'Quantity', {inputmode: 'numeric'}
+          div '.row', =>
+            button '.primary', {onclick: (=> @adjust -1), disabled: @state.busy}, 'Withdraw'
+            button {onclick: (=> @adjust 1), disabled: @state.busy}, 'Receive'
+          @notice()
+        aside ->
+          h2 'Recent movements'
+          p 'Opening balance · 12 packs'
+          p movement forEvery movement in stock.log
+
+share {Home}

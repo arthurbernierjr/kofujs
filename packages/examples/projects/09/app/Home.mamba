@@ -1,0 +1,31 @@
+grab {main, section, p, h1, h2, strong} from 'kofujs/view'
+grab {Studio} from './studio'
+grab {forecast} from '../api/weather.server'
+
+blueprint Home inheritsFrom Studio
+  state: -> {city: '', status: 'Choose a station', report: nothing}
+  lookup: (city) =>
+    @setState {city, status: 'Loading forecast', report: nothing}
+    ticket = make Object()
+    @active = ticket
+    load = -> forecast city
+    attempt
+      report = waitForIt @props.queries.fetch ['weather', city], load, {staleTime: 30000}
+      if ticket is @active
+        @setState {report, status: report.sky}
+    onFail error
+      if ticket is @active
+        @setState status: 'Forecast unavailable'
+  present: ->
+    main =>
+      @brand "Weather", "09"
+      h1 'Weather desk'
+      p 'Simulated observations · Celsius'
+      @choices ['Seabrook', 'Fairhaven', 'Hillcrest'], @state.city, @lookup
+      section =>
+        h2 @state.city
+        p {role: 'status'}, @state.status
+        if @state.report
+          strong "#{@state.report.temp}°C"
+
+share {Home}

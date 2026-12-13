@@ -1,0 +1,2 @@
+@import "./studio.css";
+@media print{form,button,header{display:none}.split{display:block}body,section{background:white;color:black}p{color:black}.line{break-inside:avoid}}

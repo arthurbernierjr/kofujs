@@ -1,0 +1,20 @@
+grab assert from 'node:assert/strict'
+
+check = (page) ->
+  click = (name) -> control(name).click()
+  see = (text) -> page.getByText(text, {exact: yes}).waitFor()
+  waitForIt page.goto page.url() + '?genre=Design'
+  assert.equal (waitForIt page.locator('section').count()), 2
+  waitForIt page.getByText('View Sand & Stone').click()
+  waitForIt see '$18.00'
+  waitForIt page.reload()
+  waitForIt see '$18.00'
+  waitForIt page.goBack()
+  waitForIt see 'A Life in Type'
+  assert.equal (make URL page.url()).searchParams.get('genre'), 'Design'
+  assert.equal (waitForIt page.getByText('Under Fog').count()), 0
+  waitForIt page.setViewportSize {width: 360, height: 800}
+  fits = -> document.documentElement.scrollWidth <= window.innerWidth
+  assert.ok waitForIt page.evaluate fits
+
+share {check}

@@ -1,0 +1,55 @@
+grab {main, section, form, p, h1, h2, button, pre} from 'kofujs/view'
+grab {Studio} from './studio'
+grab {enter, exitCourse, complete, current} from '../api/study.server'
+
+lessons = [
+  {title: 'Read a value', text: 'Use present to send a value to the console.', example: "present 'hello'"}
+  {title: 'Name a function', text: 'A function returns its last expression.', example: 'double = (n :: Number) -> n * 2'}
+  {title: 'Filter with when', text: 'Narrow a loop to the items you want.', example: 'present n forEvery n in [1..6] when n > 3'}
+]
+
+blueprint Home inheritsFrom Studio
+  state: -> {pass: '', student: @props.data, busy: no}
+
+  run: (action, data) =>
+    if @state.busy
+      return
+    @setState {busy: yes, notice: ''}
+    attempt
+      student = waitForIt action data
+      @setState {student, pass: ''}
+    onFail error
+      @setState notice: error.message
+    regardless
+      @setState busy: no
+
+  present: ->
+    progress = @state.student
+    submit = (event) =>
+      event.preventDefault()
+      @run enter, @state.pass
+    leave = => @run exitCourse
+    finish = => @run complete, progress.next
+    main =>
+      @brand "Course player", "27"
+      h1 'First steps'
+      if progress
+        section =>
+          p "#{progress.next} / 3 complete"
+          if progress.next < lessons.length
+            lesson = lessons[progress.next]
+            h2 lesson.title
+            p lesson.text
+            pre lesson.example
+            button '.primary', {onclick: finish, disabled: @state.busy}, 'Complete lesson'
+          otherwise
+            h2 'Course complete'
+          button {onclick: leave}, 'Sign out'
+      otherwise
+        form {onsubmit: submit}, =>
+          p 'Use a unique study pass of 12 or more characters. Reuse it here to resume. Progress lasts until the server restarts.'
+          @field 'pass', 'Study pass', {type: 'password'}
+          button '.primary', {disabled: @state.busy}, 'Sign in'
+      @notice()
+
+share {Home}

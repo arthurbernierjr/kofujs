@@ -1,0 +1,29 @@
+grab assert from 'node:assert/strict'
+
+check = (page) ->
+  control = (name) -> page.getByRole 'button', {name, exact: yes}
+  click = (name) -> control(name).click()
+  see = (text) -> page.getByText(text, {exact: yes}).waitFor()
+  responses = []
+  page.on 'response', (res) ->
+    if res.url().endsWith 'weather.forecast'
+      responses.push res
+  slow = page.waitForResponse (response) ->
+    response.url().endsWith('weather.forecast') and response.request().postDataJSON().input is 'Seabrook'
+  waitForIt click 'Seabrook'
+  waitForIt click 'Fairhaven'
+  waitForIt see '22°C'
+  last = waitForIt slow
+  waitForIt last.finished()
+  assert.equal responses[1], last
+  assert.equal responses.length, 2
+  waitForIt see 'Clear'
+  assert.equal (waitForIt page.getByText('13°C').count()), 0
+  waitForIt click 'Seabrook'
+  waitForIt see '13°C'
+  assert.equal responses.length, 2
+  waitForIt page.setViewportSize {width: 360, height: 800}
+  fits = -> document.documentElement.scrollWidth <= window.innerWidth
+  assert.ok waitForIt page.evaluate fits
+
+share {check}

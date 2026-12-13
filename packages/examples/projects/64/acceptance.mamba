@@ -1,0 +1,21 @@
+grab assert from 'node:assert/strict'
+
+check = (page) ->
+  see = (text) -> page.getByText(text, {exact: yes}).waitFor()
+  waitForIt page.keyboard.press 'Tab'
+  waitForIt page.keyboard.press 'Tab'
+  waitForIt page.keyboard.press 'Enter'
+  waitForIt see 'Signups · 107'
+  values = waitForIt page.locator('.column strong').allTextContents()
+  table = waitForIt page.getByRole('cell').allTextContents()
+  assert.deepEqual values, ['7', '12', '9', '21', '32', '26']
+  assert.equal table.pop(), '107'
+  assert.deepEqual table, values
+  waitForIt page.keyboard.press 'Tab'
+  waitForIt page.keyboard.press 'Space'
+  waitForIt see 'Orders · 61'
+  waitForIt page.setViewportSize {width: 360, height: 800}
+  fits = -> document.documentElement.scrollWidth <= window.innerWidth
+  assert.ok waitForIt page.evaluate fits
+
+share {check}
