@@ -1,0 +1,127 @@
+grab {randomBytes} from 'node:crypto'
+grab {mkdtempSync, rmSync} from 'node:fs'
+grab path from 'node:path'
+grab {buildApp} from '@kofu/server/build'
+grab assert from 'node:assert/strict'
+grab {test} from 'node:test'
+grab {once} from 'node:events'
+grab {listen, serverFn, createManifest} from '@kofu/server'
+grab {listen: harness, session} from './support'
+grab {capacity} from '../dist/runtime'
+
+overload = ->
+  forEvery invalid in [0, -1, 1.5, '2']
+    assert.throws (-> capacity invalid), RangeError
+  entered = Promise.withResolvers()
+  finish = Promise.withResolvers()
+  calls = 0
+  hold = serverFn (mode) ->
+    calls += 1
+    if mode is 'hold'
+      entered.resolve()
+      waitForIt finish.promise
+    if mode is 'fail'
+      panic 'private error'
+    mode
+  actions = createManifest [{name: 'test', functions: {hold}}]
+  service = waitForIt harness actions, {}, 1
+  attempt
+    viewer = waitForIt session service.origin
+    run = (mode) -> viewer.call 'test.hold', mode
+    first = run 'hold'
+    waitForIt entered.promise
+    blocked = waitForIt Promise.all (run('other') forEvery i in [1..8])
+    forEvery result in blocked
+      assert.equal result.status, 503
+      assert.equal result.headers.get('retry-after'), '1'
+    assert.equal calls, 1
+    finish.resolve()
+    assert.equal (waitForIt first).status, 200
+    assert.equal (waitForIt run 'fail').status, 500
+    assert.equal (waitForIt run 'again').status, 200
+    assert.equal calls, 3
+  regardless
+    finish.resolve()
+    waitForIt service.close()
+
+drain = ->
+  original = process.listenerCount 'SIGTERM'
+  pending = Promise.withResolvers()
+  work = (req, res) ->
+    if req.url is '/events'
+      return res.write 'connected'
+    pending.resolve res
+  server = listen work, 0, {graceMs: 150}
+  waitForIt once server, 'listening'
+  attempt
+    assert.equal server.requestTimeout, 30000
+    assert.equal server.headersTimeout, 10000
+    assert.equal server.maxRequestsPerSocket, 1000
+    origin = "http://127.0.0.1:#{server.address().port}"
+    stream = waitForIt fetch "#{origin}/events"
+    active = fetch origin
+    reply = waitForIt pending.promise
+    closed = once server, 'close'
+    server.shutdown()
+    server.shutdown()
+    assert.equal server.listening, no
+    reply.end 'finished'
+    assert.equal (waitForIt (waitForIt active).text()), 'finished'
+    waitForIt assert.rejects stream.text()
+    waitForIt closed
+    assert.equal process.listenerCount('SIGTERM'), original
+  regardless
+    server.shutdown()
+    server.closeAllConnections()
+
+pages = ->
+  root = path.resolve 'tests/page-limit'
+  outdir = mkdtempSync path.resolve('dist/limit-')
+  original = process.env
+  controller = make AbortController()
+  entered = Promise.withResolvers()
+  cancelled = Promise.withResolvers()
+  calls = 0
+  loader = (input, context, scope) ->
+    calls += 1
+    if calls > 1
+      return 'Recovered'
+    gate = Promise.withResolvers()
+    abort = ->
+      cancelled.resolve()
+      gate.reject make Error 'Read cancelled.'
+    scope.signal.addEventListener 'abort', abort, {once: yes}
+    entered.resolve()
+    gate.promise
+  attempt
+    waitForIt buildApp {root, outdir}
+    {create} = require path.join(outdir, 'main.js')
+    process.env = Object.assign {}, original, {KOFU_ORIGIN: 'https://example.org', KOFU_SESSION_KEY: randomBytes(32).toString('hex')}
+    server = listen create(loader), 0
+    waitForIt once server, 'listening'
+    origin = "http://127.0.0.1:#{server.address().port}"
+    first = fetch origin, {signal: controller.signal}
+    waitForIt entered.promise
+    second = waitForIt fetch origin
+    assert.equal second.status, 503
+    assert.equal second.headers.get('retry-after'), '1'
+    assert.equal calls, 1
+    controller.abort()
+    waitForIt assert.rejects first, {name: 'AbortError'}
+    waitForIt cancelled.promise
+    last = waitForIt fetch origin
+    assert.equal last.status, 200
+    assert.match (waitForIt last.text()), /<p>Recovered<\/p>/
+    assert.equal calls, 2
+  regardless
+    process.env = original
+    controller.abort()
+    if server
+      server.shutdown()
+      server.closeAllConnections()
+    rmSync outdir, {recursive: yes, force: yes}
+
+test 'A disconnected page aborts its loader and releases capacity for the next render', {timeout: 5000}, pages
+
+test 'Busy actions are rejected before execution and capacity recovers on success and failure', {timeout: 5000}, overload
+test 'Shutdown drains active replies, bounds long streams and detaches signal handlers', {timeout: 5000}, drain

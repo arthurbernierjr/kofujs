@@ -24,6 +24,10 @@ npm --prefix packages/docs start
 
 Open the printed address for the [Kofu docs](docs), live MambaScript examples and the API guide. The [two-package preview](ALPHA.md) stays local. The static site is in `packages/docs/dist/site`. Run `npm --prefix packages run test:alpha` with `TEST_MONGO_URI` set to exercise the local ZIP. See the [release checklist](RELEASE.md) and [compatibility checks](COMPATIBILITY.md).
 
+## Performance
+
+Run `npm --prefix packages run benchmark` from the repository root after installing Chromium. See [measurement procedures and results](PERFORMANCE.md) and the [HTTP server defaults](API.md#serving-requests).
+
 ## Try the separate workspace packages locally
 
 See the [application API](API.md) and [release review](RELEASE.md). After the workspace build, run these commands from the repository root to create a new project from local packages. Choose a new directory and keep the tarballs available for subsequent installs.

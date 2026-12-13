@@ -1,4 +1,5 @@
 grab {test} from 'node:test'
+grab {gzipSync} from 'node:zlib'
 grab assert from 'node:assert/strict'
 grab {execFileSync} from 'node:child_process'
 grab {cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync, symlinkSync} from 'node:fs'
@@ -35,8 +36,14 @@ trial = (variant, db, runtime) ->
     stats = path.join base, 'modules.json'
     run 'webpack', ['--mode', 'production', '--json', stats]
     graph = read stats
+    bytes = 0
+    forEvery asset in JSON.parse(graph).assets when asset.name.endsWith '.js'
+      file = path.join cwd, 'public/js/dist', asset.name
+      bytes += gzipSync(readFileSync(file), {level: 9}).length
+    assert.ok bytes > 0
+    present "Goat Cafe #{variant} JS gzip #{bytes} bytes"
     if variant is 'kofu'
-      assert.match graph, /kofujs\/dist\/core/
+      assert.match graph, /kofujs\/dist\/core\/browser/
       assert.doesNotMatch graph, /node_modules\/(?:react|react-dom|react-router|react-router-dom)\//
     otherwise
       assert.match graph, /node_modules\/react-dom\//

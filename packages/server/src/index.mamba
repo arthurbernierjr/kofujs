@@ -1,5 +1,6 @@
 grab {serverFn, problem, createManifest} from './actions'
 grab {anonymousViewer} from './session'
+grab {listen} from './runtime'
 grab {serve} from './serve'
 
-share {serverFn, problem, createManifest, anonymousViewer, serve}
+share {serverFn, problem, createManifest, anonymousViewer, serve, listen}

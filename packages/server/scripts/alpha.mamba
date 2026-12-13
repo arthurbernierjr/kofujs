@@ -47,7 +47,11 @@ pack = (name) ->
           manifest.bin[command] = target
           write target, "#!/usr/bin/env node\n#{js}\n", 493
         otherwise
-          write "dist/#{dir}/#{path.basename(file, '.mamba')}.js", js
+          stem = path.basename file, '.mamba'
+          write "dist/#{dir}/#{stem}.js", js
+          if dir in ['router', 'core', 'view'] and stem not in ['render', 'html']
+            esm = cs2js src, {modules: 'esm', bare: yes, typeCheck: 'error', filename: file}
+            write "dist/#{dir}/browser/#{stem}.js", esm.replaceAll("'@kofu/", "'kofujs/")
       names = readdirSync(path.join(base, dir, 'src')).sort()
       compile file forEvery file in names when file.endsWith '.mamba'
     if name is 'kofujs'
@@ -61,9 +65,14 @@ pack = (name) ->
           entries = {'.': entries}
         entry = (key) ->
           suffix = key.slice 1
-          manifest.exports["./#{dir}#{suffix}"] = entries[key].replace('./dist/', "./dist/#{dir}/")
+          target = entries[key].replace('./dist/', "./dist/#{dir}/")
+          if not suffix and dir in ['core', 'router', 'view']
+            browser = target.replace("/#{dir}/", "/#{dir}/browser/")
+            target = {browser, default: target}
+          manifest.exports["./#{dir}#{suffix}"] = target
         entry key forEvery key in Object.keys(entries)
       expose dir forEvery dir in ['router', 'view', 'core', 'server']
+      manifest.exports['.'] = manifest.exports['./core']
       addModule 'cli'
     otherwise
       manifest.description = 'Create a new Kofu app written in MambaScript.'

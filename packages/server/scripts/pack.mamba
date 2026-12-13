@@ -56,7 +56,11 @@ pack = (dir) ->
         manifest.bin[command] = file
         write file, "#!/usr/bin/env node\n#{code}\n", 493
       otherwise
-        write "dist/#{path.basename(name, '.mamba')}.js", code
+        stem = path.basename name, '.mamba'
+        write "dist/#{stem}.js", code
+        if dir in ['router', 'core', 'view'] and stem not in ['render', 'html']
+          options.modules = 'esm'
+          write "dist/browser/#{stem}.js", cs2js(source, options)
     compile name forEvery name in readdirSync(path.join(src, 'src')).sort() when name.endsWith '.mamba'
     if dir is 'create-kofu-app'
       common = ['README.md', 'main.mamba', 'client.mamba', 'app/style.css']

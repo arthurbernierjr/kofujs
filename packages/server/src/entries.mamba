@@ -53,6 +53,21 @@ registryPlugin = (root, registry) ->
     builder.onLoad {filter: /.*/, namespace: 'kofu-registry'}, generate
   {name: 'kofu-registry', setup}
 
+# Resolve both import spellings to one tree-shakable browser graph.
+# The server and existing Node consumers keep their CommonJS entry points.
+browserAliases = ->
+  entry = (file) -> path.join path.dirname(file), 'browser', path.basename(file)
+  core = entry require.resolve('@kofu/core')
+  view = entry require.resolve('@kofu/view')
+  router = entry require.resolve('@kofu/router')
+  '@kofu/core': core
+  '@kofu/view': view
+  '@kofu/router': router
+  'kofujs/core': core
+  'kofujs/view': view
+  'kofujs/router': router
+  'kofujs': core
+
 buildEntries = (options, actionPlugin) ->
   root = realpathSync options.root
   outdir = path.resolve options.outdir
@@ -85,6 +100,7 @@ buildEntries = (options, actionPlugin) ->
       '@kofu/core/render': require.resolve '@kofu/core/render'
       '@kofu/view/html': require.resolve '@kofu/view/html'
   client =
+    alias: browserAliases()
     platform: 'browser'
     format: 'esm'
     entryPoints: ['client.mamba']
@@ -127,4 +143,4 @@ buildEntries = (options, actionPlugin) ->
   writeFileSync path.join(outdir, 'manifest.json'), JSON.stringify(manifest)
   {server: backend.metafile, client: frontend.metafile}
 
-share {buildEntries}
+share {buildEntries, browserAliases}

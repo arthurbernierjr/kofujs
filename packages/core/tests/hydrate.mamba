@@ -1,7 +1,7 @@
 grab {test} from 'node:test'
 grab assert from 'node:assert/strict'
 grab {JSDOM} from 'jsdom'
-grab {Events, Komponent, hydrate} from '@kofu/core'
+grab {Events, Komponent, hydrate, mount} from '@kofu/core'
 grab {render} from '@kofu/core/render'
 grab {route} from '@kofu/router'
 grab {div, span, input, button, br} from '@kofu/view'
@@ -100,6 +100,32 @@ fallback = ->
   assert.match host.querySelector('[role=alert]').textContent, /Could not load/
   assert.doesNotMatch host.textContent, /Private|Stale/
 
+blueprint Toggle inheritsFrom Komponent
+  present: ->
+    if @props.enabled
+      button {onclick: @props.record, disabled: @props.disabled}, span('Active')
+    otherwise
+      button 'Inactive'
+
+bindings = ->
+  host = prepare '', '{}'
+  calls = 0
+  record = -> calls += 1
+  root = mount Toggle, host, {record, enabled: yes, disabled: yes}
+  node = host.firstElementChild
+  root.update {}
+  waitForIt Promise.resolve()
+  assert.equal node.disabled, no
+  assert.equal node, host.firstElementChild
+  node.click()
+  assert.equal calls, 0
+  root.update {record, enabled: yes}
+  waitForIt Promise.resolve()
+  node.click()
+  assert.equal calls, 1
+  root.unmount()
+
+test 'Switching between bare and interactive nodes clears controls and stale handlers', bindings
 test 'Nested server renders release listeners and never mount', isolation
 test 'Hydration repairs one branch and binds a matching checkbox exactly once', reconcile
 test 'TodoPage repairs missing and extra elements without replacing the list', pageRecovery

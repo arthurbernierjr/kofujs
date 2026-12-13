@@ -1,0 +1,119 @@
+grab {Komponent, mount, hydrate} from '@kofu/core'
+grab {ul, li, span} from '@kofu/view'
+grab {h, render} from 'preact'
+grab {html, render: paint} from 'lit'
+grab {repeat} from 'lit/directives/repeat.js'
+grab {flushSync} from 'svelte'
+grab List from 'bench:list'
+grab {routes} from './view'
+
+blueprint Rows inheritsFrom Komponent
+  present: ->
+    item = (row) => li {key: row.id, 'data-id': row.id, className: (if row.id is @props.selected then 'selected' otherwise '')}, span(row.label)
+    ul @props.rows.map(item)
+
+kofu = (host) ->
+  root = mount Rows, host, {rows: []}
+  update = (props) -> root.update props
+  dispose = -> root.unmount()
+  {update, dispose}
+
+preact = (host) ->
+  update = ({rows, selected}) ->
+    item = (row) -> h 'li', {key: row.id, 'data-id': row.id, className: (if row.id is selected then 'selected' otherwise '')}, h('span', nothing, row.label)
+    render h('ul', nothing, rows.map(item)), host
+  dispose = -> render nothing, host
+  {update, dispose}
+
+# Stable literal segments, identical to a tagged template call.
+literal = (strings) ->
+  strings.raw = strings.slice()
+  Object.freeze strings
+listParts = literal ['<ul>', '</ul>']
+rowParts = literal ['<li data-id="', '" class="', '"><span>', '</span></li>']
+
+lit = (host) ->
+  key = (row) -> row.id
+  update = ({rows, selected}) ->
+    item = (row) -> html rowParts, row.id, (if row.id is selected then 'selected' otherwise ''), row.label
+    paint html(listParts, repeat(rows, key, item)), host
+  dispose = -> paint nothing, host
+  {update, dispose}
+
+svelte = (host) ->
+  list = make List {target: host, props: {rows: [], selected: 0}}
+  update = (props) ->
+    list.$set props
+    flushSync()
+  dispose = -> list.$destroy()
+  {update, dispose}
+
+adapters = {Kofu: kofu, Preact: preact, Lit: lit, Svelte: svelte}
+sample = (name) ->
+  host = document.getElementById 'kofu'
+  {update, dispose} = adapters[name] host
+  rows = []
+  selected = 0
+  times = {}
+  step = (label, change) ->
+    change()
+    start = performance.now()
+    waitForIt update {rows, selected}
+    # Include synchronous layout in every measurement, exclude assertions.
+    height = host.offsetHeight
+    times[label] = performance.now() - start
+    nodes = host.querySelectorAll 'li'
+    unless nodes.length is rows.length and (not rows.length or height > 0)
+      panic make Error "#{name} #{label} count"
+    check = (row, i) ->
+      node = nodes[i]
+      unless node.dataset.id is String(row.id) and node.textContent is row.label and node.classList.contains('selected') is (row.id is selected)
+        panic make Error "#{name} #{label} incorrect row #{i}"
+    rows.forEach check
+    nodes
+  makeRows = (n, offset = 0) ->
+    row = (id) -> {id, label: "Item #{id}"}
+    (row(i + offset) forEvery i in [1..n])
+  attempt
+    waitForIt update {rows, selected}
+    initial = waitForIt step 'create1k', -> rows = makeRows 1000
+    change = ->
+      patch = (row, i) -> if i % 10 is 0 then {id: row.id, label: row.label + ' !!!'} otherwise row
+      rows = rows.map patch
+    waitForIt step 'update10th', change
+    waitForIt step 'select', -> selected = 2
+    swap = ->
+      rows = rows.slice()
+      [rows[1], rows[998]] = [rows[998], rows[1]]
+    moved = waitForIt step 'swap', swap
+    unless moved[998] is initial[1] and moved[1] is initial[998]
+      panic make Error "#{name} did not preserve keyed rows"
+    waitForIt step 'remove', -> rows = rows.slice 1
+    replace = ->
+      rows = makeRows 10000, 1000
+      selected = 0
+    waitForIt step 'replace10k', replace
+    waitForIt step 'append1k', -> rows = rows.concat makeRows(1000, 11000)
+    waitForIt step 'clear', -> rows = []
+    times
+  regardless
+    dispose()
+    host.replaceWith host.cloneNode(no)
+
+adoption = ->
+  host = document.getElementById 'kofu'
+  original = host.querySelectorAll '*'
+  unless original.length is 500
+    panic 'Expected 500 elements.'
+  start = performance.now()
+  root = waitForIt hydrate {routes}
+  elapsed = performance.now() - start
+  current = host.querySelectorAll '*'
+  same = (node, index) -> node is current[index]
+  unless current.length is 500 and Array.from(original).every(same) and host.lastElementChild.lastElementChild.textContent is 'Item 499'
+    panic 'Hydration replaced or lost server elements.'
+  root.unmount()
+  {hydrate500: elapsed}
+
+window.sample = sample
+window.adoption = adoption

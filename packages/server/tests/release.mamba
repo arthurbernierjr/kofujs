@@ -1,3 +1,4 @@
+grab {profile} from '../bench/report'
 grab assert from 'node:assert/strict'
 grab {execFileSync} from 'node:child_process'
 grab {createHash} from 'node:crypto'
@@ -72,16 +73,18 @@ checkAPI = (cwd, unified) ->
   check '@kofu/core', ['Komponent', 'Model', 'Collection', 'Events', 'mount', 'hydrate', 'createStore', 'derived', 'batch', 'QueryClient', 'Link', 'Outlet']
   check '@kofu/view', ['komponent', 'main', 'button']
   check '@kofu/router', ['route', 'matcher', 'Router', 'redirect']
-  check '@kofu/server', ['serve', 'serverFn', 'problem', 'anonymousViewer']
+  check '@kofu/server', ['serve', 'serverFn', 'problem', 'anonymousViewer', 'listen']
   check '@kofu/server/build', ['buildApp', 'actionPlugin']
   check '@kofu/core/render', ['render']
   check '@kofu/view/html', ['html']
 
-visit = (cwd, browser, env, check) ->
+visit = (cwd, browser, env, check, id) ->
   run cwd, ['run', 'build']
   runtime = {PORT: env.PORT, KOFU_ORIGIN: env.KOFU_ORIGIN, KOFU_SESSION_KEY: env.KOFU_SESSION_KEY}
   child = waitForIt launch path.join(cwd, 'dist'), runtime
   attempt
+    if id
+      waitForIt profile id, env.KOFU_ORIGIN
     page = waitForIt browser.newPage()
     page.setDefaultTimeout 5000
     errors = []
@@ -89,6 +92,10 @@ visit = (cwd, browser, env, check) ->
     page.on 'pageerror', record
     response = waitForIt page.goto env.KOFU_ORIGIN
     assert.equal response.status(), 200
+    headers = response.headers()
+    assert.match headers['content-security-policy'], /script-src 'self'/
+    assert.equal headers['x-content-type-options'], 'nosniff'
+    assert.match headers['cache-control'], /no-store/
     waitForIt check page
     assert.deepEqual errors, []
   regardless
@@ -210,7 +217,7 @@ projects = (base, browser, env, selected = []) ->
     attempt
       cwd = prepare base, id
       {check} = require path.join(src, 'acceptance.mamba')
-      waitForIt visit cwd, browser, env, check
+      waitForIt visit cwd, browser, env, check, id
       present "Passed ##{id} #{name}"
     onFail error
       failures.push id

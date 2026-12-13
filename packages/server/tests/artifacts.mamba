@@ -23,6 +23,9 @@ inspect = (outdir, graphs) ->
   forEvery name in ['client.mamba', 'app/routes.mamba', 'app/style.css', 'app/pages/TodoPage.mamba']
     assert.ok browser.includes(name), name
   assert.doesNotMatch JSON.stringify(browser), forbidden
+  forEvery file in ['index', 'route', 'Root']
+    matches = browser.filter (name) -> name.endsWith "/browser/#{file}.js"
+    assert.equal matches.length, (if file is 'index' then 2 otherwise 1), file
   inspectAssets outdir
 
 inspectAssets = (outdir) ->

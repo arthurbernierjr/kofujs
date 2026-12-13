@@ -35,7 +35,7 @@ blueprint Model inheritsFrom Events
     if previous.id? and candidate.id isnt previous.id
       panic make TypeError 'Model identifiers cannot change.'
     changed = (key) -> not Object.hasOwn(previous, key) or not Object.is(previous[key], candidate[key])
-    keys = _.filter Object.keys(patch), changed
+    keys = Object.keys(patch).filter changed
     unless keys.length
       return @
 

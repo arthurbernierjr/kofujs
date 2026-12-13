@@ -12,12 +12,13 @@
   },
   "scripts": {
     "build": "mamba --strict -c --cjs ../router/src/*.mamba -o ../router/dist && mamba --strict -c --cjs src/*.mamba -o dist",
-    "test": "npm run build && mamba --strict tests/actions.mamba && mamba --strict tests/http.mamba && mamba --strict tests/build.mamba && mamba --strict tests/entries.mamba && mamba --strict tests/parity.mamba",
+    "test": "npm run build && mamba --strict tests/actions.mamba && mamba --strict tests/http.mamba && mamba --strict tests/production.mamba && mamba --strict tests/build.mamba && mamba --strict tests/entries.mamba && mamba --strict tests/parity.mamba",
     "build:todo": "npm --prefix ../core run build && npm run build && mamba --strict scripts/todo.mamba",
     "test:workspace": "mamba --strict tests/app.mamba workspace",
     "test:app": "npm --prefix ../core run build && npm run build && mamba --strict tests/app.mamba",
     "test:integration": "npm --prefix ../core run build && npm run build && mamba --strict tests/integration.mamba",
     "readiness": "mamba --strict scripts/readiness.mamba",
+    "benchmark": "mamba --strict bench/run.mamba",
     "projects": "mamba --strict scripts/projects.mamba",
     "test:course": "mamba --strict scripts/course.mamba",
     "test:cafe": "mamba --strict tests/cafe.mamba",
@@ -27,16 +28,19 @@
     "test:release": "mamba --strict tests/app.mamba release"
   },
   "dependencies": {
-    "@kofu/router": "file:../router",
-    "express": "5.3.0",
     "@kofu/core": "file:../core",
+    "@kofu/router": "file:../router",
     "@kofu/view": "file:../view",
     "esbuild": "0.25.12",
+    "express": "5.3.0",
     "mambascript": "2.0.1"
   },
   "devDependencies": {
+    "lit": "^3.3.3",
     "mongodb": "7.9.1",
-    "playwright": "1.65.2"
+    "playwright": "1.65.2",
+    "preact": "^10.29.8",
+    "svelte": "^5.61.0"
   },
   "license": "MIT"
 }

@@ -72,6 +72,8 @@ membership = ->
   logChange = (item, keys) -> log.push keys
   tasks.on 'change', logChange
   second = tasks.add {id: 0, title: 'Two'}, {at: 0}
+  assert.equal tasks.find((task) -> task is second), second
+  assert.equal tasks.find((task) -> no), nothing
   assert.equal tasks.at(0), second
   assert.equal tasks.length, 2
   second.set {done: yes, revision: 2}

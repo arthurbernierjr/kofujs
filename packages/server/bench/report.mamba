@@ -1,0 +1,43 @@
+grab assert from 'node:assert/strict'
+grab {gzipSync} from 'node:zlib'
+
+summarize = (samples) ->
+  report = {}
+  forEvery key in Object.keys(samples[0])
+    values = samples.map (row) -> row[key]
+    assert.ok values.every Number.isFinite
+    values.sort (a, b) -> a - b
+    middle = Math.floor values.length / 2
+    median = (values[middle] + values[values.length - middle - 1]) / 2
+    p95 = values[Math.ceil(values.length * 0.95) - 1]
+    report[key] = {median, p95}
+  report
+
+# Use only the ephemeral server launched by the acceptance runner.
+profile = (name, origin, cookie = '') ->
+  assert.match origin, /^http:\/\/127[.]0[.]0[.]1:\d+$/
+  headers = {cookie}
+  read = ->
+    start = performance.now()
+    response = waitForIt fetch origin, {headers, signal: AbortSignal.timeout(5000)}
+    html = waitForIt response.text()
+    ms = performance.now() - start
+    assert.equal response.status, 200
+    assert.match html, /id="kofu-data"/
+    if cookie
+      assert.match html, /Read a chapter/
+    {ms}
+  batch = -> Promise.all (read() forEvery i in [1..8])
+  waitForIt batch()
+  samples = []
+  forEvery i in [1..10]
+    results = waitForIt batch()
+    samples.push results...
+  assert.equal samples.length, 80
+  {median, p95} = summarize(samples).ms
+  asset = waitForIt fetch "#{origin}/client.js"
+  assert.equal asset.status, 200
+  bytes = gzipSync(Buffer.from(waitForIt asset.arrayBuffer()), {level: 9}).length
+  present "SSR #{name} | 80 requests, 8 concurrent | median #{median.toFixed(2)} ms | p95 #{p95.toFixed(2)} ms | JS gzip #{bytes} bytes"
+
+share {profile, summarize}

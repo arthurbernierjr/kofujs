@@ -20,7 +20,7 @@ The [Todo app](core/tests/fixtures/todos) exercises server rendering, in-place h
 | Queries | Per-request cache, deduplicated reads, background refresh, invalidation, optimistic rollback and opt-in transfer | Verify real offline reconnection and multi-user stress cases in the project suite |
 | Server | Express, named actions, generated browser bindings, validation callbacks, session context and HTML escaping | Automatic runtime struct validation, reusable form state, route rendering modes and streaming |
 | Tooling | Two minimal starters, CLI, esbuild, strict dual-parser tests and a separate webpack client | Generator test setup, Vite integration, SPA and API variants, devtools |
-| Performance | Identity and scheduling have behavioral tests | Measure gzipped core against 15 KB, 500-node hydration against 50 ms and row workloads against the reference libraries. Report warmup, median and p95. |
+| Performance | Identity and scheduling tests, [browser budgets and keyed list comparisons](PERFORMANCE.md), concurrent reads of installed applications | Repeat under representative traffic, backends, low-end devices and network conditions. |
 
 ## Course verification
 
@@ -76,4 +76,4 @@ Install the workspace and Chromium as described in [the setup guide](README.md).
 - `npm --prefix packages run verify` runs automated behavior checks for the implemented examples.
 - `npm --prefix packages/server run test:course` runs all nine lessons with the archive from `npm --prefix packages run launch:build`. Append `-- 4.12` to run one lesson.
 - `npm --prefix packages run readiness` checks project coverage and runs the required course proofs. It fails on missing work or reintroduced React dependencies.
-- `npm --prefix packages run release:check` requires both. No command publishes packages. A passing run still requires review of the evidence, performance results, remaining compatibility limits, naming and registry permissions.
+- `npm --prefix packages run release:check` requires both and enforces the core size and hydration budgets. No command publishes packages. A passing run still requires review of the evidence, performance results, remaining compatibility limits, naming and registry permissions.
