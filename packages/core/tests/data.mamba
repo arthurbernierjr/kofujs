@@ -1,0 +1,127 @@
+grab {test} from 'node:test'
+grab assert from 'node:assert/strict'
+grab {Events, Model, Collection, Komponent, createKomponent} from '@kofu/core'
+
+subscriptions = ->
+  source = make Events()
+  owner = make Events()
+  calls = []
+  receive = (value) -> calls.push [@, value]
+  owner.listenTo source, 'add change remove', receive
+  owner.listenTo source, 'change', receive
+  source.trigger 'change', 1
+  owner.stopListening source, 'change', receive
+  source.trigger 'change', 2
+  source.trigger 'add', 3
+  assert.deepEqual calls, [[owner, 1], [owner, 3]]
+  source.off 'add'
+  owner.stopListening()
+  assert.equal source.listenerCount('remove'), 0
+  assert.equal source.listenerCount('add'), 0
+
+dispatch = ->
+  events = make Events()
+  calls = []
+  late = -> calls.push 'late'
+  removed = -> calls.push 'removed'
+  first = ->
+    calls.push 'first'
+    events.off 'tick', removed
+    events.on 'tick', late
+  repeat = ->
+    calls.push 'once'
+    events.trigger 'tick'
+  events.on 'tick', first
+  events.on 'tick', removed
+  events.once 'tick', repeat
+  events.trigger 'tick'
+  assert.deepEqual calls, ['first', 'once', 'first', 'late']
+  events.off()
+  assert.equal events.listenerCount('tick'), 0
+
+blueprint Task inheritsFrom Model
+  defaults: -> {done: no, revision: 1}
+  validate: (attrs) ->
+    unless attrs.title and attrs.revision > 0
+      'Invalid task.'
+
+blueprint Tasks inheritsFrom Collection
+  model: Task
+
+validation = ->
+  entry = make Task {id: 1, title: 'Draft'}
+  history = []
+  record = (item, current, previous) -> history.push [previous, current, item.get('revision')]
+  entry.on 'change:title', record
+  entry.set {title: 'Saved', revision: 2}
+  entry.set 'title', 'Saved'
+  bad = -> entry.set {title: '', revision: 3}
+  assert.throws bad, /Invalid task/
+  newId = -> entry.set 'id', 5
+  assert.throws newId, /identifiers/
+  assert.deepEqual history, [['Draft', 'Saved', 2]]
+  exported = entry.toJSON()
+  exported.title = 'Different'
+  assert.deepEqual entry.attributes, {id: 1, title: 'Saved', revision: 2, done: no}
+
+membership = ->
+  tasks = make Tasks [{id: 1, title: 'One'}]
+  first = tasks.get 1
+  assert.ok first areYouA Task
+  log = []
+  logChange = (item, keys) -> log.push keys
+  tasks.on 'change', logChange
+  second = tasks.add {id: 0, title: 'Two'}, {at: 0}
+  assert.equal tasks.at(0), second
+  assert.equal tasks.length, 2
+  second.set {done: yes, revision: 2}
+  assert.deepEqual log, [['done', 'revision']]
+  assert.deepEqual tasks.where({done: yes}), [second]
+  tasks.remove 0
+  second.set 'done', no
+  assert.equal second.listenerCount('change'), 0
+  assert.equal tasks.length, 1
+  assert.equal log.length, 1
+  tasks.reset [first]
+  tasks.reset [first]
+  assert.equal first.listenerCount('change'), 1
+  tasks.reset [{id: 1, title: 'Fresh'}]
+  assert.equal tasks.remove(first), nothing
+  assert.equal first.listenerCount('change'), 0
+  assert.equal tasks.length, 1
+  first.set 'title', 'Detached'
+  assert.equal log.length, 1
+  assert.equal tasks.at(0).get('title'), 'Fresh'
+
+atomic = ->
+  tasks = make Tasks [{id: 'a', title: 'Keep'}]
+  original = tasks.at 0
+  duplicate = -> tasks.reset [original, original]
+  invalid = -> tasks.reset [{id: 'b', title: 'New'}, {id: 'c', title: ''}]
+  addAgain = -> tasks.add original
+  wrongIndex = -> tasks.add {id: 'b', title: 'New'}, {at: -1}
+  assert.throws duplicate, /Duplicate/
+  assert.throws invalid, /Invalid task/
+  assert.throws addAgain, /Duplicate/
+  assert.throws wrongIndex, RangeError
+  assert.equal tasks.get('a'), original
+  assert.equal tasks.length, 1
+  assert.equal original.listenerCount('change'), 1
+
+blueprint Broken inheritsFrom Komponent
+  komponentGenesis: ->
+    @listenTo @props.source, 'change', @rePresent
+    panic 'Genesis failed'
+
+failedGenesis = ->
+  source = make Events()
+  construct = -> createKomponent Broken, {source}
+  assert.throws construct, /Genesis failed/
+  assert.equal source.listenerCount('change'), 0
+
+test 'Owner binding, duplicate registration, selective removal and cleanup', subscriptions
+test 'One-shot callbacks and changes to listeners during nested dispatch', dispatch
+test 'Validated shallow changes commit before notification and reject invalid writes', validation
+test 'Collection forwards once, honors insertion order and disconnects removed models', membership
+test 'Invalid reset or insertion leaves the existing index and listeners intact', atomic
+test 'Failed Genesis does not leak subscriptions', failedGenesis

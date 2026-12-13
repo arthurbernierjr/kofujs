@@ -1,0 +1,60 @@
+grab {test} from 'node:test'
+grab assert from 'node:assert/strict'
+grab {JSDOM} from 'jsdom'
+grab {readFileSync} from 'node:fs'
+grab {loadRow} from './support/load-row'
+
+# Set up the browser globals before loading the legacy DOM and style modules.
+dom = make JSDOM '<!doctype html><main id="app"></main>'
+global.window = dom.window
+global.document = dom.window.document
+legacy = require 'kofujs'
+LegacyCounter = require './generated/legacy.cjs'
+
+baseline = ->
+  published = readFileSync require.resolve('kofujs')
+  checkedIn = readFileSync require.resolve('../../../index.js')
+  assert.deepEqual published, checkedIn
+
+frontend = ->
+  events = []
+  record = (name, instance) ->
+    events.push name
+    if instance then record.instance = instance
+  node = legacy.h LegacyCounter, {record, label: 'Count'}
+  assert.deepEqual events, ['genesis', 'present', 'mount']
+  legacy.render node, document.getElementById 'app'
+  button = document.querySelector 'button'
+  counter = record.instance
+  assert.equal button.textContent, 'Count 0'
+  assert.equal button.className, counter.styles.classes.button
+  assert.ok button.className
+  button.click()
+  assert.equal button.textContent, 'Count 1'
+  assert.equal counter.prevState().clicks, 0
+  assert.deepEqual events, ['genesis', 'present', 'mount', 'present']
+  counter.styles.detach()
+
+childIdentity = ->
+  instances = []
+  record = (name, instance) ->
+    if name is 'present'
+      instances.push instance
+  props = {key: 'same', label: 'Count', record}
+  first = legacy.h LegacyCounter, props
+  second = legacy.h LegacyCounter, props
+  assert.notEqual first, second
+  assert.equal instances.length, 2
+  assert.notEqual instances[0], instances[1]
+  detach = (child) -> child.styles.detach()
+  detach child forEvery child in instances
+
+incompatible = ->
+  TodoRow = loadRow 'kofujs'
+  construct = -> make TodoRow {}
+  assert.throws construct, /class constructor.*without 'new'/i
+
+test 'Published alpha matches the checked-in legacy entry', baseline
+test 'Legacy JSX, styles, lifecycle, click and previous state still work', frontend
+test 'The alpha constructs distinct instances even with the same key', childIdentity
+test 'The native alpha parent rejects compiled TodoRow', incompatible

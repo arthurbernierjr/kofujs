@@ -1,0 +1,222 @@
+grab assert from 'node:assert/strict'
+grab {execFileSync} from 'node:child_process'
+grab {createHash} from 'node:crypto'
+grab {mkdtempSync, readdirSync, readFileSync, writeFileSync, mkdirSync, cpSync, existsSync, rmSync} from 'node:fs'
+grab {tmpdir} from 'node:os'
+grab path from 'node:path'
+grab {createRequire} from 'node:module'
+grab {launch, stop} from './runtime'
+grab {root, inspectAssets} from './artifacts'
+
+folder = path.resolve '../dist/packages'
+read = (file) -> readFileSync file, 'utf8'
+run = (cwd, args) ->
+  env = Object.assign {}, process.env, {NODE_PATH: ''}
+  execFileSync 'npm', args, {cwd, env, stdio: 'inherit'}
+install = (cwd, files = []) ->
+  run cwd, ['install', '--ignore-scripts', '--prefer-offline', '--no-audit', '--no-fund'].concat(files)
+
+inventory = (folder, count) ->
+  {version, packages} = JSON.parse read(path.join(folder, 'release.json'))
+  assert.equal version, JSON.parse(read('package.json')).version
+  files = make Map()
+  verify = (pkg) ->
+    file = path.join folder, pkg.filename
+    digest = createHash('sha512').update(readFileSync(file)).digest 'base64'
+    assert.equal pkg.integrity, "sha512-#{digest}"
+    files.set pkg.name, file
+  verify pkg forEvery pkg in packages
+  assert.equal files.size, count
+  files
+
+# Keep the original app sources and scripts. Replace only workspace dependency
+# references in a disposable manifest so npm exercises the actual tarballs.
+copyApp = (src, cwd, files, inputs) ->
+  mkdirSync cwd
+  forEvery name in inputs
+    cpSync path.join(src, name), path.join(cwd, name), {recursive: yes}
+  manifest = JSON.parse read(path.join(src, 'package.json'))
+  link = (dependencies) ->
+    pin = (id) ->
+      if files.has 'kofujs'
+        Reflect.deleteProperty dependencies, id
+        return
+      assert.ok files.has id
+      dependencies[id] = "file:#{files.get(id)}"
+    pin id forEvery id in Object.keys(dependencies) when dependencies[id] is 'workspace:*'
+  link manifest.dependencies
+  link manifest.devDependencies
+  if files.has 'kofujs'
+    manifest.dependencies.kofujs = "file:#{files.get('kofujs')}"
+  writeFileSync path.join(cwd, 'package.json'), JSON.stringify(manifest)
+  # Direct invocation through mamba uses Node resolution outside the bundler.
+  # Switch only the import prefix in the disposable copy of the Todo sources.
+  if files.has 'kofujs'
+    adapt = (file) ->
+      target = path.join cwd, file
+      source = read target
+      if source.includes "'@kofu/"
+        writeFileSync target, source.replaceAll("'@kofu/", "'kofujs/")
+    sources = readdirSync cwd, {recursive: yes}
+    adapt file forEvery file in sources when file.endsWith('.mamba')
+  install cwd
+
+checkAPI = (cwd, unified) ->
+  use = createRequire path.join(cwd, 'package.json')
+  check = (name, keys) ->
+    if unified
+      name = name.replace '@kofu/', 'kofujs/'
+    assert.ok use.resolve(name).startsWith path.join(cwd, 'node_modules')
+    api = use name
+    assert.equal typeof(api[key]), 'function', "#{name} #{key}" forEvery key in keys
+  check '@kofu/core', ['Komponent', 'Model', 'Collection', 'Events', 'mount', 'hydrate']
+  check '@kofu/view', ['komponent', 'main', 'button']
+  check '@kofu/router', ['route', 'matcher']
+  check '@kofu/server', ['serve', 'serverFn', 'problem', 'anonymousViewer']
+  check '@kofu/server/build', ['buildApp', 'actionPlugin']
+  check '@kofu/core/render', ['render']
+  check '@kofu/view/html', ['html']
+
+visit = (cwd, browser, env, check) ->
+  run cwd, ['run', 'build']
+  runtime = {PORT: env.PORT, KOFU_ORIGIN: env.KOFU_ORIGIN, KOFU_SESSION_KEY: env.KOFU_SESSION_KEY}
+  child = waitForIt launch path.join(cwd, 'dist'), runtime
+  attempt
+    page = waitForIt browser.newPage()
+    page.setDefaultTimeout 5000
+    errors = []
+    record = (error) -> errors.push error.message
+    page.on 'pageerror', record
+    response = waitForIt page.goto env.KOFU_ORIGIN
+    assert.equal response.status(), 200
+    waitForIt check page
+    assert.deepEqual errors, []
+    waitForIt page.close()
+  regardless
+    waitForIt stop child
+
+starters = (base, files, browser, env) ->
+  unified = files.has 'kofujs'
+  tools = path.join base, 'generator'
+  unless unified
+    mkdirSync tools
+    install tools, [files.get 'create-kofu-app']
+  bin = path.join tools, 'node_modules/.bin/create-kofu-app'
+  generate = (name, template) ->
+    if unified
+      version = JSON.parse(read('package.json')).version
+      args = ['exec', '--yes', "--package=./create-kofujs-app-#{version}.tgz", '--', 'create-kofujs-app']
+      return execFileSync 'npm', args.concat([name, '--template', template, '--local', '.']), {cwd: base, stdio: 'pipe'}
+    execFileSync bin, [name, '--template', template, '--local', folder], {cwd: base, stdio: 'pipe'}
+  unsafe = -> generate '../outside', 'basic'
+  assert.throws unsafe, /Usage/
+  forEvery template in ['basic', 'fullstack']
+    cwd = path.join base, template
+    generate template, template
+    collision = -> generate template, template
+    assert.throws collision, /already exists/
+    assert.equal existsSync(path.join(cwd, '.env')), no
+    assert.match read(path.join(cwd, '.gitignore')), /\.env/
+    assert.doesNotMatch read(path.join(cwd, 'package.json')), /mongodb|workspace:/
+    assert.equal existsSync(path.join(cwd, 'database')), no
+    assert.equal existsSync(path.join(cwd, 'api')), template is 'fullstack'
+    install cwd
+    checkAPI cwd, unified
+    check = (page) ->
+      if template is 'basic'
+        waitForIt page.getByText('Count 0').click()
+        waitForIt page.getByText('Count 1').waitFor()
+      otherwise
+        waitForIt page.getByText('Hello from Kofu.').waitFor()
+        waitForIt page.getByText('Say hello').click()
+        waitForIt page.getByText('Hello again.').waitFor()
+    waitForIt visit cwd, browser, env, check
+    if template is 'basic'
+      # The development CLI must accept an app without MongoDB or a stylesheet.
+      entry = path.join cwd, 'client.mamba'
+      writeFileSync entry, read(entry).replace("grab './app/style.css'", '')
+      bare = Object.assign {}, env, {MONGO_URI: ''}
+      child = waitForIt launch cwd, bare, 'dev'
+      attempt
+        response = waitForIt fetch env.KOFU_ORIGIN
+        body = waitForIt response.text()
+        assert.match body, /Hello, Kofu/
+        assert.doesNotMatch body, /client\.css/
+      regardless
+        waitForIt stop child
+
+workshops = (base, files, browser, env) ->
+  cwd = path.join base, 'workshops'
+  copyApp '../examples/workshops', cwd, files, ['app', 'api', 'client.mamba', 'main.mamba']
+  check = (page) ->
+    other = waitForIt browser.newPage {viewport: {width: 390, height: 844}}
+    other.setDefaultTimeout 5000
+    waitForIt other.goto env.KOFU_ORIGIN
+    fits = -> document.documentElement.scrollWidth <= window.innerWidth
+    assert.ok waitForIt other.evaluate fits
+    reserve = (tab) -> tab.getByRole('button', {name: 'Reserve seat for Letterpress'}).click()
+    waitForIt reserve page
+    waitForIt page.getByText('Seat reserved').waitFor()
+    waitForIt reserve other
+    waitForIt other.getByRole('alert').waitFor()
+    waitForIt other.getByText('Refresh schedule').click()
+    waitForIt other.getByText('Full', {exact: yes}).waitFor()
+    waitForIt other.getByText('My seats').click()
+    waitForIt other.getByText('No reservations yet.').waitFor()
+    waitForIt other.close()
+    waitForIt page.getByText('My seats').click()
+    waitForIt page.getByText('Release seat').click()
+    waitForIt page.getByText('No reservations yet.').waitFor()
+  waitForIt visit cwd, browser, env, check
+
+# Each project overlays a fresh, generated app with its own source and
+# browser assertions. The two starters always remain minimal.
+projects = (base, browser, env) ->
+  catalog = require '../../examples/projects/catalog.json'
+  ids = make Set()
+  version = JSON.parse(read('package.json')).version
+  forEvery [id, name] in catalog
+    assert.match id, /^[0-9]{2}$/
+    assert.ok not ids.has(id)
+    ids.add id
+    src = path.resolve '../examples/projects', id
+    if existsSync src
+      dest = "project-#{id}"
+      args = ['exec', '--yes', "--package=./create-kofujs-app-#{version}.tgz", '--', 'create-kofujs-app', dest, '--template', 'basic', '--local', '.']
+      run base, args
+      cwd = path.join base, dest
+      forEvery entry in ['app', 'api', 'shared', 'database', 'main.mamba', 'client.mamba']
+        input = path.join src, entry
+        if existsSync input
+          cpSync input, path.join(cwd, entry), {recursive: yes}
+      install cwd
+      {check} = require path.join(src, 'acceptance.mamba')
+      waitForIt visit cwd, browser, env, check
+      present "Passed ##{id} #{name}"
+  assert.equal ids.size, 20
+
+release = (browser, env, production, unified = no) ->
+  base = mkdtempSync path.join(tmpdir(), 'kofu-release-')
+  attempt
+    if unified
+      version = JSON.parse(read('package.json')).version
+      archive = path.resolve "../dist/kofujs-#{version}.zip"
+      execFileSync 'unzip', ['-q', archive], {cwd: base}
+      files = inventory base, 2
+      assert.deepEqual Array.from(files.keys()), ['kofujs', 'create-kofujs-app']
+    otherwise
+      files = inventory folder, 6
+    waitForIt starters base, files, browser, env
+    waitForIt workshops base, files, browser, env
+    cwd = path.join base, 'todos'
+    copyApp root, cwd, files, ['app', 'api', 'database', 'shared', 'tests', 'main.mamba', 'server.mamba', 'client.mamba']
+    run cwd, ['test']
+    run cwd, ['run', 'build']
+    inspectAssets path.join(cwd, 'dist')
+    waitForIt production cwd
+    if unified
+      waitForIt projects base, browser, env
+  regardless
+    rmSync base, {recursive: yes, force: yes}
+
+share {release}

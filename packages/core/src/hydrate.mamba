@@ -1,0 +1,46 @@
+# Describe the existing DOM as the previous tree for the normal patcher.
+# Keys come from the page rendering the transferred data, never from HTML.
+matches = (element, node) ->
+  if element.nodeType is 3
+    return node and not node.sel exists
+  element.nodeType is 1 and element.localName is node?.sel
+
+adopt = (element, node) ->
+  unless matches element, node
+    return {sel: 'kofu-mismatch', elm: element, data: {}}
+  if element.nodeType is 3
+    return {elm: element, text: element.nodeValue}
+
+  attrs = Object.create nothing
+  copy = (attr) ->
+    unless Object.hasOwn node.data.controls, attr.name
+      attrs[attr.name] = attr.value
+  copy attr forEvery attr in Array.from(element.attributes)
+
+  # Align both ends so an extra or missing element only affects its own
+  # branch. Snabbdom patches changed text and attributes on the original node.
+  actual = Array.from element.childNodes
+  expected = node.children
+  left = 0
+  while left < actual.length and matches(actual[left], expected[left])
+    left += 1
+  right = actual.length
+  offset = expected.length - actual.length
+  while right > left and right + offset > left and matches(actual[right - 1], expected[right + offset - 1])
+    right -= 1
+  child = (dom, index) ->
+    if index >= right
+      return adopt dom, expected[index + offset]
+    if index >= left and index >= right + offset
+      return adopt dom, nothing
+    adopt dom, expected[index]
+  children = actual.map child
+  {elm: element, key: node.key, sel: node.sel, data: {attrs}, children}
+
+adoptRoot = (host, node) ->
+  element = host.firstElementChild
+  remove = (child) -> host.removeChild child
+  remove child forEvery child in Array.from(host.childNodes) when child isnt element
+  adopt element, node
+
+share {adoptRoot}

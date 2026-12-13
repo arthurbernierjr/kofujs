@@ -1,0 +1,8 @@
+# Record the real row's tag calls without a DOM renderer.
+grab {Decision} from 'mambascript'
+
+isValidElement = -> no
+createElement = (tag, props, children...) -> {tag, props, children}
+tags = Decision {isValidElement, createElement}
+
+share tags

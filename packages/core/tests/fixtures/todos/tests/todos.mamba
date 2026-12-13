@@ -1,0 +1,46 @@
+grab {test} from 'node:test'
+grab assert from 'node:assert/strict'
+grab {randomUUID} from 'node:crypto'
+grab {MongoClient} from 'mongodb'
+grab {Todos} from '../database/Todos'
+grab {matchesFilter, validTitle} from '../shared/todos'
+
+rules = ->
+  assert.equal validTitle('   '), no
+  assert.equal validTitle(42), no
+  assert.equal validTitle('x'.repeat(121)), no
+  assert.equal validTitle(' Write tests '), yes
+  item = {id: 'a', title: 'Read', done: yes, revision: 1}
+  assert.equal matchesFilter(item, 'Active'), no
+  assert.equal matchesFilter(item, 'Done'), yes
+  assert.equal matchesFilter(item, 'All'), yes
+
+persistence = ->
+  uri = process.env.TEST_MONGO_URI
+  unless uri
+    panic 'Set TEST_MONGO_URI to a disposable MongoDB instance.'
+  client = make MongoClient uri
+  db = client.db "test_#{randomUUID()}"
+  attempt
+    todos = make Todos db
+    waitForIt todos.prepare()
+    item = waitForIt todos.add 'reader', 'Read'
+    assert.deepEqual (waitForIt todos.list 'reader'), [item]
+    assert.deepEqual (waitForIt todos.list 'other'), []
+    assert.equal (waitForIt todos.remove 'other', item), no
+    assert.equal (waitForIt todos.change 'other', item, {done: yes}), nothing
+    edited = waitForIt todos.change 'reader', item, {title: 'Read a chapter'}
+    assert.equal edited.revision, 2
+    assert.equal edited.title, 'Read a chapter'
+    assert.equal (waitForIt todos.change 'reader', item, {done: yes}), nothing
+    assert.equal (waitForIt todos.remove 'reader', item), no
+    finished = waitForIt todos.change 'reader', edited, {done: yes}
+    assert.equal finished.done, yes
+    assert.equal (waitForIt todos.remove 'reader', finished), yes
+    assert.deepEqual (waitForIt todos.list 'reader'), []
+  regardless
+    waitForIt db.dropDatabase()
+    waitForIt client.close()
+
+test 'Title rules and filters', rules
+test 'MongoDB CRUD, list isolation and stale writes', persistence

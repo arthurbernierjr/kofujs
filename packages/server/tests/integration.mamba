@@ -1,0 +1,126 @@
+grab {test} from 'node:test'
+grab assert from 'node:assert/strict'
+grab {randomUUID} from 'node:crypto'
+grab {MongoClient} from 'mongodb'
+grab {chromium} from 'playwright'
+grab {load, listen, session, manifest} from './support'
+grab {bundle} from './bundle'
+
+# Use only the dedicated test service. Every test owns a new database.
+uri = process.env.TEST_MONGO_URI
+unless uri
+  panic 'Set TEST_MONGO_URI to a disposable MongoDB service.'
+load 'tests/todos.mamba'
+{Todos} = load 'database/Todos.mamba'
+
+withDatabase = (exercise) ->
+  client = make MongoClient uri, {serverSelectionTimeoutMS: 4000}
+  waitForIt client.connect()
+  db = client.db "kofu_test_#{randomUUID()}"
+  attempt
+    todos = make Todos db
+    waitForIt todos.prepare()
+    service = waitForIt listen manifest, todos
+    attempt
+      waitForIt exercise service, db.collection('todos')
+    regardless
+      waitForIt service.close()
+  regardless
+    attempt
+      waitForIt db.dropDatabase()
+    regardless
+      waitForIt client.close()
+
+exerciseHttp = (service, rows) ->
+  first = waitForIt session service.origin
+  second = waitForIt session service.origin
+  created = waitForIt first.call 'todos.addTodo', {title: '  Read  ', owner: 'forged'}
+  assert.equal created.status, 200
+  item = created.data.data
+  assert.deepEqual Object.keys(item).sort(), ['done', 'id', 'revision', 'title']
+  stored = waitForIt rows.findOne {_id: item.id}
+  assert.notEqual stored.owner, 'forged'
+  assert.equal stored.title, 'Read'
+  assert.equal stored.revision, 1
+
+  invisible = waitForIt second.call 'todos.listTodos'
+  assert.deepEqual invisible.data.data, []
+  assert.equal (waitForIt second.call 'todos.removeTodo', item).status, 409
+  assert.equal (waitForIt second.call 'todos.renameTodo', item).status, 409
+  assert.equal (waitForIt second.call 'todos.setDone', item).status, 409
+  assert.equal (waitForIt first.call 'todos.addTodo', {title: '   '}).status, 400
+  invalid = {id: item.id, revision: 1, done: 'yes'}
+  assert.equal (waitForIt first.call 'todos.setDone', invalid).status, 400
+
+  change = (title) -> first.call 'todos.renameTodo', {id: item.id, revision: 1, title}
+  race = waitForIt Promise.all [change('One'), change('Two')]
+  status = (reply) -> reply.status
+  assert.deepEqual race.map(status).sort(), [200, 409]
+  stale = waitForIt first.call 'todos.removeTodo', item
+  assert.equal stale.status, 409
+  marked = waitForIt first.call 'todos.setDone', {id: item.id, revision: 2, done: yes}
+  assert.equal marked.data.data.revision, 3
+  assert.equal marked.data.data.done, yes
+  listed = waitForIt first.call 'todos.listTodos'
+  assert.deepEqual listed.data.data, [marked.data.data]
+  deleted = waitForIt first.call 'todos.removeTodo', marked.data.data
+  assert.equal deleted.data.data, yes
+  assert.equal (waitForIt rows.countDocuments()), 0
+
+changeElsewhere = -> window.changeElsewhere()
+
+exerciseBrowser = (service, rows) ->
+  script = waitForIt bundle()
+  shell = (req, res) -> res.type('html').send '<!doctype html><body><script src="/client.js"></script></body>'
+  clientScript = (req, res) -> res.type('js').send script
+  service.app.get '/', shell
+  service.app.get '/client.js', clientScript
+  browser = waitForIt chromium.launch()
+  attempt
+    page = waitForIt browser.newPage()
+    errors = []
+    calls = []
+    logError = (error) -> errors.push error.message
+    record = (request) ->
+      if request.method() is 'POST'
+        calls.push request.url().split('/').pop()
+    page.on 'pageerror', logError
+    page.on 'request', record
+    page.setDefaultTimeout 5000
+    see = (text) -> page.getByText(text, {exact: yes}).waitFor()
+    click = (name) -> page.getByRole('button', {name, exact: yes}).click()
+    waitForIt page.goto service.origin
+    waitForIt see '0 of 0 done'
+    draft = page.getByLabel 'New task'
+    waitForIt draft.fill 'Read'
+    waitForIt draft.press 'Enter'
+    waitForIt see '0 of 1 done'
+    waitForIt page.getByRole('checkbox').click()
+    waitForIt see '1 of 1 done'
+    saved = waitForIt rows.findOne()
+    assert.equal saved.done, yes
+    assert.equal saved.revision, 2
+    assert.deepEqual calls, ['session', 'todos.listTodos', 'todos.addTodo', 'todos.setDone']
+    waitForIt page.reload()
+    waitForIt see '1 of 1 done'
+    waitForIt click 'Edit Read'
+    edit = page.getByLabel 'Rename task'
+    waitForIt edit.fill 'Keep my draft'
+    waitForIt page.evaluate changeElsewhere
+    waitForIt click 'Save'
+    waitForIt click 'Reload list'
+    waitForIt page.locator('.conflict').waitFor()
+    assert.equal (waitForIt edit.inputValue()), 'Keep my draft'
+    assert.ok (waitForIt page.getByRole('button', {name: 'Save'}).isDisabled())
+    waitForIt click 'Cancel'
+    waitForIt click 'Remove Other tab'
+    waitForIt see '0 of 0 done'
+    assert.equal (waitForIt rows.countDocuments()), 0
+    assert.deepEqual errors, []
+  regardless
+    waitForIt browser.close()
+
+httpTest = -> withDatabase exerciseHttp
+browserTest = -> withDatabase exerciseBrowser
+test 'Real HTTP and MongoDB isolate viewers and reject concurrent stale writes', httpTest
+test 'Generated clients persist TodoPage changes and recover from conflict without replay', browserTest

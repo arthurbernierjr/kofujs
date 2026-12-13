@@ -1,0 +1,25 @@
+struct TodoData
+  id :: String
+  title :: String
+  done :: Boolean
+  revision :: Int
+
+titleLimit = 120
+filters = ['All', 'Active', 'Done']
+
+cleanTitle = (value) :: String ->
+  unless _.isString value
+    return ''
+  value.trim()
+
+validTitle = (value) :: Boolean ->
+  title = cleanTitle value
+  title.length > 0 and title.length <= titleLimit
+
+matchesFilter = (item :: TodoData, filter :: String) :: Boolean ->
+  consider filter
+    when 'Active' then not item.done
+    when 'Done' then item.done
+    otherwise yes
+
+share {titleLimit, cleanTitle, validTitle, filters, matchesFilter}

@@ -1,0 +1,223 @@
+[
+  [
+    "/",
+    "KofuJS",
+    "Build full-stack apps in MambaScript. Write components, load data on the server and make pages interactive in the browser.",
+    []
+  ],
+  [
+    "/docs/",
+    "Getting started",
+    "Explore a MambaScript component in your browser. KofuJS 2 is in development and the current npm packages use the earlier API.",
+    [
+      [
+        "Try a component",
+        "Open Examples, choose Counter and click the plus sign. The component changes its count and Kofu updates the number on screen. Copy the source to see how the event reaches the component.",
+        "@Counter",
+        "Counter.mamba"
+      ],
+      [
+        "Trace a request",
+        "In the full-stack starter, the initial greeting comes from the server. The same server function answers a click after the browser takes over. Here’s how the greeting changes with the request.",
+        "grab {serverFn} from 'kofujs/server'\n\ngreet = serverFn (input) ->\n  if input is 'again' then 'Welcome back.' otherwise 'Hello, world.'\n\nshare {greet}",
+        "api/greeting.server.mamba"
+      ],
+      [
+        "Build from source",
+        "For contributors, the workspace guide covers dependencies, local builds and the acceptance tests. The imports in these examples use the proposed version 2 package layout."
+      ]
+    ]
+  ],
+  [
+    "/docs/components/",
+    "Components",
+    "A Komponent describes one part of a page. Give it data through props, keep local changes in state and describe the result in present.",
+    [
+      [
+        "Build a counter",
+        "The state method runs once per instance. The bound arrow keeps step attached to the component. Each click calls setState and Kofu patches the changed text.",
+        "@Counter",
+        "Counter.mamba"
+      ],
+      [
+        "Compose a page",
+        "Use a tag block to group children. Pass a component to komponent to include it. Keep the same key when an item moves so an open editor stays with the correct row.",
+        "grab {Komponent} from 'kofujs/core'\ngrab {main, h1, komponent} from 'kofujs/view'\ngrab {Counter} from './Counter'\n\nblueprint Home inheritsFrom Komponent\n  present: ->\n    main ->\n      h1 'Attendance'\n      komponent Counter\n\nshare {Home}",
+        "Home.mamba"
+      ],
+      [
+        "Choose the right lifecycle hook",
+        "Use komponentGenesis to initialize models and subscriptions. Browser APIs belong in komponentDidMount. Clean up timers and external resources in komponentWillUnmount. Kofu releases subscriptions registered with listenTo."
+      ]
+    ]
+  ],
+  [
+    "/docs/routing/",
+    "Routes and loaders",
+    "Use one list of routes in your server and browser entries. Each record connects an exact path to a page and an optional loader.",
+    [
+      [
+        "Declare the route",
+        "The fullstack starter uses greet for the first request. The page receives the result as @props.data. The same function can be called again from an event handler.",
+        "grab {route} from 'kofujs/router'\ngrab {greet} from '../api/greeting.server'\ngrab {Home} from './Home'\n\nroutes = [route '/', Home, loader: greet]\nshare {routes}",
+        "app/routes.mamba"
+      ],
+      [
+        "Hydrate the result",
+        "The server sends HTML and a JSON snapshot. Hydration reuses matching DOM nodes and attaches handlers without a second loader request. A missing or malformed snapshot triggers the browser loader.",
+        "grab {hydrate} from 'kofujs/core'\ngrab {routes} from './app/routes'\ngrab './app/style.css'\n\nhydrate {routes}",
+        "client.mamba"
+      ],
+      [
+        "Choose exact paths",
+        "Case and trailing slashes matter. The matcher uses the pathname, ignoring the query string. Use ordinary links for navigation. The alpha performs a full document load when you follow a link. Unmatched routes pass to the next Express handler."
+      ]
+    ]
+  ],
+  [
+    "/docs/actions/",
+    "Server functions",
+    "Call a named server function from a browser event. Kofu sends the input to the server and supplies the request context there.",
+    [
+      [
+        "Validate the input",
+        "Put public actions in top-level api/*.server.mamba files. Every named export in these modules must be a serverFn. Validate values at runtime and keep private helpers unexported.",
+        "grab {serverFn, problem} from 'kofujs/server'\n\nwelcome = serverFn (name) ->\n  unless _.isString(name) and name.trim().length\n    panic problem 400, 'Enter a name.'\n  'Welcome, ' + name.trim()\n\nshare {welcome}",
+        "api/welcome.server.mamba"
+      ],
+      [
+        "Call the action",
+        "Import the function by name. The browser build replaces the implementation with a request. Handle errors near the control that triggered the call.",
+        "grab {welcome} from '../api/welcome.server'\n\nsayHello = ->\n  attempt\n    waitForIt welcome 'Ari'\n  onFail error\n    error.message\n\nshare {sayHello}",
+        "app/greeting.mamba"
+      ],
+      [
+        "Protect private data",
+        "Only return fields that may reach the caller. Derive identity from trusted request context and check each operation against it. When a write loses its response, reload the saved data before retrying. Kofu never replays mutations automatically."
+      ]
+    ]
+  ],
+  [
+    "/docs/models/",
+    "Models and collections",
+    "Use a Model for a record with rules. Use a Collection for an ordered set of records with stable IDs.",
+    [
+      [
+        "Validate before updating",
+        "Validation runs on the complete record. Returning a message rejects the change. When an update succeeds, listeners can respond to the change event.",
+        "grab {Model, Collection} from 'kofujs/core'\n\nblueprint Task inheritsFrom Model\n  validate: (item) ->\n    unless _.isString(item.title) and item.title.trim().length\n      'Enter a title.'\n\nblueprint Tasks inheritsFrom Collection\n  model: Task\n\nshare {Task, Tasks}",
+        "app/Tasks.mamba"
+      ],
+      [
+        "Keep the list in sync",
+        "Create the collection in komponentGenesis from @props.data. Use listenTo to subscribe to add, remove, reset and change. Pass @rePresent as the callback. When the page unmounts, Kofu releases those subscriptions."
+      ],
+      [
+        "Save an edit",
+        "Include the revision that the user started editing. Update a model only after the server confirms the write. If another tab saved first, reload the list and preserve the unsaved draft until the user chooses what to do."
+      ]
+    ]
+  ],
+  [
+    "/docs/cli/",
+    "CLI and builds",
+    "The kofu command ships with the framework. Run the scripts in your generated app directory.",
+    [
+      [
+        "Development",
+        "The CLI looks for main.mamba and client.mamba. It watches MambaScript and CSS files. A successful rebuild restarts the server. Refresh your browser to see changes. A compile error leaves the previous build available.",
+        "npm run dev",
+        "Terminal"
+      ],
+      [
+        "Production",
+        "The build creates a CommonJS server entry, a browser module, an asset manifest and optional CSS. Install runtime dependencies before starting. Set PORT, KOFU_ORIGIN and KOFU_SESSION_KEY through the runtime environment.",
+        "npm run build\nnpm start",
+        "Terminal"
+      ],
+      [
+        "Sessions",
+        "Use the exact browser origin without a trailing slash. Use HTTPS outside local development. Supply a persistent signing secret generated from at least 32 random bytes. Changing the secret invalidates existing anonymous sessions. Keep secrets out of version control."
+      ]
+    ]
+  ],
+  [
+    "/api/",
+    "API reference",
+    "KofuJS 2 groups its application APIs under the kofujs package. Import the subpath for the part of the application you’re writing.",
+    [
+      [
+        "kofujs/core",
+        "Komponent owns props and state. setState merges changes and schedules a render. mount creates a browser root. hydrate adopts server HTML. Events, Model and Collection handle subscriptions and records.",
+        "grab {Komponent, Events, Model, Collection, mount, hydrate} from 'kofujs/core'",
+        "MambaScript"
+      ],
+      [
+        "kofujs/view",
+        "Call tags with attributes and text or a synchronous block of children. Use className for a CSS class, onclick for a handler and key for stable sibling identity.",
+        "grab {main, h1, div, p, button, input, komponent} from 'kofujs/view'",
+        "MambaScript"
+      ],
+      [
+        "kofujs/router",
+        "route accepts a path, page type and optional loader. matcher returns a function that looks up an exact pathname.",
+        "grab {route, matcher} from 'kofujs/router'",
+        "MambaScript"
+      ],
+      [
+        "kofujs/server",
+        "serve connects Express to the route list and a request context factory. anonymousViewer reads a browser identity inside that factory. serverFn defines an action. problem creates an error with a public 4xx status and message.",
+        "grab {serve, anonymousViewer, serverFn, problem} from 'kofujs/server'",
+        "MambaScript"
+      ],
+      [
+        "kofujs/core/render",
+        "render accepts a component type and props. It returns escaped HTML and releases subscriptions. Use it in server code only.",
+        "grab {render} from 'kofujs/core/render'",
+        "MambaScript"
+      ]
+    ]
+  ],
+  [
+    "/examples/",
+    "Examples",
+    "Try the live components, then trace how a real application handles a write, a server response and a reload.",
+    [
+      [
+        "Todo with MongoDB",
+        "The page loader returns only the current viewer’s tasks. TodoList turns those records into models. Checking a box sends one write with the task ID and revision. After confirmation the model updates and the page recomputes the count.",
+        "grab {Model} from 'kofujs/core'\ngrab {setDone} from '../../api/todos.server'\n\nblueprint Todo inheritsFrom Model\n  toggle: ->\n    id = @get 'id'\n    revision = @get 'revision'\n    done = not @get 'done'\n    saved = waitForIt setDone {id, revision, done}\n    @set saved\n\nshare {Todo}",
+        "app/models/Todo.mamba · simplified"
+      ],
+      [
+        "Two tabs, one task",
+        "Open the same edit in two tabs. Save a new title in one and try to save the older draft in the other. The server rejects the stale revision. Reloading the list preserves the draft and shows the newer title. Cancel and edit again to start from the latest revision.",
+        "grab {Collection} from 'kofujs/core'\ngrab {Todo} from './Todo'\ngrab {listTodos} from '../../api/todos.server'\n\nblueprint TodoList inheritsFrom Collection\n  model: Todo\n\n  refresh: ->\n    todos = waitForIt listTodos()\n    @reset todos\n\nshare {TodoList}",
+        "app/models/TodoList.mamba · simplified"
+      ],
+      [
+        "Open Bench",
+        "This two-route example tracks workshop seats. Each reservation belongs to one browser session. When two people request the last seat, one gets it and the other can refresh the schedule. Reservations live in memory and reset on restart."
+      ]
+    ]
+  ],
+  [
+    "/releases/",
+    "Releases",
+    "Version 2 is in development. The npm listings below provide the earlier frontend framework and generator.",
+    [
+      [
+        "What works in development",
+        "KofuJS now runs MambaScript components on the server and in the browser. The alpha includes route loaders, hydration, server functions, models, collections and a CLI. The companion generator offers basic and fullstack starters."
+      ],
+      [
+        "Moving from version 1",
+        "Keep existing applications pinned while evaluating the alpha in a separate directory. Start with one page, replace JSX with view tags and move browser-only work into komponentDidMount. This release changes the component API and build process."
+      ],
+      [
+        "Alpha limits",
+        "Routes match exact paths. Links load a new document. Rendering is synchronous once a loader finishes. Development restarts the server after a successful build. Refresh the browser to pick up changes."
+      ]
+    ]
+  ]
+]

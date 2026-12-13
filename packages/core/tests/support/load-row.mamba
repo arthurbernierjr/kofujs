@@ -1,0 +1,34 @@
+grab {registerHooks} from 'node:module'
+grab path from 'node:path'
+grab {pathToFileURL} from 'node:url'
+
+# Hooks exist only while loading the selected acceptance fixture.
+loadFixture = (file, core, view) ->
+  root = process.env.KOFU_TODO_DIR or path.join(__dirname, '../fixtures/todos')
+  filename = path.resolve root, file
+  aliases = make Map()
+  alias = (name, target) ->
+    url = pathToFileURL require.resolve(target)
+    aliases.set name, url.href
+  alias '@kofu/view', view
+  alias '@kofu/core', core
+  alias '../../api/todos.server', './actions.mamba'
+  resolve = (name, context, next) ->
+    if aliases.has name
+      return {url: aliases.get(name), shortCircuit: yes}
+    next name, context
+  hooks = registerHooks {resolve}
+  attempt
+    require filename
+  regardless
+    hooks.deregister()
+
+loadRow = (core :: String, view = './view.mamba') ->
+  row = loadFixture 'app/komponents/TodoRow.mamba', core, view
+  row.TodoRow
+
+loadPage = ->
+  page = loadFixture 'app/pages/TodoPage.mamba', '@kofu/core', '@kofu/view'
+  page.TodoPage
+
+share {loadRow, loadPage}

@@ -1,0 +1,22 @@
+{
+  "name": "kofu-todos",
+  "private": true,
+  "scripts": {
+    "dev": "kofu dev",
+    "build": "kofu build",
+    "start": "node --env-file-if-exists=.env dist/main.js",
+    "test": "mamba tests/todos.mamba && mamba tests/actions.mamba"
+  },
+  "dependencies": {
+    "@kofu/core": "workspace:*",
+    "@kofu/router": "workspace:*",
+    "@kofu/server": "workspace:*",
+    "@kofu/view": "workspace:*",
+    "express": "^5.0.0",
+    "mambascript": "^2.0.1",
+    "mongodb": "^7.0.0"
+  },
+  "devDependencies": {
+    "@kofu/cli": "workspace:*"
+  }
+}

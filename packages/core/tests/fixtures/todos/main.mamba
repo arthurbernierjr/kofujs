@@ -1,0 +1,10 @@
+grab {start} from './server'
+
+boot = ->
+  attempt
+    waitForIt start()
+  onFail error
+    complain 'Could not start the task server. Check PORT and MONGO_URI.'
+    process.exitCode = 1
+
+boot()

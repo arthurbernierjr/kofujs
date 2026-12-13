@@ -1,0 +1,69 @@
+grab {realpathSync} from 'node:fs'
+
+actions = make WeakSet()
+problems = make WeakSet()
+
+# Only explicitly public application errors may cross the HTTP boundary.
+problem = (status :: Int, message :: String) ->
+  unless Number.isInteger(status) and status >= 400 and status < 500 and typeof message is 'string'
+    panic make TypeError 'Expected a public 4xx error.'
+  error = make Error message
+  error.status = status
+  problems.add error
+  error
+
+isProblem = (error) -> problems.has error
+
+serverFn = (handler, options = {}) ->
+  unless typeof handler is 'function'
+    panic make TypeError 'Expected an action handler.'
+  invoke = (input, context) ->
+    if options.validate
+      valid = waitForIt options.validate input
+      unless valid is yes
+        panic problem 400, 'Invalid action input.'
+    waitForIt handler input, context
+  actions.add invoke
+  invoke
+
+# Both build-time stubs and runtime handlers derive IDs from the same names.
+actionBindings = (name :: String, keys) ->
+  unless /^[a-zA-Z][a-zA-Z0-9_-]*$/.test name
+    panic make TypeError 'Invalid action module name.'
+  unless keys.length
+    panic 'Expected at least one server function.'
+  binding = (key) ->
+    unless /^[a-zA-Z][a-zA-Z0-9_]*$/.test key
+      panic make TypeError 'Expected a named action export.'
+    {key, id: "#{name}.#{key}"}
+  keys.map binding
+
+# A bundled application registers functions without retaining source paths.
+createManifest = (modules) ->
+  handlers = make Map()
+  sources = make Map()
+  register = (entry) ->
+    {name, file, functions} = entry
+    bindings = actionBindings name, Object.keys(functions)
+    if file?
+      source = realpathSync file
+      unless source.endsWith '.server.mamba'
+        panic make TypeError 'Actions belong in a .server.mamba file.'
+      if sources.has source
+        panic 'Action module already registered.'
+      sources.set source, bindings
+    add = (binding) ->
+      {key, id} = binding
+      handler = functions[key]
+      unless actions.has handler
+        panic make TypeError 'Only named serverFn exports can be registered.'
+      if handlers.has id
+        panic make Error "Duplicate action #{id}."
+      handlers.set id, handler
+    add item forEvery item in bindings
+  register entry forEvery entry in modules
+  lookup = (id :: String) -> handlers.get id
+  bindingsFor = (file :: String) -> sources.get realpathSync(file)
+  {lookup, bindingsFor}
+
+share {serverFn, problem, isProblem, createManifest, actionBindings}

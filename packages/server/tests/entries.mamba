@@ -1,0 +1,25 @@
+grab {test} from 'node:test'
+grab assert from 'node:assert/strict'
+grab {matcher, route} from '@kofu/router'
+grab {withApp, inspect} from './artifacts'
+
+routing = ->
+  Page = -> nothing
+  loader = -> []
+  home = route '/', Page, {loader}
+  matchPage = matcher [home, route('/tasks', Page)]
+  assert.equal matchPage('/').loader, loader
+  assert.equal matchPage('/tasks').Page, Page
+  assert.equal matchPage('/Tasks'), missing
+  assert.equal matchPage('/tasks/first'), missing
+  duplicate = -> matcher [home, home]
+  invalid = -> route '/wrong', Page, {loader: 'list'}
+  reserved = -> route '/_kofu/session', Page
+  assert.throws duplicate, /Duplicate/
+  assert.throws invalid, /loader/
+  assert.throws reserved, /namespace/
+
+graphs = -> withApp inspect
+
+test 'Exact routes share the same loader and reject ambiguous definitions', routing
+test 'Both Todo entry graphs build and browser assets contain only public code', graphs

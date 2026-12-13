@@ -1,0 +1,102 @@
+grab {Komponent} from '@kofu/core'
+grab {main, header, h1, p, div, span, form, input, button, ul, komponent} from '@kofu/view'
+grab {validTitle, titleLimit, filters} from '../../shared/todos'
+grab {TodoList} from '../models/TodoList'
+grab {TodoRow} from '../komponents/TodoRow'
+
+struct PageProps
+  data :: Array
+
+blueprint TodoPage inheritsFrom Komponent
+  props :: PageProps
+
+  komponentGenesis: ->
+    @tasks = make TodoList @props.data
+    @listenTo @tasks, 'add remove change reset', @rePresent
+
+  state: ->
+    draft: ''
+    filter: 'All'
+    busy: no
+    error: ''
+
+  # One write at a time. Only apply the server's confirmed result.
+  run: (action) =>
+    if @pending
+      return no
+    @pending = yes
+    @setState {busy: yes, error: ''}
+    attempt
+      waitForIt action()
+      yes
+    onFail error
+      @setState {error: error.message}
+      no
+    regardless
+      @pending = no
+      @setState {busy: no}
+
+  typeTitle: (event) =>
+    @setState {draft: event.target.value}
+
+  add: (event) =>
+    event.preventDefault()
+    unless validTitle @state.draft
+      return
+    create = => @tasks.createTask @state.draft
+    saved = waitForIt @run create
+    if saved
+      @setState {draft: '', filter: 'All'}
+
+  reload: =>
+    refresh = => @tasks.refresh()
+    @run refresh
+
+  remove: (task) =>
+    discard = => @tasks.removeTask task
+    @run discard
+
+  showFilter: (name :: String) =>
+    select = => @setState {filter: name}
+    button {key: name, onclick: select, 'aria-pressed': name is @state.filter}, name
+
+  showRow: (todo) =>
+    komponent TodoRow,
+      key: todo.get 'id'
+      todo: todo
+      busy: @state.busy
+      run: @run
+      remove: @remove
+
+  present: ->
+    total = @tasks.length
+    shown = @tasks.visible @state.filter
+    done = @tasks.visible 'Done'
+    busy = @state.busy
+    main '.board', =>
+      header ->
+        span '.brand', 'KOFU  /  TASKS'
+        span '.count', {'aria-live': 'polite'}, "#{done.length} of #{total} done"
+      h1 'My tasks'
+      form '.compose', {onsubmit: @add}, =>
+        input
+          placeholder: 'What needs doing?'
+          'aria-label': 'New task'
+          value: @state.draft
+          oninput: @typeTitle
+          maxlength: titleLimit
+          disabled: busy
+        button {disabled: busy or not validTitle(@state.draft)}, '+ Add'
+      div '.filters', =>
+        @showFilter name forEvery name in filters
+      if @state.error
+        div '.error', {role: 'alert'}, =>
+          span @state.error
+          button {onclick: @reload}, 'Reload list'
+      unless shown.length
+        p '.empty', if total then 'No tasks in this view.' otherwise 'Your list is clear. Add your first task above.'
+      ul =>
+        @showRow todo forEvery todo in shown
+      p '.status', {role: 'status'}, if busy then 'Saving…' otherwise 'This list belongs to this browser.'
+
+share {TodoPage}

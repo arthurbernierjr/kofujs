@@ -1,0 +1,117 @@
+grab {adoptRoot} from './hydrate'
+grab {Dom} from './Dom'
+grab {Tree} from './Tree'
+grab {releaseKomponent} from './Komponent'
+
+roots = make WeakMap()
+
+detach = (node, instance) ->
+  releaseKomponent instance
+  attempt
+    if instance.komponentWillUnmount
+      instance.komponentWillUnmount()
+  regardless
+    if instance.stopListening
+      instance.stopListening()
+    instance.el = nothing
+
+blueprint Root
+  constructor: (@Type, @host, @props) ->
+    @dom = make Dom @host
+    @members = make Map()
+    @live = yes
+    @queued = no
+
+  invalidate: =>
+    if @live and not @queued
+      @queued = yes
+      queueMicrotask @flush
+
+  update: (props) ->
+    @props = props
+    @invalidate()
+
+  instanceFor: (element) ->
+    forEvery [instance, node] from @members
+      if node.elm is element
+        return instance
+    nothing
+
+  flush: =>
+    if @live and @queued
+      @commit()
+
+  commit: (adopting = no) ->
+    @queued = no
+    tree = make Tree @invalidate, @nextId
+    attempt
+      record = tree.component {Type: @Type, props: @props}, @record
+    onFail error
+      tree.rollback()
+      if @record
+        @props = @record.instance.props
+      panic error
+
+    previous = @members
+    remove = (node, instance) ->
+      unless tree.members.has instance
+        detach node, instance
+    previous.forEach remove
+    if @record
+      anchor = @record.node
+    otherwise if adopting and @host.firstElementChild
+      anchor = adoptRoot @host, record.node
+    otherwise
+      anchor = @host.ownerDocument.createElement 'kofu-root'
+      @host.replaceChildren anchor
+
+    @dom.commit anchor, record.node
+    @record = record
+    @nextId = tree.nextId
+    @instance = record.instance
+    @members = tree.members
+    attach = (node, instance) -> instance.el = node.elm
+    notify = (node, instance) =>
+      unless @live
+        return
+      if previous.has instance
+        if instance.komponentDidUpdate
+          instance.komponentDidUpdate()
+      otherwise if instance.komponentDidMount
+        instance.komponentDidMount()
+    @members.forEach attach
+    @members.forEach notify
+
+  unmount: ->
+    unless @live
+      return
+    @live = no
+    @queued = no
+    errors = []
+    dispose = (node, instance) ->
+      attempt
+        detach node, instance
+      onFail error
+        errors.push error
+    @members.forEach dispose
+    @members.clear()
+    @dom.destroy()
+    @record = nothing
+    @instance = nothing
+    roots.delete @host
+    if errors.length
+      panic errors[0]
+
+mount = (Type, host, props = {}, adopting = no) ->
+  if roots.has host
+    panic make Error 'This element already has a Kofu root.'
+  root = make Root Type, host, props
+  roots.set host, root
+  attempt
+    root.commit adopting
+    root
+  onFail error
+    root.unmount()
+    panic error
+
+share {mount}

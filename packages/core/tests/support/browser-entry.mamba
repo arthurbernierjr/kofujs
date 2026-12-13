@@ -1,0 +1,14 @@
+grab {mount} from '@kofu/core'
+grab {TodoRow} from 'todo-row'
+grab {makeList, task} from './list'
+
+List = makeList TodoRow
+first = task 'a', 'Walk'
+second = task 'b', 'Read'
+window.root = mount List, document.body, {tasks: [second]}
+window.changeList = (stage) ->
+  tasks = consider stage
+    when 'prepend' then [first, second]
+    when 'move' then [second, first]
+    otherwise [task('b', 'Other tab', 2), first]
+  window.root.update {tasks, error: stage is 'move'}

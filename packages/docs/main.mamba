@@ -1,0 +1,55 @@
+grab {rmSync, mkdirSync, copyFileSync, readFileSync, writeFileSync} from 'node:fs'
+grab path from 'node:path'
+grab express from 'express'
+grab {render} from '@kofu/core/render'
+grab {pages, Docs} from './app/Site'
+
+output = path.join __dirname, 'site'
+read = (file) -> readFileSync file, 'utf8'
+escapeText = (text) -> text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;')
+
+publishPage = (item, index, snippets) ->
+  [url, heading, summary] = item
+  title = if index then "#{heading} · KofuJS" otherwise 'KofuJS — Full-stack apps in MambaScript'
+  data = {index, snippets}
+  body = render Docs, {data}
+  state = JSON.stringify {path: url, data}
+  encoded = state.replaceAll('<', '\\u003c').replaceAll('>', '\\u003e').replaceAll('&', '\\u0026')
+  html = [
+    '<!doctype html><html lang="en"><head><meta charset="utf-8">'
+    '<meta name="viewport" content="width=device-width,initial-scale=1">'
+    "<title>#{escapeText title}</title><meta name=\"description\" content=\"#{escapeText summary}\">"
+    '<link rel="icon" href="/k.svg"><link rel="preload" href="/dm-sans.woff2" as="font" type="font/woff2" crossorigin>'
+    '<style>@font-face{font-family:DM;src:url(/dm-sans.woff2) format("woff2");font-weight:100 1000;font-display:swap}</style>'
+    '<link rel="stylesheet" href="/client.css"><script type="module" src="/client.js"></script></head>'
+    "<body><div id=\"kofu\">#{body}</div>"
+    "<script type=\"application/json\" id=\"kofu-data\">#{encoded}</script></body></html>"
+  ].join ''
+  folder = path.join output, url
+  mkdirSync folder, {recursive: yes}
+  writeFileSync path.join(folder, 'index.html'), html
+
+build = ->
+  rmSync output, {force: yes, recursive: yes}
+  mkdirSync output, {recursive: yes}
+  copy = (source, name) -> copyFileSync source, path.join(output, name)
+  copy "assets/#{file}", file forEvery file in ['k.svg', 'stack.svg']
+  copy "dist/public/#{file}", file forEvery file in ['client.css', 'client.js']
+  font = 'node_modules/@fontsource-variable/dm-sans'
+  copy "#{font}/files/dm-sans-latin-wght-normal.woff2", 'dm-sans.woff2'
+  copy "#{font}/LICENSE", 'dm-sans-license.txt'
+  snippets = {}
+  forEvery widget in ['Counter', 'Toggle', 'List']
+    snippets[widget] = read("app/#{widget}.mamba").trim().replaceAll '@kofu/', 'kofujs/'
+  each = (page, index) -> publishPage page, index, snippets
+  pages.forEach each
+  present "Exported #{pages.length} pages to dist/site."
+
+preview = ->
+  app = express()
+  app.use express.static output
+  app.use (req, res) -> res.status(404).send 'Page not found'
+  ready = -> present "http://localhost:#{server.address().port}/"
+  server = app.listen Number(process.env.PORT or 0), '127.0.0.1', ready
+
+if process.argv[2] is 'preview' then preview() otherwise build()

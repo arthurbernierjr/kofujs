@@ -1,0 +1,59 @@
+grab {serverFn, problem} from '@kofu/server'
+grab {validTitle, cleanTitle, titleLimit} from '../shared/todos'
+
+struct NewTodo
+  title :: String
+
+struct Target
+  id :: String
+  revision :: Int
+
+struct Rename
+  id :: String
+  revision :: Int
+  title :: String
+
+struct Completion
+  id :: String
+  revision :: Int
+  done :: Boolean
+
+# Structs aid the editor. Requests still need runtime checks.
+readTitle = (input) :: String ->
+  unless validTitle input?.title
+    panic problem 400, "Enter a task between 1 and #{titleLimit} characters."
+  cleanTitle input.title
+
+checkTarget = (item) ->
+  unless _.isString(item?.id) and item.id.length is 36
+    panic problem 400, 'Invalid task.'
+  unless Number.isSafeInteger(item.revision) and item.revision > 0
+    panic problem 400, 'Invalid revision.'
+
+requireChange = (result) ->
+  unless result
+    panic problem 409, 'This task changed. Reload the list before trying again.'
+  result
+
+listTodos = serverFn (input, ctx) ->
+  ctx.todos.list ctx.viewerId
+
+addTodo = serverFn (input :: NewTodo, ctx) ->
+  ctx.todos.add ctx.viewerId, readTitle input
+
+renameTodo = serverFn (input :: Rename, ctx) ->
+  checkTarget input
+  fields = {title: readTitle input}
+  requireChange waitForIt ctx.todos.change ctx.viewerId, input, fields
+
+setDone = serverFn (input :: Completion, ctx) ->
+  checkTarget input
+  unless _.isBoolean input.done
+    panic problem 400, 'Choose a completion state.'
+  requireChange waitForIt ctx.todos.change ctx.viewerId, input, {done: input.done}
+
+removeTodo = serverFn (input :: Target, ctx) ->
+  checkTarget input
+  requireChange waitForIt ctx.todos.remove ctx.viewerId, input
+
+share {listTodos, addTodo, renameTodo, setDone, removeTodo}

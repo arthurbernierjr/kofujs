@@ -1,0 +1,102 @@
+# Synchronous tag blocks record only their direct children. Always restore the
+# enclosing block, including when a child throws or another root renders.
+collector = nothing
+
+# A new root rendered inside a tag block must not emit into the parent.
+isolated = (body) ->
+  parent = collector
+  collector = nothing
+  attempt
+    body()
+  regardless
+    collector = parent
+
+emit = (node) ->
+  if collector
+    collector.nodes.push node
+  node
+
+capture = (body) ->
+  parent = collector
+  collector = {nodes: [], adopted: make Set()}
+  attempt
+    body()
+    # A tag passed as an inline argument was already emitted in this frame.
+    independent = (node) -> not collector.adopted.has node
+    collector.nodes.filter independent
+  regardless
+    collector = parent
+
+append = (items, value) ->
+  if Array.isArray value
+    append items, child forEvery child in value
+  otherwise if typeof value is 'function'
+    items.push capture(value)...
+  otherwise if value exists and typeof value isnt 'boolean'
+    if collector and value.kind
+      collector.adopted.add value
+    items.push value
+
+element = (tag :: String, args) ->
+  selector = ''
+  first = args[0]
+  if args.length > 1 and typeof first is 'string' and first[0] in ['.', '#']
+    selector = args.shift()
+
+  attrs = {}
+  first = args[0]
+  if first and typeof first is 'object' and not Array.isArray(first) and not first.kind
+    attrs = Object.assign {}, args.shift()
+  if selector
+    parts = selector.split '.'
+    id = parts.shift()
+    if id
+      attrs.id = id.substring 1
+    if attrs.className
+      parts.push attrs.className
+    if parts.length
+      attrs.className = parts.join ' '
+
+  children = []
+  append children, value forEvery value in args
+  if tag in ['input', 'br', 'img', 'hr'] and children.length
+    panic make TypeError "The #{tag} element cannot have children."
+  emit {kind: 'element', tag, attrs, key: attrs.key, children}
+
+komponent = (Type, attrs = {}) ->
+  props = Object.assign {}, attrs
+  key = props.key
+  Reflect.deleteProperty props, 'key'
+  emit {kind: 'komponent', Type, key, props}
+
+tagFactory = (tag :: String) ->
+  build = (args...) -> element tag, args
+  build
+
+main = tagFactory 'main'
+aside = tagFactory 'aside'
+header = tagFactory 'header'
+section = tagFactory 'section'
+footer = tagFactory 'footer'
+nav = tagFactory 'nav'
+h1 = tagFactory 'h1'
+h2 = tagFactory 'h2'
+div = tagFactory 'div'
+span = tagFactory 'span'
+p = tagFactory 'p'
+a = tagFactory 'a'
+button = tagFactory 'button'
+form = tagFactory 'form'
+input = tagFactory 'input'
+label = tagFactory 'label'
+textarea = tagFactory 'textarea'
+ul = tagFactory 'ul'
+li = tagFactory 'li'
+strong = tagFactory 'strong'
+br = tagFactory 'br'
+img = tagFactory 'img'
+hr = tagFactory 'hr'
+pre = tagFactory 'pre'
+code = tagFactory 'code'
+
+share {isolated, komponent, main, aside, header, section, footer, nav, h1, h2, div, span, p, a, button, form, input, label, textarea, ul, li, strong, br, img, hr, pre, code}

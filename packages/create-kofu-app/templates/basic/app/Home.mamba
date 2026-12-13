@@ -1,0 +1,16 @@
+grab {Komponent} from '@kofu/core'
+grab {main, span, h1, p, button} from '@kofu/view'
+
+blueprint Home inheritsFrom Komponent
+  state: ->
+    count: 0
+  add: => @setState count: @state.count + 1
+
+  present: ->
+    main =>
+      span 'KOFUJS'
+      h1 'Hello, Kofu.'
+      p 'Edit app/Home.mamba to start building.'
+      button {onclick: @add}, "Count #{@state.count}"
+
+share {Home}

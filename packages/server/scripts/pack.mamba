@@ -1,0 +1,85 @@
+grab path from 'node:path'
+grab {execFileSync} from 'node:child_process'
+grab {mkdtempSync, mkdirSync, readFileSync, writeFileSync, readdirSync, rmSync, copyFileSync} from 'node:fs'
+grab {tmpdir} from 'node:os'
+grab {cs2js} from 'mambascript'
+
+base = path.resolve __dirname, '../..'
+out = path.join base, 'dist/packages'
+read = (file) -> readFileSync file, 'utf8'
+info = (dir) -> JSON.parse read(path.join(base, dir, 'package.json'))
+version = info('core').version
+descriptions =
+  view: 'View tags and HTML rendering for KofuJS.'
+  router: 'Shared page definitions and route matching for KofuJS.'
+  core: 'Components, models, collections and hydration for KofuJS.'
+  server: 'KofuJS server functions, page rendering and application builds.'
+  cli: 'Develop and build a KofuJS application.'
+  'create-kofu-app': 'Create a minimal KofuJS application in MambaScript.'
+
+# Write a clean staging tree from explicit inputs, never from workspace dist.
+pack = (dir) ->
+  src = path.join base, dir
+  pkg = info dir
+  unless pkg.version is version
+    panic make Error "Version mismatch for #{pkg.name}."
+  work = mkdtempSync path.join(tmpdir(), 'kofu-pack-')
+  attempt
+    write = (file, contents, mode = 420) ->
+      target = path.join work, file
+      mkdirSync path.dirname(target), {recursive: yes}
+      writeFileSync target, contents, {mode}
+    manifest =
+      name: pkg.name
+      version: version
+      description: descriptions[dir]
+      engines: pkg.engines
+      license: pkg.license
+      private: yes
+      publishConfig: {access: 'public', tag: 'next'}
+      dependencies: Object.assign {}, pkg.dependencies
+    pin = (id) ->
+      if id.startsWith '@kofu/'
+        manifest.dependencies[id] = version
+    pin id forEvery id in Object.keys(manifest.dependencies)
+    if pkg.exports
+      manifest.exports = pkg.exports
+    if pkg.bin
+      manifest.bin = {}
+    compile = (name) ->
+      source = read path.join(src, 'src', name)
+      options = {bare: yes, typeCheck: 'error', filename: name, modules: 'cjs'}
+      code = cs2js source, options
+      if pkg.bin
+        command = Object.keys(pkg.bin)[0]
+        file = "bin/#{command}.js"
+        manifest.bin[command] = file
+        write file, "#!/usr/bin/env node\n#{code}\n", 493
+      otherwise
+        write "dist/#{path.basename(name, '.mamba')}.js", code
+    compile name forEvery name in readdirSync(path.join(src, 'src')).sort() when name.endsWith '.mamba'
+    if dir is 'create-kofu-app'
+      common = ['README.md', 'main.mamba', 'client.mamba', 'app/style.css']
+      page = ['app/Home.mamba', 'app/routes.mamba']
+      template = (folder, files) ->
+        copy = (name) ->
+          file = "templates/#{folder}/#{name}"
+          write file, read(path.join(src, file))
+        copy name forEvery name in files
+      template 'common', common
+      template 'basic', page
+      template 'fullstack', page.concat(['api/greeting.server.mamba'])
+    write 'package.json', JSON.stringify(manifest, nothing, 2) + '\n'
+    write 'README.md', "# #{pkg.name}\n\n#{manifest.description}\n\n" + read(path.join(base, 'API.md'))
+    copyFileSync path.join(base, '../LICENSE'), path.join(work, 'LICENSE')
+    args = ['pack', '--ignore-scripts', '--json', '--pack-destination', out]
+    result = JSON.parse execFileSync('npm', args, {cwd: work, encoding: 'utf8'})
+    {name, filename, integrity} = result[0]
+    present filename
+    {name, filename, integrity}
+  regardless
+    rmSync work, {recursive: yes, force: yes}
+
+mkdirSync out, {recursive: yes}
+packages = Object.keys(descriptions).map pack
+writeFileSync path.join(out, 'release.json'), JSON.stringify({version, packages}, nothing, 2) + '\n'

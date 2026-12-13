@@ -1,0 +1,15 @@
+{
+  "name": "create-kofu-app",
+  "private": true,
+  "bin": {
+    "create-kofu-app": "./src/create.mamba"
+  },
+  "dependencies": {
+    "mambascript": "2.0.1"
+  },
+  "version": "2.0.0-alpha.1",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.15"
+  }
+}

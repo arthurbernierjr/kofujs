@@ -1,0 +1,31 @@
+grab {test} from 'node:test'
+grab assert from 'node:assert/strict'
+grab {build} from 'esbuild'
+grab {createManifest} from '@kofu/server'
+grab {actionPlugin} from '@kofu/server/build'
+grab {root, manifest} from './support'
+
+probe = (name, registry) ->
+  build
+    stdin: {contents: "import '#{name}'", resolveDir: root}
+    absWorkingDir: root
+    resolveExtensions: ['.js', '.mamba']
+    platform: 'browser'
+    plugins: [actionPlugin registry]
+    bundle: yes
+    logLevel: 'silent'
+    write: no
+
+unknown = ->
+  unregistered = -> probe './api/todos.server', createManifest([])
+  waitForIt assert.rejects unregistered, /Unregistered action module/
+
+blocked = ->
+  reject = (name) ->
+    attemptBuild = -> probe name, manifest
+    waitForIt assert.rejects attemptBuild, /Server-only module/
+  forEvery name in ['@kofu/server', '@kofu/server/build', 'node:crypto', 'mongodb', './database/Todos', './server', '@kofu/core/render', '@kofu/view/html', 'kofujs/server', 'kofujs/server/build', 'kofujs/core/render']
+    waitForIt reject name
+
+test 'Unregistered server files cannot fall back to ordinary compilation', unknown
+test 'The browser plugin rejects server, build, driver and Node imports', blocked

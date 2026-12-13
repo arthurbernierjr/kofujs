@@ -1,0 +1,248 @@
+grab {test} from 'node:test'
+grab assert from 'node:assert/strict'
+grab {JSDOM} from 'jsdom'
+grab {Komponent, mount} from '@kofu/core'
+grab {makeList, task} from './support/list'
+grab {div, button, span, komponent} from '@kofu/view'
+grab {loadRow} from './support/load-row'
+
+dom = make JSDOM '<!doctype html><body></body>'
+global.document = dom.window.document
+TodoRow = loadRow '@kofu/core', '@kofu/view'
+
+container = ->
+  host = document.createElement 'div'
+  document.body.appendChild host
+  host
+
+List = makeList TodoRow
+
+edit = (host) ->
+  host.querySelector('button').click()
+  waitForIt Promise.resolve()
+  field = host.querySelector 'input'
+  field.value = 'Read a chapter'
+  field.dispatchEvent make dom.window.Event 'input', {bubbles: yes}
+  field.setSelectionRange 2, 6, 'backward'
+  field
+
+retained = ->
+  host = container()
+  first = task 'a', 'Walk'
+  second = task 'b', 'Read'
+  root = mount List, host, {tasks: [second]}
+  element = host.querySelector 'li'
+  row = root.instanceFor element
+  field = waitForIt edit host
+  assert.equal document.activeElement, field
+  assert.equal row.state.draft, 'Read a chapter'
+
+  verify = (index) ->
+    current = host.querySelectorAll('li')[index]
+    assert.equal current, element
+    assert.equal (root.instanceFor current), row
+    assert.equal current.querySelector('input'), field
+    assert.equal document.activeElement, field
+    assert.equal field.value, 'Read a chapter'
+    assert.deepEqual [field.selectionStart, field.selectionEnd, field.selectionDirection], [2, 6, 'backward']
+
+  root.update {tasks: [first, second]}
+  waitForIt Promise.resolve()
+  verify 1
+  root.update {tasks: [second, first], error: yes}
+  waitForIt Promise.resolve()
+  verify 0
+  replacement = task 'b', 'Other tab', 2
+  root.update {tasks: [replacement, first]}
+  waitForIt Promise.resolve()
+  verify 0
+  assert.equal row.props.todo, replacement
+  assert.match element.textContent, /Other tab/
+  assert.equal element.querySelector('button').disabled, yes
+  assert.equal element.hasAttribute('key'), no
+  assert.equal field.hasAttribute('oninput'), no
+
+  root.update {tasks: [first]}
+  waitForIt Promise.resolve()
+  assert.equal row.el, nothing
+  assert.equal (root.instanceFor element), nothing
+  root.update {tasks: [second]}
+  waitForIt Promise.resolve()
+  fresh = root.instanceFor host.querySelector('li')
+  assert.notEqual fresh, row
+  assert.equal fresh.state.editing, no
+  root.unmount()
+
+rollback = ->
+  host = container()
+  item = task 'a', 'Read'
+  calls = 0
+  item.toggle = ->
+    calls += 1
+    no
+  root = mount List, host, {tasks: [item]}
+  box = host.querySelector 'input'
+  box.click()
+  waitForIt Promise.resolve()
+  assert.equal box.checked, no
+  assert.equal calls, 1
+  box.click()
+  waitForIt Promise.resolve()
+  assert.equal calls, 2
+  root.unmount()
+  box.click()
+  assert.equal calls, 2
+
+blueprint Probe inheritsFrom Komponent
+  state: -> {count: 0}
+
+  komponentDidMount: ->
+    @props.log.push ['mount', @el.isConnected]
+
+  komponentDidUpdate: ->
+    @props.log.push ['update', @el.textContent]
+
+  komponentWillUnmount: ->
+    @props.log.push ['unmount', @el.isConnected]
+
+  stopListening: ->
+    @props.log.push ['cleanup']
+
+  increase: =>
+    @setState {count: @state.count + 1}
+    @setState {count: @state.count + 1}
+
+  present: ->
+    button {onClick: @increase, 'aria-pressed': no}, @state.count
+
+lifecycle = ->
+  log = []
+  host = container()
+  root = mount Probe, host, {log}
+  instance = root.instance
+  buttonNode = host.firstChild
+  assert.equal buttonNode.getAttribute('aria-pressed'), 'false'
+  buttonNode.click()
+  assert.equal buttonNode.textContent, '0'
+  waitForIt Promise.resolve()
+  assert.deepEqual log, [['mount', yes], ['update', '2']]
+  instance.increase()
+  root.unmount()
+  root.unmount()
+  instance.rePresent()
+  waitForIt Promise.resolve()
+  assert.equal host.childNodes.length, 0
+  assert.deepEqual log, [['mount', yes], ['update', '2'], ['unmount', yes], ['cleanup']]
+
+blueprint Group inheritsFrom Komponent
+  present: ->
+    div =>
+      komponent @props.Type, {key: 0, log: @props.log}
+
+blueprint Alternate inheritsFrom Probe
+  present: -> button 'other'
+
+replacement = ->
+  host = container()
+  log = []
+  root = mount Group, host, {Type: Probe, log}
+  before = host.querySelector 'button'
+  root.update {Type: Alternate, log}
+  root.flush()
+  assert.notEqual host.querySelector('button'), before
+  assert.deepEqual log, [['mount', yes], ['unmount', yes], ['cleanup'], ['mount', yes]]
+  root.unmount()
+
+duplicates = ->
+  item = task 'a', 'Read'
+  host = container()
+  root = mount List, host, {tasks: [item]}
+  first = host.querySelector 'li'
+  root.update {tasks: [item, item]}
+  flush = -> root.flush()
+  assert.throws flush, /Duplicate sibling key/
+  root.update {tasks: [item]}
+  root.flush()
+  assert.equal host.querySelector('li'), first
+  root.unmount()
+
+submit = ->
+  host = container()
+  item = task 'b', 'Read', 4
+  saved = []
+  item.rename = (title, revision) ->
+    saved.push [title, revision]
+    yes
+  root = mount List, host, {tasks: [item]}
+  field = waitForIt edit host
+  form = field.form
+  submitEvent = make dom.window.Event 'submit', {bubbles: yes, cancelable: yes}
+  form.dispatchEvent submitEvent
+  assert.ok submitEvent.defaultPrevented
+  waitForIt Promise.resolve()
+  waitForIt Promise.resolve()
+  assert.deepEqual saved, [['Read a chapter', 4]]
+  assert.equal host.querySelector('form'), nothing
+  root.unmount()
+
+blueprint Broken inheritsFrom Komponent
+  stopListening: ->
+    @props.log.push 'released'
+
+  present: ->
+    div ->
+      panic 'failed to present'
+
+failure = ->
+  log = []
+  host = container()
+  root = mount Group, host, {Type: Probe, log}
+  original = host.firstChild
+  root.update {Type: Broken, log}
+  flush = -> root.flush()
+  assert.throws flush, /failed to present/
+  assert.deepEqual log, [['mount', yes], 'released']
+  assert.equal root.instance.props.Type, Probe
+  root.update {Type: Probe, log}
+  root.flush()
+  assert.equal host.firstChild, original
+  root.unmount()
+
+blueprint Mixed inheritsFrom Komponent
+  present: ->
+    div ->
+      span 'first'
+      div 'prefix', [span('inside'), ['suffix']]
+      span 'last'
+
+mixed = ->
+  host = container()
+  root = mount Mixed, host
+  assert.equal host.textContent, 'firstprefixinsidesuffixlast'
+  assert.equal host.querySelectorAll('span').length, 3
+  root.unmount()
+
+blueprint Throwing inheritsFrom Komponent
+  present: -> div 'mounted'
+  komponentWillUnmount: -> panic 'teardown'
+
+teardown = ->
+  host = container()
+  root = mount Throwing, host
+  close = -> root.unmount()
+  assert.throws close, /teardown/
+  assert.equal host.childNodes.length, 0
+  next = mount Mixed, host
+  next.unmount()
+
+test 'Inline tags and nested arrays keep their order and appear once', mixed
+test 'A throwing unmount hook still releases its host', teardown
+
+test 'The real edit form prevents navigation and submits the original revision once', submit
+test 'Failed presentation releases new subscriptions and preserves the committed tree', failure
+
+test 'TodoRow retains instance, DOM, draft, focus and selection across prepend, reorder and conflict', retained
+test 'Rejected toggle restores checked even when virtual values are unchanged', rollback
+test 'Lifecycle surrounds DOM attachment, coalesces writes and detaches once', lifecycle
+test 'A different type at the same key replaces the instance and element', replacement
+test 'Duplicate keys fail before patch and the previous root can recover', duplicates

@@ -1,0 +1,80 @@
+grab express from 'express'
+grab {isProblem} from './actions'
+grab {sessions} from './session'
+
+fail = (response, status, message) ->
+  response.status(status).json {message}
+
+validValue = (value, depth = 0) ->
+  if depth > 32
+    return no
+  if typeof value is 'number'
+    return Number.isFinite value
+  unless value and typeof value is 'object'
+    return yes
+  safe = (key) ->
+    if key in ['__proto__', 'constructor', 'prototype']
+      return no
+    validValue value[key], depth + 1
+  Object.keys(value).every safe
+
+validEnvelope = (body) ->
+  body and Object.hasOwn(body, 'input') and Object.keys(body).length is 1 and validValue(body.input)
+
+serve = (options, session) ->
+  {actions, context, origin, secret} = options
+  unless actions and typeof actions.lookup is 'function' and typeof context is 'function'
+    panic 'Supply an action manifest and a context factory.'
+  session or= sessions origin, secret
+  router = express.Router {caseSensitive: yes, strict: yes}
+  parse = express.json {limit: '8kb', inflate: no}
+
+  guard = (request, response, next) ->
+    response.set 'Cache-Control', 'no-store'
+    response.set 'X-Content-Type-Options', 'nosniff'
+    unless request.method is 'POST'
+      response.set 'Allow', 'POST'
+      return fail response, 405, 'POST required.'
+    unless request.get('origin') is origin
+      return fail response, 403, 'Origin rejected.'
+    unless request.is 'application/json'
+      return fail response, 415, 'JSON required.'
+    next()
+
+  open = (request, response) ->
+    token = session.open request, response
+    response.json {token}
+
+  authorize = (request, response, next) ->
+    unless session.verify request
+      return fail response, 403, 'Session verification failed.'
+    unless actions.lookup request.params.id
+      return fail response, 404, 'Unknown action.'
+    next()
+
+  dispatch = (request, response) ->
+    unless validEnvelope request.body
+      return fail response, 400, 'Expected one JSON input.'
+    handler = actions.lookup request.params.id
+    ctx = waitForIt context request
+    data = waitForIt handler request.body.input, ctx
+    response.json {data: data orElse nothing}
+
+  errors = (error, request, response, next) ->
+    if response.headersSent
+      return next error
+    if isProblem error
+      return fail response, error.status, error.message
+    consider error.type
+      when 'entity.too.large' then fail response, 413, 'Request too large.'
+      when 'encoding.unsupported', 'charset.unsupported' then fail response, 415, 'Unsupported encoding.'
+      when 'entity.parse.failed' then fail response, 400, 'Invalid JSON.'
+      otherwise fail response, 500, 'Action failed.'
+
+  router.use '/_kofu', guard
+  router.post '/_kofu/session', parse, open
+  router.post '/_kofu/actions/:id', authorize, parse, dispatch
+  router.use '/_kofu', errors
+  router
+
+share {serve}

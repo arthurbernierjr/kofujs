@@ -1,0 +1,69 @@
+grab {registerHooks} from 'node:module'
+grab path from 'node:path'
+grab {pathToFileURL} from 'node:url'
+grab {once} from 'node:events'
+grab {randomBytes} from 'node:crypto'
+grab express from 'express'
+grab {anonymousViewer, createManifest, serve} from '@kofu/server'
+
+root = path.resolve (process.env.KOFU_TODO_DIR or '../core/tests/fixtures/todos')
+file = path.join root, 'api/todos.server.mamba'
+
+# External fixtures can live outside this package. Use the same server and
+# driver for them, without editing their imports or requiring a sibling install.
+load = (name) ->
+  serverURL = pathToFileURL require.resolve('@kofu/server')
+  mongoURL = pathToFileURL require.resolve('mongodb')
+  resolve = (id, context, next) ->
+    if id is '@kofu/server'
+      return {url: serverURL.href, shortCircuit: yes}
+    if id is 'mongodb'
+      return {url: mongoURL.href, shortCircuit: yes}
+    next id, context
+  hooks = registerHooks {resolve}
+  attempt
+    require path.resolve(root, name)
+  regardless
+    hooks.deregister()
+
+functions = load file
+manifest = createManifest [{name: 'todos', file, functions}]
+
+listen = (actions, todos) ->
+  app = express()
+  app.disable 'x-powered-by'
+  server = app.listen 0, '127.0.0.1'
+  waitForIt once server, 'listening'
+  origin = "http://127.0.0.1:#{server.address().port}"
+  secret = randomBytes 32
+  context = (request) ->
+    viewerId: anonymousViewer request
+    todos: todos
+  app.use serve {actions, context, origin, secret}
+  close = ->
+    finished = once server, 'close'
+    server.close()
+    server.closeAllConnections()
+    finished
+  {origin, app, close}
+
+request = (origin, name, payload, options = {}) ->
+  headers =
+    'Content-Type': 'application/json'
+    Origin: origin
+  Object.assign headers, options.headers
+  body = options.body orElse JSON.stringify(payload)
+  response = waitForIt fetch "#{origin}/_kofu/#{name}", {method: 'POST', headers, body}
+  data = waitForIt response.json()
+  {status: response.status, data, headers: response.headers}
+
+session = (origin) ->
+  result = waitForIt request origin, 'session', {}
+  cookie = result.headers.get 'set-cookie'
+  pair = cookie.split(';')[0]
+  headers = {Cookie: pair, 'X-Kofu-CSRF': result.data.token}
+  call = (name, input = nothing) ->
+    request origin, "actions/#{name}", {input}, {headers}
+  {call, cookie, headers}
+
+share {root, file, load, functions, manifest, listen, request, session}

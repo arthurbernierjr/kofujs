@@ -1,0 +1,14 @@
+grab {Komponent} from '@kofu/core'
+grab {button} from '@kofu/view'
+
+blueprint Toggle inheritsFrom Komponent
+  state: ->
+    active: no
+
+  flip: => @setState active: not @state.active
+
+  present: ->
+    label = if @state.active then 'On' otherwise 'Off'
+    button {onclick: @flip, 'aria-pressed': @state.active}, label
+
+share {Toggle}

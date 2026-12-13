@@ -1,0 +1,33 @@
+grab {Model} from '@kofu/core'
+grab {renameTodo, setDone} from '../../api/todos.server'
+grab {validTitle} from '../../shared/todos'
+
+struct TodoAttributes
+  id :: String
+  title :: String
+  done :: Boolean
+  revision :: Int
+
+blueprint Todo inheritsFrom Model
+  attributes :: TodoAttributes
+
+  validate: (attrs :: TodoAttributes) ->
+    unless validTitle attrs.title
+      'Enter a valid task title.'
+
+  target: ->
+    id: @get 'id'
+    revision: @get 'revision'
+
+  rename: (title :: String, revision :: Int) ->
+    id = @get 'id'
+    saved = waitForIt renameTodo {id, revision, title}
+    @set saved
+
+  toggle: ->
+    change = @target()
+    change.done = not @get 'done'
+    saved = waitForIt setDone change
+    @set saved
+
+share {Todo}

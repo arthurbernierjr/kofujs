@@ -1,0 +1,226 @@
+grab {Komponent} from '@kofu/core'
+grab {a, div, p, h1, h2, pre, code, span, strong, main, img, header, nav, footer, input, button, section, komponent} from '@kofu/view'
+grab {route} from '@kofu/router'
+grab {Counter} from './Counter'
+grab {Toggle} from './Toggle'
+grab {List} from './List'
+
+pages = require './pages.json'
+widgets = {Counter, Toggle, List}
+repo = 'https://github.com/arthurbernierjr/kofujs'
+
+entries = pages.slice 1
+nextPage = (index) -> pages[index + 1]
+
+mark = ->
+  a '.brand', {href: '/'} , ->
+    img {src: '/k.svg', alt: '', width: 33, height: 33}
+    span 'KofuJS'
+
+token = (part) ->
+  if /^(grab|from|share|blueprint|inheritsFrom|if|then|otherwise|forEvery|in|not|unless|waitForIt|attempt|onFail|panic|=>|->)$/.test part
+    return 'kw'
+  if part.startsWith "'"
+    return 'string'
+  if /^[A-Z]/.test part
+    return 'type'
+  if /^(@|\d)/.test part
+    return 'field'
+  'plain'
+
+highlight = (source) ->
+  parts = source.match /'[^']*'|=>|->|@?\w+|[^\w]/g
+  emit = (part) -> span {className: token(part)}, part
+  emit part forEvery part in parts
+
+blueprint Docs inheritsFrom Komponent
+  state: ->
+    query: ''
+    open: no
+    menu: no
+    selected: 'Counter'
+    copied: ''
+    dark: yes
+
+  komponentDidMount: ->
+    document.addEventListener 'keydown', @keyboard
+    document.addEventListener 'click', @dismiss
+    attempt
+      if localStorage.getItem('kofu-theme') is 'light'
+        @setState dark: no
+    onFail error
+      nothing
+
+  komponentWillUnmount: ->
+    document.removeEventListener 'keydown', @keyboard
+    document.removeEventListener 'click', @dismiss
+    clearTimeout @timer
+
+  toggleTheme: =>
+    dark = not @state.dark
+    @setState {dark}
+    attempt
+      localStorage.setItem 'kofu-theme', if dark then 'dark' otherwise 'light'
+    onFail error
+      nothing
+
+  dismiss: (event) =>
+    if @state.open and not event.target.closest('.search')
+      @setState open: no
+
+  keyboard: (event) =>
+    field = document.getElementById 'search'
+    if (event.metaKey or event.ctrlKey) and event.key.toLowerCase() is 'k'
+      event.preventDefault()
+      field.focus()
+      field.select()
+      @setState open: yes
+    if event.key is 'Escape'
+      @setState {open: no, menu: no, query: ''}
+      field.blur()
+    if @state.open and event.key is 'Enter' and document.activeElement is field
+      result = document.querySelector '.results a'
+      result?.click()
+
+  search: (event) => @setState {query: event.target.value, open: yes}
+  show: => @setState {open: yes}
+  menu: => @setState {menu: not @state.menu}
+
+  finder: ->
+    query = @state.query.trim().toLowerCase()
+    match = (page) -> JSON.stringify(page).toLowerCase().includes query
+    matches = _.filter entries, match
+    row = (page) -> a {href: page[0]}, page[1]
+    div '.search', =>
+      input '#search', {type: 'search', 'aria-label': 'Search docs', placeholder: 'Search docs', oninput: @search, onfocus: @show, onclick: @show, value: @state.query, autocomplete: 'off'}
+      unless @state.query
+        span '.shortcut', 'Ctrl K'
+      if @state.open
+        div '.results', ->
+          row item forEvery item in matches
+          unless matches.length
+            p 'No matching pages'
+
+  top: (index) ->
+    link = (item, label, active) ->
+      current = if active then 'page' otherwise 'false'
+      a {href: pages[item][0], 'aria-current': current}, label
+    header =>
+      div '.wrap.bar', =>
+        mark()
+        expanded = @state.menu
+        nav {className: if @state.menu then 'links expanded' otherwise 'links', 'aria-label': 'Primary'}, ->
+          link 1, 'Docs', index >= 1 and index <= 6
+          if expanded
+            link id, pages[id][1], index is id forEvery id in [2, 3, 4, 5, 6]
+          link 7, 'API', index is 7
+          link 8, 'Examples', index is 8
+          link 9, 'Releases', index is 9
+        @finder()
+        button '.icon.theme', {onclick: @toggleTheme, 'aria-label': 'Toggle color theme', 'aria-pressed': @state.dark}
+        a '.icon.git', {href: repo, 'aria-label': 'KofuJS on GitHub'}
+        button '.icon.menu', {onclick: @menu, 'aria-label': 'Menu', 'aria-expanded': @state.menu}
+
+  copy: (source, id) =>
+    attempt
+      waitForIt navigator.clipboard.writeText source
+      @setState copied: id
+      clearTimeout @timer
+      reset = => @setState copied: ''
+      @timer = setTimeout reset, 1700
+    onFail error
+      block = document.getElementById id
+      window.getSelection().selectAllChildren block
+
+  snippet: (source, title, id) ->
+    copy = => @copy source, id
+    div '.codebox', =>
+      div '.file', =>
+        span title
+        if @state.copied is id
+          span '.done', {role: 'status'}, 'Copied'
+        button '.icon.copy', {onclick: copy, 'aria-label': "Copy #{title}"}
+      pre {id, tabindex: 0}, -> code -> highlight source
+
+  lab: ->
+    chosen = @state.selected
+    tab = (name) =>
+      choose = => @setState selected: name
+      button {onclick: choose, 'aria-pressed': chosen is name}, name
+    section '#lab', =>
+      div '.tabs', ->
+        tab name forEvery name in Object.keys(widgets)
+      div '.pair', =>
+        @snippet @props.data.snippets[chosen], "#{chosen}.mamba", 'example'
+        div '.demo', ->
+          div '.file', ->
+            span '.live', 'Live preview'
+          div '.stage', ->
+            komponent widgets[chosen], {key: chosen}
+
+  actions: ->
+    div '.actions', ->
+      a '.primary', {href: '/docs/'}, 'Get started'
+      a '.secondary', {href: '/examples/'}, 'Explore examples'
+
+  home: ->
+    section '.hero', =>
+      div '.lead', =>
+        a '.badge', {href: '/releases/'}, '2.0 · In development'
+        h1 ->
+          span 'Full-stack apps,'
+          span '.accent', 'in MambaScript.'
+        p 'KofuJS brings components, server functions, and routing together in one framework. Render HTML on the server and make it interactive in the browser.'
+        @actions()
+      img '.art', {src: '/stack.svg', alt: '', width: 620, height: 460}
+    @lab()
+    nav '.topics', ->
+      a {href: '/docs/components/'}, 'Build a component →'
+      a {href: '/docs/routing/'}, 'Load a page →'
+      a {href: '/docs/actions/'}, 'Call a server function →'
+
+  article: (index) ->
+    item = pages[index]
+    sidebar = (page) ->
+      current = if page is item then 'page' otherwise 'false'
+      a {href: page[0], 'aria-current': current}, page[1]
+    block = (part, i) =>
+      section ->
+        h2 part[0]
+        p part[1]
+      if part[2]
+        source = if part[2] is '@Counter' then @props.data.snippets.Counter otherwise part[2]
+        @snippet source, part[3], "sample-#{i}"
+    div '.article', =>
+      nav '.side', {'aria-label': 'Documentation'}, ->
+        strong 'Documentation'
+        sidebar page forEvery page in entries
+      div '.body', =>
+        a '.back', {href: '/'}, 'KofuJS  /  2.0 alpha'
+        h1 item[1]
+        p '.intro', item[2]
+        if index is 8
+          @lab()
+        item[3].forEach block
+        if index is 9
+          div '.legacy', ->
+            a {href: 'https://www.npmjs.com/package/kofujs'}, 'kofujs on npm ↗'
+            a {href: 'https://www.npmjs.com/package/create-kofujs-app'}, 'create-kofujs-app on npm ↗'
+        following = nextPage(index) or pages[1]
+        a '.next', {href: following[0]}, "#{following[1]} →"
+
+  present: ->
+    index = @props.data.index
+    div {className: if @state.dark then 'site dark' otherwise 'site'}, =>
+      @top index
+      main '.wrap', =>
+        if index is 0 then @home() otherwise @article index
+      footer '.wrap', ->
+        mark()
+        a {href: 'https://mambascript.org/'}, 'MambaScript ↗'
+        a {href: repo}, 'GitHub ↗'
+        span 'MIT License'
+
+record = (item) -> route item[0], Docs
+routes = _.map pages, record
+share {pages, routes, Docs}

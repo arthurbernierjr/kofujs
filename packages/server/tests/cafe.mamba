@@ -1,0 +1,68 @@
+grab {test} from 'node:test'
+grab assert from 'node:assert/strict'
+grab {execFileSync} from 'node:child_process'
+grab {cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync, symlinkSync} from 'node:fs'
+grab path from 'node:path'
+grab {tmpdir} from 'node:os'
+grab {withRuntime} from './runtime'
+
+read = (file) -> readFileSync file, 'utf8'
+
+# Rebuild each client in isolation. Reuse the cafe's API, styles, service
+# modules and assertions. Never seed a database supplied by the application.
+trial = (variant, db, runtime) ->
+  unless process.env.KOFU_CAFE_DIR
+    panic 'Set KOFU_CAFE_DIR to the Goat Cafe source with dependencies installed.'
+  source = path.resolve process.env.KOFU_CAFE_DIR
+  base = mkdtempSync path.join(tmpdir(), 'cafe-comparison-')
+  cwd = path.join base, 'app'
+  mkdirSync cwd
+  env = Object.assign {}, process.env, {NODE_ENV: 'test', SECRET: runtime.KOFU_SESSION_KEY, MONGO_URI: runtime.MONGO_URI}
+  options = {env, cwd, stdio: 'inherit', timeout: 120000}
+  run = (file, args) -> execFileSync path.join(cwd, 'node_modules/.bin', file), args, options
+  attempt
+    files = ['src', 'public/fonts', 'config', 'controllers', 'lib', 'models', 'routes', 'tools', 'package.json', 'webpack.config.js', 'app-server.mamba', 'server.mamba', 'seed.mamba', 'tdd/e2e.spec.mamba']
+    copy = (file) -> cpSync path.join(source, file), path.join(cwd, file), {recursive: yes}
+    copy file forEvery file in files
+    symlinkSync path.join(source, 'node_modules'), path.join(cwd, 'node_modules'), 'dir'
+    if variant is 'kofu'
+      version = JSON.parse(read('package.json')).version
+      pack = path.resolve "../dist/alpha/kofujs-#{version}.tgz"
+      writeFileSync path.join(base, 'package.json'), '{"private":true}'
+      execFileSync 'npm', ['install', '--ignore-scripts', '--prefer-offline', '--no-audit', '--no-fund', pack], {cwd: base}
+      cpSync '../examples/cafe', path.join(cwd, 'src/kofu'), {recursive: yes}
+      writeFileSync path.join(cwd, 'src/index.mamba'), "grab './kofu/client'\n"
+    stats = path.join base, 'modules.json'
+    run 'webpack', ['--mode', 'production', '--json', stats]
+    graph = read stats
+    if variant is 'kofu'
+      assert.match graph, /kofujs\/dist\/core/
+      assert.doesNotMatch graph, /node_modules\/(?:react|react-dom|react-router|react-router-dom)\//
+    otherwise
+      assert.match graph, /node_modules\/react-dom\//
+    run 'sass', ['--no-source-map', '--style=compressed', 'src/scss/styles.scss', 'public/css/styles.css']
+
+    # The original fixture forces in-memory mode. Change only test setup,
+    # keeping all user journeys, screenshots and assertions intact.
+    spec = path.join cwd, 'tdd/e2e.spec.mamba'
+    original = read spec
+    assert.match original, /thanos env\.MONGO_URI/
+    body = original.replace('thanos env.MONGO_URI', 'env.MONGO_URI = process.env.MONGO_URI')
+    body = body.replace(/^SECRET = .*$/m, 'SECRET = process.env.SECRET')
+    writeFileSync spec, body
+    assert.equal (make URL runtime.MONGO_URI).pathname, "/#{db.databaseName}"
+    execFileSync path.join(cwd, 'node_modules/.bin/mamba'), ['seed.mamba'], {env, cwd, stdio: ['ignore', 'ignore', 'inherit']}
+    run 'jest', ['--runInBand', '--no-cache', '--runTestsByPath', 'tdd/e2e.spec.mamba']
+    paid = waitForIt db.collection('orders').countDocuments {isPaid: yes}
+    assert.equal paid, 1
+    if process.env.KOFU_CAFE_SHOTS
+      cpSync path.join(cwd, 'tdd/screenshots'), path.join(process.env.KOFU_CAFE_SHOTS, variant), {recursive: yes}
+  regardless
+    rmSync base, {recursive: yes, force: yes}
+
+compare = (variant) ->
+  go = (browser, db, runtime) -> trial variant, db, runtime
+  withRuntime go
+
+test 'Goat Cafe reference client with MongoDB', -> compare 'react'
+test 'Goat Cafe Kofu client with MongoDB and zero React imports', -> compare 'kofu'

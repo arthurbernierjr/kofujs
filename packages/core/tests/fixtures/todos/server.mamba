@@ -1,0 +1,40 @@
+grab {once} from 'node:events'
+grab express from 'express'
+grab {MongoClient} from 'mongodb'
+grab {serve, anonymousViewer} from '@kofu/server'
+grab {Todos} from './database/Todos'
+grab {routes} from './app/routes'
+
+start = ->
+  uri = process.env.MONGO_URI
+  unless uri
+    panic 'Set MONGO_URI before starting the app.'
+
+  port = Number process.env.PORT
+  unless Number.isInteger(port) and port > 0 and port <= 65535
+    panic 'Set a valid PORT before starting the app.'
+  mongo = make MongoClient uri
+  attempt
+    waitForIt mongo.connect()
+    todos = make Todos mongo.db()
+    waitForIt todos.prepare()
+
+    context = (request) ->
+      viewerId: anonymousViewer request
+      todos: todos
+
+    app = express()
+    app.disable 'x-powered-by'
+    app.use serve {routes, context}
+    server = app.listen port, '127.0.0.1'
+    waitForIt once server, 'listening'
+    close = -> mongo.close()
+    stop = -> server.close close
+    process.once 'SIGTERM', stop
+    process.once 'SIGINT', stop
+    server
+  onFail error
+    waitForIt mongo.close()
+    panic error
+
+share {start}

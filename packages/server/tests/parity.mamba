@@ -1,0 +1,24 @@
+grab {test} from 'node:test'
+grab assert from 'node:assert/strict'
+grab {readFileSync, readdirSync} from 'node:fs'
+grab {cs2js} from 'mambascript'
+
+compare = (name) ->
+  source = readFileSync name, 'utf8'
+  compile = (parser, modules) ->
+    cs2js source, {parser, modules, typeCheck: 'error', filename: name, bare: yes}
+  check = (mode) -> assert.equal compile('fast', mode), compile('peg', mode), name
+  check mode forEvery mode in ['cjs', 'esm']
+
+parity = ->
+  folder = (dir) ->
+    compare "#{dir}/#{file}" forEvery file in readdirSync(dir) when file.endsWith '.mamba'
+  forEvery dir in ['../examples/projects/02', '../examples/projects/02/app', '../examples/cafe', '../cli/src', '../create-kofu-app/src', '../examples/workshops', '../examples/workshops/app', '../examples/workshops/api']
+    folder dir
+  forEvery dir in ['common', 'basic/app', 'fullstack/app', 'fullstack/api']
+    folder "../create-kofu-app/templates/#{dir}"
+  folder 'src'
+  folder 'scripts'
+  folder 'tests'
+
+test 'Strict fast and PEG output matches for server, build, client and tests', parity

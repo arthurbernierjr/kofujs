@@ -1,0 +1,109 @@
+grab {test} from 'node:test'
+grab assert from 'node:assert/strict'
+grab {readFileSync, readdirSync} from 'node:fs'
+grab path from 'node:path'
+grab {once} from 'node:events'
+grab express from 'express'
+grab {chromium} from 'playwright'
+grab {cs2js} from 'mambascript'
+
+pages = require '../app/pages.json'
+read = (path) -> readFileSync path, 'utf8'
+
+examples = ->
+  check = (source, name) ->
+    compile = (parser) -> cs2js source, {parser, bare: yes, modules: 'cjs', typeCheck: 'error'}
+    assert.equal compile('fast'), compile('peg'), name
+  forEvery folder in ['.', 'app', 'tests']
+    forEvery file in readdirSync(folder) when file.endsWith '.mamba'
+      check read("#{folder}/#{file}"), file
+  forEvery page in pages
+    forEvery part in page[3] when part[2] and part[2] isnt '@Counter' and part[3] isnt 'Terminal'
+      check part[2], part[3]
+  expected = ['client.js', 'client.css', 'k.svg', 'stack.svg', 'dm-sans.woff2', 'dm-sans-license.txt', ]
+  expected.push item[0].slice(1) + 'index.html' forEvery item in pages
+  files = readdirSync 'dist/site', {recursive: yes, withFileTypes: yes}
+  actual = []
+  forEvery file in files when file.isFile()
+    actual.push path.relative('dist/site', path.join(file.parentPath, file.name))
+  assert.deepEqual actual.sort(), expected.sort()
+  forEvery file in actual
+    assert.doesNotMatch file, /\.map$|\.env|node_modules|main\.js/
+    if /\.(js|css|html|svg)$/.test file
+      assert.doesNotMatch read("dist/site/#{file}"), /\/home\/|\/Users\/|\/var\/www\/|mongodb(\+srv)?:\/\/|\.server\.mamba\.js|sourceMappingURL=/
+
+browse = (browser, url) ->
+  context = waitForIt browser.newContext {permissions: ['clipboard-read', 'clipboard-write']}
+  page = waitForIt context.newPage()
+  page.setDefaultTimeout 4000
+  errors = []
+  page.on 'pageerror', (error) -> errors.push error.message
+  fits = -> document.documentElement.scrollWidth <= window.innerWidth
+  urls = -> Array.from(document.links).map (link) -> link.getAttribute 'href'
+  paths = pages.map (item) -> item[0]
+  forEvery item in pages
+    response = waitForIt page.goto url + item[0]
+    assert.equal response.status(), 200
+    html = waitForIt response.text()
+    assert.match html, /<h1>/
+    assert.match html, /<meta name="description"/
+    assert.ok (waitForIt page.title()).includes item[1]
+    assert.equal (waitForIt page.locator('#kofu-data').count()), 0
+    links = waitForIt page.evaluate urls
+    assert.ok paths.includes(link), link forEvery link in links when link.startsWith '/'
+    forEvery width in [1280, 821, 390, 320]
+      waitForIt page.setViewportSize {width, height: 800}
+      assert.ok waitForIt page.evaluate(fits), "#{item[0]} #{width}"
+  assert.equal (waitForIt page.request.get(url + '/kofujs-2.0.0-alpha.1.zip')).status(), 404
+  absent = waitForIt page.request.get url + '/missing/'
+  assert.equal absent.status(), 404
+
+  waitForIt page.goto url
+  waitForIt page.click '.menu'
+  waitForIt page.locator('.links').getByText('Server functions').waitFor()
+  waitForIt page.locator('.links a').first().click()
+  waitForIt page.waitForURL url + '/docs/'
+  waitForIt page.click '.theme'
+  waitForIt page.locator('.site:not(.dark)').waitFor()
+  waitForIt page.reload()
+  waitForIt page.locator('.site:not(.dark)').waitFor()
+  waitForIt page.keyboard.press 'Control+k'
+  waitForIt page.keyboard.type 'models and collections'
+  waitForIt page.locator('.results a').first().waitFor()
+  waitForIt page.keyboard.press 'Enter'
+  waitForIt page.waitForURL url + '/docs/models/'
+  waitForIt page.setViewportSize {width: 1280, height: 800}
+  waitForIt page.goto url
+  click = (name) -> page.getByRole('button', {name, exact: yes}).click()
+  waitForIt click '+'
+  waitForIt page.locator('.stage').getByText('1', {exact: yes}).waitFor()
+  waitForIt click '−'
+  waitForIt page.locator('.stage').getByText('0', {exact: yes}).waitFor()
+  waitForIt click 'Toggle'
+  waitForIt click 'Off'
+  waitForIt page.getByText('On', {exact: yes}).waitFor()
+  waitForIt click 'List'
+  waitForIt click 'Reverse'
+  assert.deepEqual (waitForIt page.locator('.stage li').allTextContents()), ['Sky', 'Indigo', 'Cobalt']
+  waitForIt click 'Copy List.mamba'
+  waitForIt page.getByText('Copied').waitFor()
+  clipboard = -> navigator.clipboard.readText()
+  assert.equal (waitForIt page.evaluate(clipboard)), read('app/List.mamba').trim().replaceAll('@kofu/', 'kofujs/')
+  assert.deepEqual errors, []
+  waitForIt context.close()
+
+preview = ->
+  app = express()
+  app.use express.static 'dist/site'
+  server = app.listen 0, '127.0.0.1'
+  attempt
+    waitForIt once server, 'listening'
+    browser = waitForIt chromium.launch()
+    waitForIt browse browser, "http://127.0.0.1:#{server.address().port}"
+  regardless
+    server.close()
+    if browser
+      waitForIt browser.close()
+
+test 'Docs and published snippets agree under both strict parsers', examples
+test 'Rendered pages, links, mobile navigation, search, previews and private release artifacts', preview

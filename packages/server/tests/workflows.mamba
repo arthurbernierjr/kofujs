@@ -1,0 +1,104 @@
+grab assert from 'node:assert/strict'
+
+# Keep both tabs in the same session and write through the real action API.
+workflows = (browser, db, origin) ->
+  rows = db.collection 'todos'
+  context = waitForIt browser.newContext()
+  context.setDefaultTimeout 5000
+  attempt
+    page = waitForIt context.newPage()
+    errors = []
+    collect = (error) -> errors.push error.message
+    page.on 'pageerror', collect
+    waitForIt page.goto origin
+    see = (tab, text) -> tab.getByText(text, {exact: yes}).waitFor()
+    button = (tab, name) -> tab.getByRole 'button', {name, exact: yes}
+    click = (tab, name) -> button(tab, name).click()
+    draft = page.getByLabel 'New task'
+    waitForIt draft.fill '   '
+    assert.ok waitForIt button(page, '+ Add').isDisabled()
+    waitForIt draft.press 'Enter'
+    assert.equal (waitForIt rows.countDocuments()), 0
+    waitForIt draft.fill 'Read'
+    waitForIt click page, '+ Add'
+    waitForIt see page, '0 of 1 done'
+    waitForIt click page, 'Edit Read'
+    edit = page.getByLabel 'Rename task'
+    waitForIt edit.fill ' '
+    assert.ok waitForIt button(page, 'Save').isDisabled()
+    waitForIt edit.fill 'Discard me'
+    waitForIt click page, 'Cancel'
+    waitForIt see page, 'Read'
+    assert.equal (waitForIt rows.findOne()).revision, 1
+
+    # Fail before sending a toggle. The next attempt is an explicit user action.
+    box = page.getByRole 'checkbox'
+    reject = (route) -> route.fulfill {status: 503, json: {message: 'Temporary failure'}}
+    waitForIt page.route '**/todos.setDone', reject, {times: 1}
+    waitForIt box.click()
+    waitForIt see page, 'Temporary failure'
+    assert.equal (waitForIt box.isChecked()), no
+    assert.equal (waitForIt rows.findOne()).revision, 1
+    waitForIt box.click()
+    waitForIt see page, '1 of 1 done'
+    waitForIt box.click()
+    waitForIt see page, '0 of 1 done'
+    assert.equal (waitForIt rows.findOne()).revision, 3
+
+    second = waitForIt context.newPage()
+    second.on 'pageerror', collect
+    waitForIt second.goto origin
+    waitForIt click second, 'Edit Read'
+    stale = second.getByLabel 'Rename task'
+    waitForIt stale.fill 'My draft'
+    waitForIt click page, 'Edit Read'
+    waitForIt edit.fill 'Read today'
+    waitForIt click page, 'Save'
+    waitForIt see page, 'Read today'
+    conflict = (response) -> response.url().endsWith 'todos.renameTodo'
+    result = second.waitForResponse conflict
+    waitForIt click second, 'Save'
+    assert.equal (waitForIt result).status(), 409
+    waitForIt click second, 'Reload list'
+    waitForIt second.locator('.conflict').waitFor()
+    assert.equal (waitForIt stale.inputValue()), 'My draft'
+    assert.ok waitForIt button(second, 'Save').isDisabled()
+    assert.equal (waitForIt rows.findOne()).revision, 4
+    waitForIt click second, 'Cancel'
+    waitForIt click second, 'Edit Read today'
+    waitForIt stale.fill 'Finish today'
+    waitForIt click second, 'Save'
+    waitForIt see second, 'Finish today'
+    assert.equal (waitForIt rows.findOne()).revision, 5
+    waitForIt click second, 'Remove Finish today'
+    waitForIt see second, '0 of 0 done'
+    waitForIt click page, 'Remove Read today'
+    waitForIt click page, 'Reload list'
+    waitForIt see page, '0 of 0 done'
+
+    # MongoDB commits the create. Only the response is lost.
+    attempts = 0
+    lose = (route) ->
+      attempts += 1
+      response = waitForIt route.fetch {maxRetries: 0}
+      assert.equal response.status(), 200
+      waitForIt route.abort 'failed'
+    waitForIt page.route '**/todos.addTodo', lose
+    waitForIt draft.fill 'Walk'
+    waitForIt click page, '+ Add'
+    waitForIt page.getByRole('alert').waitFor()
+    assert.match (waitForIt page.getByRole('alert').textContent()), /Reload before trying again/
+    assert.equal (waitForIt draft.inputValue()), 'Walk'
+    assert.equal (waitForIt rows.countDocuments()), 1
+    waitForIt click page, 'Reload list'
+    waitForIt see page, 'Walk'
+    assert.equal attempts, 1
+    assert.equal (waitForIt rows.countDocuments()), 1
+    waitForIt click page, 'Remove Walk'
+    waitForIt see page, '0 of 0 done'
+    assert.equal (waitForIt rows.countDocuments()), 0
+    assert.deepEqual errors, []
+  regardless
+    waitForIt context.close()
+
+share {workflows}

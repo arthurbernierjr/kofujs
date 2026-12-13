@@ -1,0 +1,20 @@
+{
+  "name": "kofu-workshops",
+  "private": true,
+  "scripts": {
+    "dev": "kofu dev",
+    "build": "kofu build",
+    "start": "node --env-file-if-exists=.env dist/main.js"
+  },
+  "dependencies": {
+    "@kofu/core": "workspace:*",
+    "@kofu/router": "workspace:*",
+    "@kofu/view": "workspace:*",
+    "@kofu/server": "workspace:*",
+    "express": "5.3.0",
+    "mambascript": "2.0.1"
+  },
+  "devDependencies": {
+    "@kofu/cli": "workspace:*"
+  }
+}

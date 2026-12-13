@@ -1,0 +1,11 @@
+questions = [
+  {id: 'display', prompt: 'Which word prints a value?', choices: ['present', 'panic'], correct: 'present'}
+  {id: 'guard', prompt: 'Which guard runs when a condition is false?', choices: ['if', 'unless'], correct: 'unless'}
+  {id: 'branch', prompt: 'Which word starts the alternative branch?', choices: ['otherwise', 'attempt'], correct: 'otherwise'}
+]
+
+score = (answers) :: Int ->
+  right = (item) -> answers[item.id] is item.correct
+  _.filter(questions, right).length
+
+share {questions, score}

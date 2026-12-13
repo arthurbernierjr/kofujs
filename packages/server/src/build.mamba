@@ -1,0 +1,48 @@
+grab {buildEntries} from './entries'
+grab path from 'node:path'
+
+# Generate ESM exports from the allowlist. Never put server source in the browser graph.
+clientModule = (bindings) ->
+  lines = ["import {bind} from '@kofu/server/client'"]
+  emit = (binding, index) ->
+    lines.push "const fn#{index} = bind(#{JSON.stringify(binding.id)})"
+    lines.push "export {fn#{index} as #{binding.key}}"
+  bindings.forEach emit
+  lines.join '\n'
+
+actionPlugin = (manifest) ->
+  setup = (builder) ->
+    loadClient = -> {path: require.resolve('./client')}
+    forbidden = -> panic 'Server-only module in a browser import.'
+    checkSource = (args) ->
+      root = manifest.root or builder.initialOptions.absWorkingDir
+      if root
+        local = path.relative root, args.path
+        folder = local.split(path.sep)[0]
+        if folder in ['api', 'database'] or local in ['server.mamba', 'main.mamba']
+          forbidden()
+      missing
+    resolve = (args) ->
+      name = if args.path.endsWith('.mamba') then args.path otherwise "#{args.path}.mamba"
+      file = path.resolve args.resolveDir, name
+      bindings = manifest.bindingsFor file
+      unless bindings
+        panic 'Unregistered action module.'
+      path: bindings[0].id
+      namespace: 'kofu-actions'
+      pluginData: bindings
+    generate = (args) ->
+      contents: clientModule args.pluginData
+      loader: 'js'
+      resolveDir: __dirname
+    builder.onResolve {filter: /^@kofu\/server\/client$/}, loadClient
+    builder.onResolve {filter: /^(?:(?:@kofu|kofujs)\/server(?:\/.*)?|(?:@kofu|kofujs)\/core\/render|(?:@kofu|kofujs)\/view\/html|mongodb(?:\/.*)?|node:.*)$/}, forbidden
+    builder.onResolve {filter: /\.server(?:\.mamba)?$/}, resolve
+    builder.onLoad {filter: /.*/, namespace: 'kofu-actions'}, generate
+    builder.onLoad {filter: /\.server\.mamba$/}, forbidden
+    builder.onLoad {filter: /.*/, namespace: 'file'}, checkSource
+  {name: 'kofu-actions', setup}
+
+buildApp = (options) -> buildEntries options, actionPlugin
+
+share {actionPlugin, buildApp}

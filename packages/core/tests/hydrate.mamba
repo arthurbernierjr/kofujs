@@ -1,0 +1,106 @@
+grab {test} from 'node:test'
+grab assert from 'node:assert/strict'
+grab {JSDOM} from 'jsdom'
+grab {Events, Komponent, hydrate} from '@kofu/core'
+grab {render} from '@kofu/core/render'
+grab {route} from '@kofu/router'
+grab {div, span, input, button, br} from '@kofu/view'
+grab {loadPage} from './support/load-row'
+
+TodoPage = loadPage()
+bus = make Events()
+mounts = 0
+clicks = 0
+
+blueprint Probe inheritsFrom Komponent
+  komponentGenesis: -> @listenTo bus, 'refresh', @rePresent
+  komponentDidMount: -> mounts += 1
+  change: =>
+    clicks += 1
+    @setState {changed: yes}
+  present: ->
+    if @props.fail
+      panic 'Failed presentation'
+    div =>
+      span @props.data
+      input {type: 'checkbox', checked: not @state.changed, onchange: @change}
+      button {disabled: yes, 'aria-pressed': no}, 'Save'
+      br()
+
+blueprint Outer inheritsFrom Komponent
+  present: ->
+    div ->
+      span 'first'
+      render Probe, {data: 'inner'}
+      span 'last'
+
+isolation = ->
+  assert.equal render(Outer), '<div><span>first</span><span>last</span></div>'
+  fail = -> render Probe, {fail: yes}
+  assert.throws fail, /Failed presentation/
+  assert.equal bus.listenerCount('refresh'), 0
+  assert.equal mounts, 0
+
+prepare = (markup, snapshot) ->
+  dom = make JSDOM '<div id="kofu"></div><script id="kofu-data" type="application/json"></script>', {url: 'https://example.org/'}
+  global.window = dom.window
+  global.document = dom.window.document
+  host = document.getElementById 'kofu'
+  host.innerHTML = markup
+  document.getElementById('kofu-data').textContent = snapshot
+  host
+
+reconcile = ->
+  data = '.Text < & >'
+  markup = render Probe, {data}
+  assert.match markup, /\.Text &lt; &amp; &gt;/
+  assert.match markup, /<br>/
+  assert.doesNotMatch markup, /onchange|<\/input>|<\/br>/
+  host = prepare markup, JSON.stringify({path: '/', data})
+  box = host.querySelector 'input'
+  buttonNode = host.querySelector 'button'
+  assert.equal box.checked, yes
+  assert.equal buttonNode.disabled, yes
+  assert.equal buttonNode.getAttribute('aria-pressed'), 'false'
+  host.querySelector('span').outerHTML = '<em>Wrong</em>'
+  buttonNode.textContent = 'Stale'
+  box.checked = no
+  root = waitForIt hydrate {routes: [route '/', Probe]}
+  assert.equal mounts, 1
+  assert.equal bus.listenerCount('refresh'), 1
+  assert.equal host.querySelector('span').textContent, data
+  assert.equal host.querySelector('button'), buttonNode
+  assert.equal buttonNode.textContent, 'Save'
+  assert.equal host.querySelector('input'), box
+  assert.equal box.checked, yes
+  box.click()
+  waitForIt Promise.resolve()
+  assert.equal clicks, 1
+  assert.equal box.checked, no
+  root.unmount()
+  assert.equal bus.listenerCount('refresh'), 0
+
+pageRecovery = ->
+  data = [{id: 'a', title: '#Read', revision: 1, done: no}]
+  host = prepare render(TodoPage, {data}), JSON.stringify({path: '/', data})
+  box = host.querySelector 'input[type=checkbox]'
+  host.querySelector('h1').remove()
+  host.querySelector('.filters').insertAdjacentHTML 'beforebegin', '<i>unexpected</i>'
+  root = waitForIt hydrate {routes: [route '/', TodoPage]}
+  assert.equal host.querySelector('h1').textContent, 'My tasks'
+  assert.equal host.querySelector('i'), nothing
+  assert.equal host.querySelector('input[type=checkbox]'), box
+  assert.equal host.querySelector('.title').textContent, '#Read'
+  root.unmount()
+
+fallback = ->
+  host = prepare '<p>Stale</p>', '{'
+  loader = -> panic 'Private error detail'
+  waitForIt hydrate {routes: [route '/', Probe, {loader}]}
+  assert.match host.querySelector('[role=alert]').textContent, /Could not load/
+  assert.doesNotMatch host.textContent, /Private|Stale/
+
+test 'Nested server renders release listeners and never mount', isolation
+test 'Hydration repairs one branch and binds a matching checkbox exactly once', reconcile
+test 'TodoPage repairs missing and extra elements without replacing the list', pageRecovery
+test 'Malformed transfer data falls back safely when the loader fails', fallback

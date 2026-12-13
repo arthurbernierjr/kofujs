@@ -1,0 +1,16 @@
+grab {isolated} from '@kofu/view'
+grab {html} from '@kofu/view/html'
+grab {Tree} from './Tree'
+
+# A synchronous render owns its instances, tag collection and subscriptions.
+# Skip the browser lifecycle and release listeners even on presentation errors.
+render = (Type, props = {}) ->
+  isolated ->
+    tree = make Tree()
+    attempt
+      record = tree.component {Type, props}
+      html record.node
+    regardless
+      tree.rollback()
+
+share {render}

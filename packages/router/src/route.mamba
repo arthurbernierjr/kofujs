@@ -1,0 +1,21 @@
+# Exact page paths shared by the HTTP handler and the browser.
+route = (path :: String, Page, options = {}) ->
+  unless typeof path is 'string' and /^\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_-]*$/.test(path)
+    panic make TypeError 'Expected a literal page path.'
+  if path.split('/')[1] is '_kofu' or typeof Page isnt 'function'
+    panic make TypeError 'Expected a page outside the action namespace.'
+  {loader} = options
+  if loader? and typeof loader isnt 'function'
+    panic make TypeError 'Expected a loader function.'
+  Object.freeze {path, Page, loader}
+
+matcher = (routes) ->
+  pages = make Map()
+  add = (record) ->
+    if pages.has record.path
+      panic make Error "Duplicate page #{record.path}."
+    pages.set record.path, record
+  add record forEvery record in routes
+  (pathname :: String) -> pages.get pathname
+
+share {route, matcher}

@@ -1,0 +1,66 @@
+grab {Komponent} from '@kofu/core'
+grab {main, header, nav, a, section, div, h1, h2, span, button, p, footer} from '@kofu/view'
+grab {listSessions, reserve} from '../api/seats.server'
+
+blueprint Schedule inheritsFrom Komponent
+  mine: no
+  state: -> {rows: @props.data, busy: no, error: ''}
+
+  run: (request) =>
+    if @state.busy
+      return
+    @setState {busy: yes, error: ''}
+    attempt
+      rows = waitForIt request()
+      @setState {rows}
+    onFail error
+      @setState error: error.message
+    regardless
+      @setState busy: no
+
+  refresh: => @run listSessions
+
+  card: (row) =>
+    {id, title, time, seats, reserved} = row
+    send = -> reserve {id, reserve: not reserved}
+    change = => @run send
+    available = if seats is 1 then '1 seat left' otherwise "#{seats} seats left"
+    label = if reserved then 'Release seat' otherwise 'Reserve seat'
+    section ".card.#{id}", {key: id}, =>
+      div '.art', {'aria-hidden': yes}
+      div '.details', =>
+        span '.time', time
+        h2 title
+        status = if reserved then 'Seat reserved' otherwise available
+        p status
+        disabled = @state.busy or (not seats and not reserved)
+        caption = if seats or reserved then label otherwise 'Full'
+        button {onclick: change, disabled, 'aria-label': "#{label} for #{title}"}, caption
+
+  present: ->
+    held = (row) -> row.reserved
+    rows = if @mine then _.filter(@state.rows, held) otherwise @state.rows
+    main =>
+      header =>
+        span '.brand', 'Open Bench'
+        nav =>
+          a {href: '/', 'aria-current': if @mine then 'false' otherwise 'page'}, 'Schedule'
+          a {href: '/mine', 'aria-current': if @mine then 'page' otherwise 'false'}, 'My seats'
+      p '.kicker', 'SATURDAY   /   PRINT STUDIO'
+      heading = if @mine then 'My seats' otherwise 'Studio sessions'
+      h1 heading
+      if @state.error
+        div '.notice', {role: 'alert'}, =>
+          span @state.error
+          button {onclick: @refresh}, 'Refresh schedule'
+      unless rows.length
+        p 'No reservations yet.'
+        a {href: '/'}, 'Browse workshops'
+      div '.grid', =>
+        @card row forEvery row in rows
+      footer 'Reservations belong to this browser and reset when the studio server restarts.'
+
+blueprint MySessions inheritsFrom Schedule
+  mine: yes
+
+share {Schedule, MySessions}

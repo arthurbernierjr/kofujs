@@ -1,0 +1,14 @@
+# Isolated transport test. The full application uses its own client and routes.
+grab {mount} from '@kofu/core'
+grab {TodoPage} from './app/pages/TodoPage'
+grab {listTodos, renameTodo} from './api/todos.server'
+
+boot = ->
+  data = waitForIt listTodos()
+  window.root = mount TodoPage, document.body, {data}
+  window.changeElsewhere = ->
+    tasks = waitForIt listTodos()
+    item = tasks[0]
+    waitForIt renameTodo {id: item.id, revision: item.revision, title: 'Other tab'}
+
+boot()

@@ -1,0 +1,5 @@
+grab {route} from '@kofu/router'
+grab {Home} from './Home'
+
+routes = [route '/', Home]
+share {routes}

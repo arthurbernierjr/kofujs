@@ -1,0 +1,68 @@
+grab {readFileSync} from 'node:fs'
+grab path from 'node:path'
+grab express from 'express'
+grab {matcher} from '@kofu/router'
+grab {createManifest} from './actions'
+grab {sessions} from './session'
+grab {serve: transport} from './http'
+
+head = [
+  '<!doctype html><html lang="en"><head><meta charset="utf-8">'
+  '<meta name="viewport" content="width=device-width,initial-scale=1">'
+  '<title>Kofu</title>'
+].join ''
+
+# JSON is a raw text element in HTML. A literal closing script tag must
+# never be allowed to terminate the snapshot.
+documentFor = (page, data, assets) ->
+  {render} = require '@kofu/core/render'
+  state = JSON.stringify {path: page.path, data: data orElse nothing}
+  encoded = state.replaceAll('<', '\\u003c').replaceAll('>', '\\u003e').replaceAll('&', '\\u0026')
+  # Render the same JSON values the client receives, including converted dates.
+  body = render page.Page, {data: JSON.parse(state).data}
+  markup = "<div id=\"kofu\">#{body}</div>"
+  payload = "<script type=\"application/json\" id=\"kofu-data\">#{encoded}</script>"
+  css = if assets.style then '<link rel="stylesheet" href="/client.css">' otherwise ''
+  script = '<script type="module" src="/client.js"></script>'
+  "#{head}#{css}#{script}</head><body>#{markup}#{payload}</body></html>"
+
+serve = (options) ->
+  unless options.routes
+    return transport options
+  matchPage = matcher options.routes
+  # Supplied by the server bundle. No source directory is needed at runtime.
+  actions = createManifest require('kofu:actions').groups
+  router = express.Router {caseSensitive: yes, strict: yes}
+  origin = process.env.KOFU_ORIGIN
+  session = sessions origin, process.env.KOFU_SESSION_KEY
+  router.use transport {actions, context: options.context, origin}, session
+
+  assets = JSON.parse readFileSync(path.join(__dirname, 'manifest.json'), 'utf8')
+  unless assets.script is '/client.js' and (not assets.style or assets.style is '/client.css')
+    panic 'Invalid Kofu asset manifest.'
+  asset = (name) ->
+    send = (request, response) ->
+      response.set 'X-Content-Type-Options', 'nosniff'
+      response.sendFile path.join(__dirname, 'public', name), {cacheControl: no}
+    router.get "/#{name}", send
+  asset 'client.js'
+  asset 'client.css' if assets.style
+
+  page = (request, response, next) ->
+    route = matchPage request.path
+    unless request.method in ['GET', 'HEAD'] and route
+      return next()
+    response.set 'Cache-Control', 'private, no-store'
+    response.type 'html'
+    attempt
+      session.open request, response
+      if route.loader
+        context = waitForIt options.context request
+        data = waitForIt route.loader nothing, context
+      response.end documentFor(route, data, assets)
+    onFail error
+      response.status(500).send '<!doctype html><p role="alert">Could not load this page. Please refresh to try again.</p>'
+  router.use page
+  router
+
+share {serve}

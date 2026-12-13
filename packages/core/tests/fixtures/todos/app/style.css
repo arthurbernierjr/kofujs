@@ -1,0 +1,32 @@
+:root { color-scheme: light; font: 16px/1.5 system-ui, sans-serif; color: #232018; background: #faf8f2; }
+* { box-sizing: border-box; }
+body, ul { margin: 0; padding: 0; }
+.board { margin: 0 auto; max-width: 680px; padding: clamp(18px, 6vw, 40px); }
+header, form, .row, .filters, .error { display: flex; align-items: center; gap: 10px; }
+header { justify-content: space-between; border-bottom: 1px solid #dcd8cc; padding-bottom: 17px; }
+.brand { font: bold 12px monospace; letter-spacing: .12em; }
+.brand::before { content: '✓'; display: inline-block; text-align: center; width: 24px; line-height: 24px; background: #ffcf57; border-radius: 7px; margin-right: 9px; }
+.count, .status, .empty { font-size: 13px; color: #696556; }
+h1 { margin: 30px 0 18px; font-size: clamp(40px, 10vw, 60px); letter-spacing: -.055em; line-height: 1.1; }
+input, button { color: inherit; font: inherit; border-radius: 10px; }
+input:not([type=checkbox]) { flex: 1; min-width: 0; background: white; border: 1px solid #d6d2c6; padding: 13px; }
+button { border: 0; background: transparent; cursor: pointer; font-size: 14px; font-weight: 600; padding: 9px; }
+button:hover { background: #ebe6da; }
+:focus-visible { outline: 3px solid #a15900; outline-offset: 2px; }
+.compose button, .edit button:first-of-type { background: #ffce53; padding: 15px; }
+button:disabled { opacity: .57; cursor: default; }
+.filters { margin: 24px 0 10px; gap: 4px; }
+.filters button { padding: 7px 15px; border-radius: 24px; }
+[aria-pressed=true], [aria-pressed=true]:hover { color: #fff; background: #22211d; }
+.row { border-bottom: 1px solid #dedacf; padding: 13px 0; }
+.row input[type=checkbox] { accent-color: #28241b; width: 21px; height: 21px; margin: 0 4px 0 0; cursor: pointer; flex-shrink: 0; }
+.title { flex: 1; overflow-wrap: anywhere; font-weight: 500; }
+:checked + .title { color: #797365; text-decoration: line-through; }
+.remove { font-size: 22px; line-height: 1; }
+.remove:hover { color: #a72412; }
+.edit { width: 100%; gap: 4px; flex-wrap: wrap; }
+.status { margin-top: 28px; }
+.error { background: #ffe6dc; padding: 10px; border-radius: 10px; color: #852000; }
+.empty { padding: 36px 0; text-align: center; }
+
+.conflict { order: 1; flex-basis: 100%; font-size: 13px; color: #852000; overflow-wrap: anywhere; }

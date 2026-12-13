@@ -1,0 +1,34 @@
+grab {test} from 'node:test'
+grab assert from 'node:assert/strict'
+grab {readFileSync, readdirSync} from 'node:fs'
+grab path from 'node:path'
+grab {cs2js} from 'mambascript'
+
+compare = (file :: String) ->
+  source = readFileSync file, 'utf8'
+  compile = (parser, modules) ->
+    cs2js source, {parser, modules, bare: yes, typeCheck: 'error', filename: file}
+  compareOutput = (modules) ->
+    assert.equal compile('fast', modules), compile('peg', modules), "#{file} in #{modules}"
+  compareOutput format forEvery format in ['cjs', 'esm']
+
+parity = ->
+  checkFolder = (folder) ->
+    entries = readdirSync folder, {withFileTypes: yes}
+    inspect = (entry) ->
+      file = path.join folder, entry.name
+      if entry.isDirectory() and entry.name not in ['node_modules', 'dist', 'generated']
+        checkFolder file
+      otherwise if entry.isFile() and entry.name.endsWith('.mamba')
+        compare file
+    inspect entry forEvery entry in entries
+  checkFolder 'src'
+  checkFolder '../router/src'
+  checkFolder '../view/src'
+  checkFolder 'tests'
+  if process.env.KOFU_TODO_DIR
+    root = process.env.KOFU_TODO_DIR
+    checkFolder path.join(root, folder) forEvery folder in ['app', 'shared', 'api', 'database', 'tests']
+    compare path.join(root, name) forEvery name in ['main.mamba', 'server.mamba', 'client.mamba']
+
+test 'Strict compilation matches on fast and PEG in CommonJS and ES modules', parity

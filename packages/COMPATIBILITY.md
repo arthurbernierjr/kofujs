@@ -1,0 +1,78 @@
+# KofuJS 2 compatibility and release criteria
+
+KofuJS 2 is a development build. The [MambaScript framework specification](https://mambascript.org/ecosystem/kofujs/) describes a target. Use the [workspace API](API.md) to see what applications can call today.
+
+## What can replace React today?
+
+MongoDB, Express, Node, REST controllers, JWTs, styles and service modules can stay in place. Replace the React entry, Decision view functions, hooks and React Router. The [Goat Cafe client](examples/cafe) uses `mount`, Komponent classes, Kofu tags, explicit state, exact routes and ordinary document navigation. [The comparison](server/tests/cafe.mamba) builds the reference and replacement clients against the same backend source in disposable copies. Each gets an isolated MongoDB database. The fixture uses a generated secret and real MongoDB in place of the original memory setup.
+
+The original browser assertions cover sign-up, bad and good logins, category keyboard selection, adding and removing line items, totals, checkout, order history and logout across the suite at 390, 834 and 1440 pixels. The comparison inspects the module graph and checks the paid order in MongoDB. Extend this with reload during checkout, a failed write, expired credentials, back navigation after sign-out and visual review of the three widths. A passing comparison covers those tested journeys. It does not establish React API compatibility.
+
+The [Todo app](core/tests/fixtures/todos) exercises server rendering, in-place hydration, write recovery, viewer isolation, conflicts and restart. Its anonymous session model cannot substitute for the JWT exercises in the course.
+
+## Framework coverage
+
+| Area | Working evidence | Missing or unverified |
+| --- | --- | --- |
+| Components | Keyed children, prop updates, state updaters, scheduled rendering, mount, update, cleanup and retained input focus | General MambaView vnode support, delegated event maps, computed fields, watchers, explicit batch and resurrection hooks |
+| Data | Events, bound listeners, validated models, defaults, change events, collections and selectors | Comparator ordering, model persistence helpers, derived shared store and subscription ownership |
+| Navigation | Exact route matching, first request loaders, hydration and normal links | Layouts and outlets, typed path and search parameters, guards, redirects, client navigation, preload, pending and failure boundaries |
+| Queries | Loader snapshot reuse, explicit collection refresh, application-specific conflict handling | Shared cache, freshness and invalidation, request deduplication, cancellation and optimistic rollback |
+| Server | Express, named actions, generated browser bindings, validation callbacks, session context and HTML escaping | Automatic runtime struct validation, reusable form state, route rendering modes and streaming |
+| Tooling | Two minimal starters, CLI, esbuild, strict dual-parser tests and a separate webpack client | Generator test setup, Vite integration, SPA and API variants, devtools |
+| Performance | Identity and scheduling have behavioral tests | Measure gzipped core against 15 KB, 500-node hydration against 50 ms and row workloads against the reference libraries. Report warmup, median and p95. |
+
+## Course verification
+
+Keep the [existing course](https://mambascript.org/learn/) available as a reference while building a parallel track. The scan covers all lesson files and flags direct React imports and hook usage. An import scan alone cannot verify the learning objectives. Each required lesson needs a written walkthrough in `examples/course/<unit.lesson>/README.md` and a strict executable `acceptance.mamba`. Use the same user-visible inputs, independently expected outputs, adverse cases and clean browser builds. Check the browser module graph for React dependencies.
+
+| Lesson | Kofu implementation | Behavior to prove |
+| --- | --- | --- |
+| 4.10 | Komponent props, event callbacks, stable keys, controlled draft, functional updates | Deleting a sibling retains the correct note and focus. Compare repeated replacement updates with updater functions. Derive the count. |
+| 4.11 | Lifted state, fixture load on mount, cleanup on unmount | Both children update after one toggle. Ignore late results and stop timers. Exercise loading, empty, error and ready states. |
+| 4.12 | JWT Todo with the original REST contract | Register, sign in, create, rename, toggle, remove, reload, reject expired credentials and isolate two accounts. |
+| 4.13 | Independent spellbook with forms and keyed records | Use a second schema, preserve edits after sorting and handle validation failures. |
+| 10.1 | Authenticated form and validation feedback | Check invalid inputs, denied requests and absence of server secrets from the client bundle. |
+| 10.2 | Checkout, return route and entitlement refresh | Use sandbox fixtures. A redirect cannot grant access. A repeated verified event grants access once. |
+| 10.3 | Controlled prompt, streaming response and cancellation | Use a deterministic service adapter. Handle cancellation, network failure and a denied request. |
+| 12.2 | Explicit submission state and request identity | Double-click, delay a response and retry a failed submission without duplicating a write. |
+| 12.4 | Recovery screens, accessible controls and mobile layout | Verify loading, empty, offline and retry states by keyboard at phone and desktop widths. |
+
+Also review the surrounding narrative. Keep 4.7 as the MambaView baseline. In 4.14 and 4.15 retain the relationship and ownership tests while replacing client examples for memberships, inboxes and inventory. Update the capstone setup in 12.1 and review the audit, deployment and handoff exercises in 10.4, 12.3 and 12.5. Preserve lessons that explicitly teach React interoperability as optional comparisons.
+
+## Twenty independent applications
+
+Goat Cafe, Todo, the docs and the starters are separate checks. Each numbered application must build from a fresh generator install and pass its own browser test. Use original implementations, fictional data and local adapters. The IDs correspond to the project list, not the recording order.
+
+| ID | Application | Required proof |
+| --- | --- | --- |
+| 02 | Quiz | Score three questions by stable ID, ignore repeated clicks and reset all answers. |
+| 15 | Snippet manager | Filter by two tags and copy the original text with indentation intact. |
+| 07 | Expense tracker | Move a transaction between categories and preserve the total in cents. |
+| 04 | Portfolio builder | Edit a project and verify the preview and exported page agree after refresh. |
+| 11 | Image caption editor | Fit a multiline caption and verify that the exported image contains every line. |
+| 01 | Bookstore | Paste a filtered URL, open a book and restore the shelf with Back. |
+| 13 | Short links | Resolve a valid code and return a genuine HTTP 404 for an unknown one. |
+| 09 | Weather | Delay city A, select B and keep the latest result after both requests finish. |
+| 27 | Course player | Finish a lesson and resume at the next incomplete lesson after signing in again. |
+| 97 | Recommendations | Explain each matching tag and remove completed lessons from suggestions. |
+| 30 | Inventory | Reject an excessive withdrawal without a negative balance or a partial write. |
+| 38 | Cinema seats | Race two viewers for one seat and verify one receipt and one conflict. |
+| 43 | Invoice editor | Round line items in cents and reconcile the printable total. |
+| 39 | Scheduling | Preserve the booked instant across a daylight-saving transition. |
+| 26 | Offline store | Add an item offline, reconnect and recheck stock before checkout. |
+| 34 | Live chat | Reconnect twice without losing or duplicating messages. |
+| 84 | Kanban board | Reject a move and restore the card, draft and keyboard focus. |
+| 64 | Data dashboard | Select a series by keyboard and reconcile totals in both the chart and table. |
+| 23 | Map explorer | Zoom and regroup points while preserving the sum of the cluster counts. |
+| 75 | Music queue | Shuffle a full queue without repeats and restore the previous track. |
+
+Start with local state and forms. Use the bookstore to drive router work and weather to drive cache races. Add persistence and contested writes before offline, live and collaborative workflows. The [catalog](examples/projects/catalog.json) drives the test runner. Add source under `examples/projects/<id>/app` and a matching `acceptance.mamba` exporting `check(page)`. The [quiz](examples/projects/02) shows the contract.
+
+## Run the checks
+
+Install the workspace and Chromium as described in [the setup guide](README.md). Supply an absolute `KOFU_CAFE_DIR` pointing to the Goat Cafe checkout with its dependencies installed, including Mongoose. Use a disposable `TEST_MONGO_URI` and set `KOFU_COURSE_DIR` to the absolute path of the MambaScript course sessions. Keep these values in the local environment.
+
+- `npm --prefix packages run verify` runs automated behavior checks for the implemented examples.
+- `npm --prefix packages run readiness` checks project coverage and runs the required course proofs. It fails on missing work.
+- `npm --prefix packages run release:check` requires both. No command publishes packages. A passing run still requires review of the evidence, performance results, remaining compatibility limits, naming and registry permissions.

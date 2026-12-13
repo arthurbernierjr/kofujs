@@ -1,0 +1,21 @@
+grab assert from 'node:assert/strict'
+
+check = (page) ->
+  control = (name) -> page.getByRole 'button', {name, exact: yes}
+  see = (text) -> page.getByText(text, {exact: yes}).waitFor()
+  waitForIt page.setViewportSize {width: 360, height: 800}
+  waitForIt see '0 of 3 answered'
+  waitForIt control('present').dblclick()
+  waitForIt see '1 of 3 answered'
+  waitForIt control('unless').click()
+  waitForIt control('attempt').click()
+  waitForIt see 'Score 2 / 3'
+  waitForIt control('otherwise').dblclick()
+  waitForIt see 'Score 3 / 3'
+  waitForIt control('Reset').click()
+  waitForIt see '0 of 3 answered'
+  assert.equal (waitForIt page.locator('[aria-pressed=true]').count()), 0
+  fits = -> document.documentElement.scrollWidth <= window.innerWidth
+  assert.ok waitForIt page.evaluate fits
+
+share {check}
