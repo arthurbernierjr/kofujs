@@ -6,12 +6,16 @@ grab {TodoRow} from '../komponents/TodoRow'
 
 struct PageProps
   data :: Array
+  store :: Any
+  router :: Any
+  params :: Any
 
 blueprint TodoPage inheritsFrom Komponent
   props :: PageProps
 
   komponentGenesis: ->
-    @tasks = make TodoList @props.data
+    @tasks = @props.store?.get().tasks or make TodoList @props.data
+    @props.store?.set {tasks: @tasks}
     @listenTo @tasks, 'add remove change reset', @rePresent
 
   state: ->
@@ -47,6 +51,8 @@ blueprint TodoPage inheritsFrom Komponent
     saved = waitForIt @run create
     if saved
       @setState {draft: '', filter: 'All'}
+      if @props.params?.filter
+        @props.router.navigate {name: 'all'}, {replace: yes}
 
   reload: =>
     refresh = => @tasks.refresh()
@@ -57,8 +63,12 @@ blueprint TodoPage inheritsFrom Komponent
     @run discard
 
   showFilter: (name :: String) =>
-    select = => @setState {filter: name}
-    button {key: name, onclick: select, 'aria-pressed': name is @state.filter}, name
+    select = =>
+      unless @props.router
+        return @setState {filter: name}
+      target = if name is 'All' then {name: 'all'} otherwise {name: 'filter', params: {filter: name.toLowerCase()}}
+      @props.router.navigate target
+    button {key: name, onclick: select, 'aria-pressed': name is (@props.params?.filter or @state.filter)}, name
 
   showRow: (todo) =>
     komponent TodoRow,
@@ -70,7 +80,7 @@ blueprint TodoPage inheritsFrom Komponent
 
   present: ->
     total = @tasks.length
-    shown = @tasks.visible @state.filter
+    shown = @tasks.visible (@props.params?.filter or @state.filter)
     done = @tasks.visible 'Done'
     busy = @state.busy
     main '.board', =>

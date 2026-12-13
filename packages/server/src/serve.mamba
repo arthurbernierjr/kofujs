@@ -1,7 +1,8 @@
 grab {readFileSync} from 'node:fs'
 grab path from 'node:path'
 grab express from 'express'
-grab {matcher} from '@kofu/router'
+grab {Router, local} from '@kofu/router'
+grab {Routed} from '@kofu/core'
 grab {createManifest} from './actions'
 grab {sessions} from './session'
 grab {serve: transport} from './http'
@@ -14,12 +15,30 @@ head = [
 
 # JSON is a raw text element in HTML. A literal closing script tag must
 # never be allowed to terminate the snapshot.
-documentFor = (page, data, assets) ->
+documentFor = (router, result, assets) ->
   {render} = require '@kofu/core/render'
-  state = JSON.stringify {path: page.path, data: data orElse nothing}
+  transfer = {path: result.page?.address or result.url}
+  if result.values
+    transfer.data = result.values.at(-1)
+    parents = result.values.slice 0, -1
+    if parents.some((value) -> value isnt nothing)
+      transfer.parents = parents
+    if router.options.publicState
+      transfer.state = router.options.publicState router.store.get()
+    queries = router.queries.dehydrate()
+    if queries.length
+      transfer.queries = queries
+  safe = (key, value) ->
+    if key in ['__proto__', 'constructor', 'prototype']
+      panic 'Unsupported transfer key.'
+    value
+  state = JSON.stringify transfer, safe
   encoded = state.replaceAll('<', '\\u003c').replaceAll('>', '\\u003e').replaceAll('&', '\\u0026')
   # Render the same JSON values the client receives, including converted dates.
-  body = render page.Page, {data: JSON.parse(state).data}
+  if result.values
+    data = JSON.parse state
+    result.values = (data.parents or parents).concat [data.data]
+  body = render Routed, {router, result}
   markup = "<div id=\"kofu\">#{body}</div>"
   payload = "<script type=\"application/json\" id=\"kofu-data\">#{encoded}</script>"
   css = if assets.style then '<link rel="stylesheet" href="/client.css">' otherwise ''
@@ -29,7 +48,6 @@ documentFor = (page, data, assets) ->
 serve = (options) ->
   unless options.routes
     return transport options
-  matchPage = matcher options.routes
   # Supplied by the server bundle. No source directory is needed at runtime.
   actions = createManifest require('kofu:actions').groups
   router = express.Router {caseSensitive: yes, strict: yes}
@@ -49,19 +67,35 @@ serve = (options) ->
   asset 'client.css' if assets.style
 
   page = (request, response, next) ->
-    route = matchPage request.path
-    unless request.method in ['GET', 'HEAD'] and route
+    unless request.method in ['GET', 'HEAD']
       return next()
+    target = request.url
+    if /^\/_kofu(?:\/|$)/.test target
+      return next()
+    navigation = make Router {routes: options.routes, error: options.error, notFound: options.notFound, publicState: options.publicState}
     response.set 'Cache-Control', 'private, no-store'
-    response.type 'html'
     attempt
+      route = navigation.match target
+      unless route or options.notFound
+        return next()
       session.open request, response
-      if route.loader
-        context = waitForIt options.context request
-        data = waitForIt route.loader nothing, context
-      response.end documentFor(route, data, assets)
+      context = waitForIt options.context?(request)
+      result = waitForIt navigation.resolve target, context
+      response.status(result.status).type('html').end documentFor(navigation, result, assets)
     onFail error
-      response.status(500).send '<!doctype html><p role="alert">Could not load this page. Please refresh to try again.</p>'
+      if error.destination
+        return response.redirect 302, local(error.destination).pathname + local(error.destination).search
+      status = if error.status in [400, 403, 404] then error.status otherwise 500
+      custom = (stage) -> stage.error or stage.notFound
+      if options.error or options.notFound or route?.chain.some(custom)
+        attempt
+          failure = {status, page: route, url: target}
+          return response.status(status).type('html').end documentFor(navigation, failure, assets)
+        onFail renderError
+          nothing
+      response.status(status).send '<!doctype html><p role="alert">Could not load this page. Please refresh to try again.</p>'
+    regardless
+      navigation.stop()
   router.use page
   router
 

@@ -18,6 +18,7 @@ detach = (node, instance) ->
 blueprint Root
   constructor: (@Type, @host, @props) ->
     @dom = make Dom @host
+    @subscriptions = make Map()
     @members = make Map()
     @live = yes
     @queued = no
@@ -66,6 +67,15 @@ blueprint Root
       @host.replaceChildren anchor
 
     @dom.commit anchor, record.node
+    prune = (unsubscribe, source) =>
+      unless tree.sources.has source
+        unsubscribe()
+        @subscriptions.delete source
+    attachStore = (used, source) =>
+      unless @subscriptions.has source
+        @subscriptions.set source, source.subscribe(@invalidate)
+    @subscriptions.forEach prune
+    tree.sources.forEach attachStore
     @record = record
     @nextId = tree.nextId
     @instance = record.instance
@@ -86,6 +96,9 @@ blueprint Root
     unless @live
       return
     @live = no
+    @subscriptions.forEach (stop) -> stop()
+    @subscriptions.clear()
+    @cleanup?()
     @queued = no
     errors = []
     dispose = (node, instance) ->

@@ -15,7 +15,7 @@ nextPage = (index) -> pages[index + 1]
 mark = ->
   a '.brand', {href: '/'} , ->
     img {src: '/k.svg', alt: '', width: 33, height: 33}
-    span 'KofuJS'
+    span 'Kofu'
 
 token = (part) ->
   if /^(grab|from|share|blueprint|inheritsFrom|if|then|otherwise|forEvery|in|not|unless|waitForIt|attempt|onFail|panic|=>|->)$/.test part
@@ -118,7 +118,7 @@ blueprint Docs inheritsFrom Komponent
           link 9, 'Releases', index is 9
         @finder()
         button '.icon.theme', {onclick: @toggleTheme, 'aria-label': 'Toggle color theme', 'aria-pressed': @state.dark}
-        a '.icon.git', {href: repo, 'aria-label': 'KofuJS on GitHub'}
+        a '.icon.git', {href: repo, 'aria-label': 'Kofu on GitHub'}
         button '.icon.menu', {onclick: @menu, 'aria-label': 'Menu', 'aria-expanded': @state.menu}
 
   copy: (source, id) =>
@@ -170,7 +170,7 @@ blueprint Docs inheritsFrom Komponent
         h1 ->
           span 'Full-stack apps,'
           span '.accent', 'in MambaScript.'
-        p 'KofuJS brings components, server functions, and routing together in one framework. Render HTML on the server and make it interactive in the browser.'
+        p 'Kofu brings components, server functions, and routing together in one framework. Render HTML on the server and make it interactive in the browser.'
         @actions()
       img '.art', {src: '/stack.svg', alt: '', width: 620, height: 460}
     @lab()
@@ -196,7 +196,7 @@ blueprint Docs inheritsFrom Komponent
         strong 'Documentation'
         sidebar page forEvery page in entries
       div '.body', =>
-        a '.back', {href: '/'}, 'KofuJS  /  2.0 alpha'
+        a '.back', {href: '/'}, 'Kofu  /  2.0 development'
         h1 item[1]
         p '.intro', item[2]
         if index is 8

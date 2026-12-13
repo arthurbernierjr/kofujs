@@ -1,8 +1,8 @@
-:root { font: 18px/1.5 system-ui, sans-serif; color: #22231d; background: #faf8f0; }
+:root { font: 18px/1.5 system-ui, sans-serif; color: #f7f1e4; background: #08080a; }
 body { margin: 0; }
 main { max-width: 32rem; margin: 15vh auto; padding: 1.5rem; }
-span { font-weight: 800; color: #396451; letter-spacing: .12em; }
+span { font-weight: 800; color: #f8d477; letter-spacing: .12em; }
 h1 { font-size: clamp(2.6rem, 8vw, 4.5rem); line-height: 1; margin: 1rem 0; letter-spacing: -.04em; }
-button { padding: .8rem 1.2rem; background: #184b3a; color: white; font: inherit; border: none; border-radius: .65rem; cursor: pointer; }
-button:focus-visible { outline: .2rem solid #b65728; outline-offset: .2rem; }
+button { padding: .8rem 1.2rem; background: #f8d477; color: #100d06; font: inherit; border: none; border-radius: .65rem; cursor: pointer; }
+button:focus-visible { outline: .2rem solid #ffe6a4; outline-offset: .2rem; }
 button:disabled { opacity: .6; }

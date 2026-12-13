@@ -1,6 +1,6 @@
-# KofuJS workspace
+# Kofu workspace
 
-This private workspace contains the MambaScript implementation of KofuJS and the [full Todo application](core/tests/fixtures/todos). The app uses MongoDB, Express, server functions, server rendering and browser hydration. Its own [package scripts](core/tests/fixtures/todos/package.json) exercise the local CLI.
+This private workspace contains the MambaScript implementation of Kofu and the [full Todo application](core/tests/fixtures/todos). The app uses MongoDB, Express, server functions, server rendering and browser hydration. Its own [package scripts](core/tests/fixtures/todos/package.json) exercise the local CLI.
 
 ## Install and build
 
@@ -13,7 +13,7 @@ npm run build
 npm test
 ```
 
-## Preview KofuJS 2
+## Preview Kofu 2
 
 Run these commands from the repository root after installing the workspace dependencies. The build requires zip. The tests also use unzip, Playwright Chromium and a disposable MongoDB instance.
 
@@ -22,7 +22,7 @@ npm --prefix packages run launch:build
 npm --prefix packages/docs start
 ```
 
-Open the printed address for the [KofuJS docs](docs), live MambaScript examples and the API guide. The [two-package preview](ALPHA.md) stays local. The static site is in `packages/docs/dist/site`. Run `npm --prefix packages run test:alpha` with `TEST_MONGO_URI` set to exercise the local ZIP. See the [release checklist](RELEASE.md) and [compatibility checks](COMPATIBILITY.md).
+Open the printed address for the [Kofu docs](docs), live MambaScript examples and the API guide. The [two-package preview](ALPHA.md) stays local. The static site is in `packages/docs/dist/site`. Run `npm --prefix packages run test:alpha` with `TEST_MONGO_URI` set to exercise the local ZIP. See the [release checklist](RELEASE.md) and [compatibility checks](COMPATIBILITY.md).
 
 ## Try the separate workspace packages locally
 

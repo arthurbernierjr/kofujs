@@ -1,3 +1,4 @@
+grab {collect} from '@kofu/router'
 grab {h} from 'snabbdom'
 grab {createKomponent, releaseKomponent} from './Komponent'
 grab {domData} from './Dom'
@@ -16,6 +17,7 @@ slotFor = (item, index :: Int) :: String ->
 # record, so nested components never share a global key namespace.
 blueprint Tree
   constructor: (@invalidate, @nextId = 0) ->
+    @sources = make Map()
     @members = make Map()
     @originalProps = make Map()
     @created = []
@@ -31,7 +33,7 @@ blueprint Tree
 
   component: (item, before) ->
     Type = item.Type
-    if before and before.Type is Type
+    if before and before.Type is Type and before.key is item.key
       {id, instance} = before
       @originalProps.set instance, instance.props
       instance.props = item.props
@@ -42,14 +44,16 @@ blueprint Tree
       instance = createKomponent Type, item.props, @invalidate
       @created.push instance
 
-    description = instance.present()
+    reads = make Set()
+    description = collect reads, -> instance.present()
+    reads.forEach (source) => @sources.set source, yes
     unless description and description.kind in ['element', 'komponent']
       panic make TypeError 'present must return one element or komponent.'
     output = @build description, previous, 'root'
     node = output.node
     node.key = "component:#{id}:#{node.key}"
     @members.set instance, node
-    {Type, id, instance, output, node}
+    {Type, id, instance, output, node, key: item.key}
 
   build: (item, before, slot) ->
     if item.kind is 'komponent'

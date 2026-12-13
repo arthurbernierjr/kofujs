@@ -1,4 +1,4 @@
-# First steps with KofuJS
+# First steps with Kofu
 
 Install dependencies with `npm install`. Set `PORT` in a local `.env` file and run `npm run dev`. Open the origin printed by Kofu. Edit `app/Home.mamba` and refresh after the rebuild.
 

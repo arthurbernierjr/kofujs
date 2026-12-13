@@ -1,9 +1,27 @@
 grab {route} from '@kofu/router'
+grab {Komponent, Outlet} from '@kofu/core'
 grab {listTodos} from '../api/todos.server'
 grab {TodoPage} from './pages/TodoPage'
 
+blueprint TaskLayout inheritsFrom Komponent
+  present: -> Outlet @props
+
+filterName = (slug) ->
+  consider slug
+    when 'active' then 'Active'
+    when 'done' then 'Done'
+
+# Keep one live collection across filters. Direct visits still use the
+# authenticated server loader and transfer exactly one list of public rows.
+load = (input, context, scope) ->
+  tasks = scope.store.get().tasks
+  if tasks then tasks.toJSON() otherwise listTodos nothing, context
+
 routes = [
-  route '/', TodoPage, loader: listTodos
+  route '/', TaskLayout, [
+    route '', TodoPage, {name: 'all', loader: load, reuse: yes}
+    route 'tasks/:filter', TodoPage, {name: 'filter', params: {filter: filterName}, loader: load, reuse: yes}
+  ]
 ]
 
 share {routes}

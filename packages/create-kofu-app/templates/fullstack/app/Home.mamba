@@ -17,7 +17,7 @@ blueprint Home inheritsFrom Komponent
 
   present: ->
     main =>
-      span 'KOFUJS'
+      span 'KOFU'
       h1 {'aria-live': 'polite'}, @state.message
       p 'Edit the greeting in api/greeting.server.mamba.'
       button {onclick: @ask, disabled: @state.busy}, 'Say hello'

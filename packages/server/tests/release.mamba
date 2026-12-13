@@ -69,9 +69,9 @@ checkAPI = (cwd, unified) ->
     assert.ok use.resolve(name).startsWith path.join(cwd, 'node_modules')
     api = use name
     assert.equal typeof(api[key]), 'function', "#{name} #{key}" forEvery key in keys
-  check '@kofu/core', ['Komponent', 'Model', 'Collection', 'Events', 'mount', 'hydrate']
+  check '@kofu/core', ['Komponent', 'Model', 'Collection', 'Events', 'mount', 'hydrate', 'createStore', 'derived', 'batch', 'QueryClient', 'Link', 'Outlet']
   check '@kofu/view', ['komponent', 'main', 'button']
-  check '@kofu/router', ['route', 'matcher']
+  check '@kofu/router', ['route', 'matcher', 'Router', 'redirect']
   check '@kofu/server', ['serve', 'serverFn', 'problem', 'anonymousViewer']
   check '@kofu/server/build', ['buildApp', 'actionPlugin']
   check '@kofu/core/render', ['render']
@@ -164,7 +164,12 @@ workshops = (base, files, browser, env) ->
     waitForIt other.getByText('My seats').click()
     waitForIt other.getByText('No reservations yet.').waitFor()
     waitForIt other.close()
+    track = []
+    observe = (request) -> track.push request.url()
+    page.on 'request', observe
     waitForIt page.getByText('My seats').click()
+    waitForIt page.getByText('Release seat').waitFor()
+    assert.deepEqual track, []
     waitForIt page.getByText('Release seat').click()
     waitForIt page.getByText('No reservations yet.').waitFor()
   waitForIt visit cwd, browser, env, check

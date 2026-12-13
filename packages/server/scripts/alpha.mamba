@@ -66,7 +66,7 @@ pack = (name) ->
       expose dir forEvery dir in ['router', 'view', 'core', 'server']
       addModule 'cli'
     otherwise
-      manifest.description = 'Create a new KofuJS app written in MambaScript.'
+      manifest.description = 'Create a new Kofu app written in MambaScript.'
       addModule 'create-kofu-app'
       template = (file) ->
         src = read path.join(base, 'create-kofu-app/templates', file)

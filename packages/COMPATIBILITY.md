@@ -1,12 +1,12 @@
-# KofuJS 2 compatibility and release criteria
+# Kofu 2 compatibility and release criteria
 
-KofuJS 2 is a development build. The [MambaScript framework specification](https://mambascript.org/ecosystem/kofujs/) describes a target. Use the [workspace API](API.md) to see what applications can call today.
+Kofu 2 is a development build. The [MambaScript framework specification](https://mambascript.org/ecosystem/kofujs/) describes a target. Use the [workspace API](API.md) to see what applications can call today.
 
 ## What can replace React today?
 
-MongoDB, Express, Node, REST controllers, JWTs, styles and service modules can stay in place. Replace the React entry, Decision view functions, hooks and React Router. The [Goat Cafe client](examples/cafe) uses `mount`, Komponent classes, Kofu tags, explicit state, exact routes and ordinary document navigation. [The comparison](server/tests/cafe.mamba) builds the reference and replacement clients against the same backend source in disposable copies. Each gets an isolated MongoDB database. The fixture uses a generated secret and real MongoDB in place of the original memory setup.
+MongoDB, Express, Node, REST controllers, JWTs, styles and service modules can stay in place. Replace the React entry, Decision view functions, hooks and React Router. The [Goat Cafe client](examples/cafe) uses `mount`, Komponent classes, Kofu tags, explicit state, guarded nested routes, per-session state and client navigation. [The comparison](server/tests/cafe.mamba) builds the reference and replacement clients against the same backend source in disposable copies. Each gets an isolated MongoDB database. The fixture uses a generated secret and real MongoDB in place of the original memory setup.
 
-The original browser assertions cover sign-up, bad and good logins, category keyboard selection, adding and removing line items, totals, checkout, order history and logout across the suite at 390, 834 and 1440 pixels. The comparison inspects the module graph and checks the paid order in MongoDB. Extend this with reload during checkout, a failed write, expired credentials, back navigation after sign-out and visual review of the three widths. A passing comparison covers those tested journeys. It does not establish React API compatibility.
+The original browser assertions cover sign-up, bad and good logins, category keyboard selection, adding and removing line items, totals, checkout, order history and logout across the suite at 390, 834 and 1440 pixels. The comparison inspects the module graph and checks the paid order in MongoDB. Kofu also checks category and cart retention on Back, menu request counts, and receipt deep links. The suite rejects a cart write, reloads the saved order and checks a protected URL after logout. Test expired credentials and interruption during checkout separately. A passing comparison covers those tested journeys. It does not establish React API compatibility.
 
 The [Todo app](core/tests/fixtures/todos) exercises server rendering, in-place hydration, write recovery, viewer isolation, conflicts and restart. Its anonymous session model cannot substitute for the JWT exercises in the course.
 
@@ -15,9 +15,9 @@ The [Todo app](core/tests/fixtures/todos) exercises server rendering, in-place h
 | Area | Working evidence | Missing or unverified |
 | --- | --- | --- |
 | Components | Keyed children, prop updates, state updaters, scheduled rendering, mount, update, cleanup and retained input focus | General MambaView vnode support, delegated event maps, computed fields, watchers, explicit batch and resurrection hooks |
-| Data | Events, bound listeners, validated models, defaults, change events, collections and selectors | Comparator ordering, model persistence helpers, derived shared store and subscription ownership |
-| Navigation | Exact route matching, first request loaders, hydration and normal links | Layouts and outlets, typed path and search parameters, guards, redirects, client navigation, preload, pending and failure boundaries |
-| Queries | Loader snapshot reuse, explicit collection refresh, application-specific conflict handling | Shared cache, freshness and invalidation, request deduplication, cancellation and optimistic rollback |
+| Data | Events, model validation, collection ordering, JSON persistence, shared stores, derived values and batched rendering | Complete course-specific REST adapters and fixtures for each backend |
+| Navigation | Nested layouts, typed parameters and search, loaders, redirects, guards, named links, preloading, pending and error states, Back and Forward | File-based route generation and compiler-derived struct validators |
+| Queries | Per-request cache, deduplicated reads, background refresh, invalidation, optimistic rollback and opt-in transfer | Verify real offline reconnection and multi-user stress cases in the project suite |
 | Server | Express, named actions, generated browser bindings, validation callbacks, session context and HTML escaping | Automatic runtime struct validation, reusable form state, route rendering modes and streaming |
 | Tooling | Two minimal starters, CLI, esbuild, strict dual-parser tests and a separate webpack client | Generator test setup, Vite integration, SPA and API variants, devtools |
 | Performance | Identity and scheduling have behavioral tests | Measure gzipped core against 15 KB, 500-node hydration against 50 ms and row workloads against the reference libraries. Report warmup, median and p95. |

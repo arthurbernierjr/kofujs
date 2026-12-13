@@ -72,7 +72,7 @@ blueprint Dom
         if event.cancelBubble or not event.bubbles
           bail
         target = target.parentNode
-    capture = name in ['focus', 'blur', 'scroll']
+    capture = name in ['focus', 'blur', 'scroll', 'mouseenter']
     @events.set name, {dispatch, capture}
     @host.addEventListener name, dispatch, capture
 

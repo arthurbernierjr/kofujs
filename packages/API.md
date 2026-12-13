@@ -27,7 +27,7 @@ Use one root element per component. A bound callback retains the component as it
 | --- | --- |
 | @kofu/core | Extend `Komponent`. Use `setState` for UI changes, `Events` for subscriptions, `Model` for validated records and `Collection` for keyed membership. `mount` creates a browser root. `hydrate {routes}` attaches to server HTML. |
 | @kofu/view | Compose tags and child components with synchronous blocks. Use event attributes such as `onclick` and accessible attributes such as `aria-pressed`. |
-| @kofu/router | `route '/', Home, loader: loadHome` defines an exact page. Omit the loader for a page without server data. `matcher routes` returns a pathname lookup function. |
+| @kofu/router | `route '/', Home, loader: loadHome` defines a page. Omit the loader for a page without server data. `matcher routes` returns a pathname lookup function. |
 | @kofu/server | Wrap public actions with `serverFn`. `serve {routes, context}` mounts the page and action middleware in Express. `anonymousViewer request` returns an opaque browser identity inside context. |
 | @kofu/cli | Run `kofu dev` or `kofu build` in the directory containing `main.mamba` and `client.mamba`. |
 | create-kofu-app | Creates a new application without installing packages or modifying existing directories. |
@@ -53,4 +53,18 @@ Validate inputs at runtime and check authorization on every action. Derive the v
 
 Run `npm run build`, then `npm start` with the runtime dependencies installed. Supply `PORT`, the exact browser origin in `KOFU_ORIGIN` and a persistent `KOFU_SESSION_KEY` generated from at least 32 random bytes. Use HTTPS away from loopback. Keep configuration, server code, the asset manifest and source maps private. The example server listens on loopback.
 
-This alpha supports exact routes and synchronous rendering. Development rebuilds restart the server. Refresh the browser to see changes. Low-level renderer, compiler adapter and action registry interfaces can change between alpha versions.
+This alpha supports nested routes and synchronous rendering. Development rebuilds restart the server. Refresh the browser to see changes. Low-level renderer, compiler adapter and action registry interfaces can change between alpha versions.
+
+## Routing and shared state
+
+Use `route('/', Layout, [route('books/:id', Book, options)])` for nested pages. Call `Outlet @props` inside the layout. The leaf receives `data`, `params`, `search`, `store`, `queries` and `router`. Use `Link @props.router, {name: 'book', params: {id: 7}}, 'Read'` or `@props.router.navigate target`. Pass `{replace: yes}` as the second navigation argument to replace the current history entry. Set `reuse: yes` on sibling routes sharing the same page type to retain its UI state across resource changes.
+
+Declare `params: {id: 'Int'}` and `search: {page: 'Int'}`. Allowed validators include String, Boolean, Number, 'Int' and converters that reject invalid input by returning nothing or throwing. Explicit validators run at runtime. Search fields are optional. Use guards on parent routes to deny access or call `redirect '/login'`. Both preload and navigation check guards. All loaders must be safe to run speculatively. The first argument holds validated params and search when supplied. The second argument is request context on the server. The third includes the parent loader result, signal, store, queries and router. No server context is transferred.
+
+Create stores with `createStore initial`. Use `get()`, `set value`, `set updater` and `subscribe listener`. Subscription returns a cleanup function. Reads during presentation are tracked automatically. Use `derived [a, b], compute` and synchronous `batch` to group changes. On the server use the per-request store. Only expose a safe projection with the explicit `publicState` option on serve.
+
+Use `queries.fetch key, read, {staleTime: 10000, background: yes}` for deduplicated reads. The read receives an AbortSignal. Durations are milliseconds. Use `peek`, `set`, `subscribe`, `invalidate prefix`, and `clear()` to manage cached values. For a reversible update use `queries.mutate key, write, {optimistic: preview}`. Both functions receive the previous value. The write returns confirmed data. A failed write restores the previous cache entry. Check authoritative state when a response is lost. Clear data on identity changes. Only queries explicitly marked `transfer: yes` are dehydrated. Route loader output always reaches the browser.
+
+## HTTP data adapters
+
+Set `url` on a Model and Collection. A collection fetch expects an array. Model fetch uses GET, save uses POST for a new record and PUT for a known id, and destroy uses DELETE. Create must return a record with an id. Override `sync(method, body, options)` to adapt another contract. Options support a base URL, headers, signal or custom fetch. Server-side callers must supply an absolute URL or a request-specific adapter. Collection comparators accept an attribute name or a comparison function.

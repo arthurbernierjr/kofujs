@@ -1,42 +1,38 @@
-grab {matcher} from '@kofu/router'
+grab {Router} from '@kofu/router'
+grab {Routed} from './Routed'
 grab {mount} from './Root'
 
-# Read once and discard the transfer element. Empty client shells still
-# use the browser loader, as do missing or invalid snapshots.
-snapshot = (path) ->
+snapshot = ->
   element = document.getElementById 'kofu-data'
   unless element
     return nothing
   element.remove()
   attempt
     state = JSON.parse element.textContent
-    if state?.path is path and Object.hasOwn(state, 'data')
+    if typeof state?.path is 'string' and Object.hasOwn(state, 'data')
       return state
   onFail error
-    return nothing
-  nothing
+    nothing
 
 hydrate = (options) ->
-  host = document.getElementById 'kofu'
+  host = options.host or document.getElementById 'kofu'
   unless host
     panic 'Missing Kofu mount point.'
-  matchPage = matcher options.routes
-  page = matchPage window.location.pathname
-  message = (role, text) ->
-    notice = document.createElement 'p'
-    notice.setAttribute 'role', role
-    notice.textContent = text
-    host.replaceChildren notice
-  unless page
-    return message 'alert', 'Page not found.'
-  initial = snapshot page.path
-  if initial
-    return mount page.Page, host, {data: initial.data}, yes
-  message 'status', 'Loading…'
+  router = options.router or make Router options
+  root = nothing
+  show = (result) ->
+    props = {router, result}
+    if root
+      root.update props
+    otherwise
+      root = mount Routed, host, props, result.adopting
+      root.router = router
+      root.cleanup = -> router.stop()
   attempt
-    data = waitForIt page.loader() if page.loader
+    waitForIt router.start window, show, snapshot()
+    root
   onFail error
-    return message 'alert', 'Could not load this page. Please refresh to try again.'
-  mount page.Page, host, {data}
+    router.stop()
+    panic error
 
 share {hydrate}

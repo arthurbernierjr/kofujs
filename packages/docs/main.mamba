@@ -10,7 +10,7 @@ escapeText = (text) -> text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').rep
 
 publishPage = (item, index, snippets) ->
   [url, heading, summary] = item
-  title = if index then "#{heading} · KofuJS" otherwise 'KofuJS — Full-stack apps in MambaScript'
+  title = if index then "#{heading} · Kofu" otherwise 'Kofu — Full-stack apps in MambaScript'
   data = {index, snippets}
   body = render Docs, {data}
   state = JSON.stringify {path: url, data}
