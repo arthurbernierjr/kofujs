@@ -1,0 +1,58 @@
+grab assert from 'node:assert/strict'
+
+entry = """
+grab {mount} from 'kofujs/core'
+grab AiPanel from './AiPanel'
+mount AiPanel, document.getElementById('root')
+"""
+
+fixture = (req, res) ->
+  body = ''
+  req.on 'data', (chunk) -> body += chunk
+  req.on 'end', ->
+    {text} = JSON.parse body
+    if text is 'denied'
+      return res.writeHead(403).end()
+    if text is 'offline'
+      return res.destroy()
+    if req.url is '/api/ai/summarize'
+      return res.end JSON.stringify({summary: 'Short answer'})
+    res.writeHead 200, {'Content-Type': 'text/event-stream'}
+    frame = (value) -> 'data: ' + JSON.stringify(value) + '\n\n'
+    if text is 'hold'
+      res.write frame({type: 'text', text: 'First'})
+      return
+    bytes = Buffer.from frame({type: 'text', text: 'Hello 🐍 <b>world</b>'})
+    split = bytes.indexOf('🐍') + 2
+    res.write bytes.subarray(0, split)
+    finish = ->
+      res.write bytes.subarray(split)
+      res.end frame({type: 'done'})
+    setTimeout finish, 40
+
+check = (page, url, lab) ->
+  see = (text) -> page.getByText(text, {exact: yes}).waitFor()
+  click = (name) -> page.getByRole('button', {name, exact: yes}).click()
+  fill = (title, text) -> page.getByLabel(title, {exact: yes}).fill text
+  waitForIt page.goto url
+  waitForIt fill 'Document', 'normal'
+  waitForIt click 'Summarize'
+  waitForIt see 'Short answer'
+  waitForIt click 'Stream'
+  waitForIt see 'Hello 🐍 <b>world</b>'
+  waitForIt see 'done'
+  assert.equal (waitForIt page.locator('pre b').count()), 0
+  waitForIt fill 'Document', 'hold'
+  waitForIt click 'Stream'
+  waitForIt see 'First'
+  waitForIt click 'Cancel'
+  waitForIt see 'canceled'
+  waitForIt fill 'Document', 'denied'
+  waitForIt click 'Stream'
+  waitForIt see 'denied'
+  waitForIt fill 'Document', 'offline'
+  waitForIt click 'Stream'
+  waitForIt see 'incomplete'
+  assert.equal (waitForIt page.getByLabel('Document').inputValue()), 'offline'
+
+share {check, entry, fixture}

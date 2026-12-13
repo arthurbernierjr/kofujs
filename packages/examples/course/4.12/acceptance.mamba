@@ -1,0 +1,62 @@
+grab assert from 'node:assert/strict'
+
+check = (page, url, lab) ->
+  see = (text) -> page.getByText(text, {exact: yes}).waitFor()
+  click = (name) -> page.getByRole('button', {name, exact: yes}).click()
+  fill = (title, text) -> page.getByLabel(title, {exact: yes}).fill text
+  waitForIt page.goto url
+  register = (email) ->
+    waitForIt fill 'Email', email
+    waitForIt fill 'Password', lab.env.KOFU_SESSION_KEY.slice(0, 18)
+    waitForIt click 'Register'
+    waitForIt see 'Registered. Log in.'
+    waitForIt click 'Log in'
+    waitForIt see 'Quest slate'
+  waitForIt register 'sera@example.org'
+  waitForIt fill 'Title', 'Mend'
+  waitForIt click 'Add'
+  waitForIt see 'Mend'
+  waitForIt click 'Rename'
+  waitForIt fill 'Title', 'Mend gate'
+  waitForIt click 'Save'
+  waitForIt see 'Mend gate'
+  waitForIt click 'Done'
+  waitForIt see 'Reopen'
+  waitForIt page.reload()
+  waitForIt see 'Reopen'
+  waitForIt see 'Mend gate'
+  token = -> sessionStorage.getItem 'slateToken'
+  original = waitForIt page.evaluate token
+  list = (value) ->
+    headers = {Authorization: "Bearer #{value}"}
+    result = waitForIt fetch lab.env.KOFU_ORIGIN + '/api/todos', {headers}
+    assert.equal result.status, 200
+    result.json()
+  tasks = waitForIt list original
+  assert.equal tasks.length, 1
+  assert.equal tasks[0].done, yes
+  waitForIt click 'Log out'
+  waitForIt register 'ivo@example.org'
+  other = waitForIt page.evaluate token
+  assert.deepEqual (waitForIt list other), []
+  address = lab.env.KOFU_ORIGIN + '/api/todos/' + tasks[0]._id
+  headers = {Authorization: "Bearer #{other}", 'Content-Type': 'application/json'}
+  response = waitForIt fetch address, {method: 'PATCH', headers, body: JSON.stringify({done: no})}
+  assert.equal response.status, 404
+  assert.equal (waitForIt fetch address, {method: 'DELETE', headers}).status, 404
+  jwt = require require('node:path').resolve(process.env.KOFU_CAFE_DIR, 'node_modules/jsonwebtoken')
+  expired = jwt.sign {sub: tasks[0].owner}, lab.env.KOFU_SESSION_KEY, {expiresIn: -1}
+  restore = (value) ->
+    write = (item) -> sessionStorage.setItem 'slateToken', item
+    waitForIt page.evaluate write, value
+    waitForIt page.reload()
+  waitForIt restore expired
+  waitForIt see 'Log in'
+  assert.equal (waitForIt page.evaluate token), nothing
+  waitForIt restore original
+  waitForIt see 'Reopen'
+  waitForIt click 'Delete'
+  waitForIt see 'deleted'
+  assert.deepEqual (waitForIt list original), []
+
+share {check}

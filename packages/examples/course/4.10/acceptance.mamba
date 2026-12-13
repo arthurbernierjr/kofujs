@@ -1,0 +1,31 @@
+grab assert from 'node:assert/strict'
+
+check = (page, url, lab) ->
+  see = (text) -> page.getByText(text, {exact: yes}).waitFor()
+  click = (name) -> page.getByRole('button', {name, exact: yes}).click()
+  fill = (title, text) -> page.getByLabel(title, {exact: yes}).fill text
+  waitForIt page.goto url
+  waitForIt see '3 open quests'
+  field = page.getByLabel 'Note for Copy the roster'
+  waitForIt field.fill 'ask Ivo'
+  remove = ->
+    window.noteField = document.activeElement
+    document.querySelectorAll('li')[1].lastElementChild.click()
+  waitForIt page.evaluate remove
+  waitForIt page.locator('li').nth(2).waitFor {state: 'detached'}
+  assert.equal (waitForIt field.inputValue()), 'ask Ivo'
+  assert.ok waitForIt page.evaluate -> window.noteField is document.activeElement
+  waitForIt see '2 open quests'
+  waitForIt page.getByText('Done').first().click()
+  waitForIt see '1 open quest'
+  waitForIt fill 'New quest', 'Meet Ivo'
+  waitForIt click 'Add'
+  waitForIt see 'Meet Ivo'
+  assert.equal (waitForIt page.getByLabel('New quest').inputValue()), ''
+  waitForIt click 'Replace twice'
+  waitForIt see 'Count 1'
+  waitForIt page.reload()
+  waitForIt click 'Increment twice'
+  waitForIt see 'Count 2'
+
+share {check}

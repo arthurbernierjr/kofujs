@@ -1,0 +1,42 @@
+grab assert from 'node:assert/strict'
+
+check = (page, url, lab) ->
+  see = (text) -> page.getByText(text, {exact: yes}).waitFor()
+  click = (name) -> page.getByRole('button', {name, exact: yes}).click()
+  fill = (title, text) -> page.getByLabel(title, {exact: yes}).fill text
+  calls = 0
+  respond = (route) ->
+    req = route.request()
+    calls += 1
+    path = (make URL req.url()).pathname
+    if path is '/api/me'
+      if req.headers().authorization isnt 'Bearer session'
+        return route.fulfill {status: 401, json: {error: 'Sign in'}}
+      return route.fulfill {json: {id: 'a', name: 'Sera', email: 'sera@example.org'}}
+    if path is '/api/register'
+      return route.fulfill {status: 400, json: {error: 'Name too short'}}
+    if req.postDataJSON().password isnt 'valid input'
+      return route.fulfill {status: 401, json: {error: 'Login denied'}}
+    route.fulfill {json: {id: 'a', name: 'Sera', email: 'sera@example.org', token: 'session'}}
+  waitForIt page.route '**/api/**', respond
+  waitForIt page.goto url
+  waitForIt click 'Register'
+  waitForIt see 'Fill in the required fields'
+  assert.equal calls, 0
+  waitForIt fill 'Name', 'S'
+  waitForIt fill 'Email', 'sera@example.org'
+  waitForIt fill 'Password', 'bad input'
+  waitForIt click 'Register'
+  waitForIt see 'Name too short'
+  waitForIt click 'Log in'
+  waitForIt see 'Login denied'
+  assert.equal (waitForIt page.getByText('Sign out').count()), 0
+  waitForIt fill 'Password', 'valid input'
+  waitForIt click 'Log in'
+  waitForIt see 'Signed in as Sera (sera@example.org)'
+  waitForIt page.reload()
+  waitForIt see 'Signed in as Sera (sera@example.org)'
+  waitForIt click 'Sign out'
+  assert.equal (waitForIt page.evaluate -> sessionStorage.getItem 'capstoneToken'), nothing
+
+share {check}

@@ -24,7 +24,7 @@ The [Todo app](core/tests/fixtures/todos) exercises server rendering, in-place h
 
 ## Course verification
 
-Keep the [existing course](https://mambascript.org/learn/) available as a reference while building a parallel track. The scan covers all lesson files and flags direct React imports and hook usage. An import scan alone cannot verify the learning objectives. Each required lesson needs a written walkthrough in `examples/course/<unit.lesson>/README.md` and a strict executable `acceptance.mamba`. Use the same user-visible inputs, independently expected outputs, adverse cases and clean browser builds. Check the browser module graph for React dependencies.
+The [course](https://mambascript.org/learn/) uses Kofu in the nine lessons below. The [course runner](server/tests/course.mamba) extracts the marked MambaScript modules directly from the lesson sources, compares the strict parsers, bundles them with the packaged framework and opens each in Chromium. Each [lesson check](examples/course) includes its own walkthrough and executable assertions. No test contacts a payment or AI provider.
 
 | Lesson | Kofu implementation | Behavior to prove |
 | --- | --- | --- |
@@ -38,7 +38,7 @@ Keep the [existing course](https://mambascript.org/learn/) available as a refere
 | 12.2 | Explicit submission state and request identity | Double-click, delay a response and retry a failed submission without duplicating a write. |
 | 12.4 | Recovery screens, accessible controls and mobile layout | Verify loading, empty, offline and retry states by keyboard at phone and desktop widths. |
 
-Also review the surrounding narrative. Keep 4.7 as the MambaView baseline. In 4.14 and 4.15 retain the relationship and ownership tests while replacing client examples for memberships, inboxes and inventory. Update the capstone setup in 12.1 and review the audit, deployment and handoff exercises in 10.4, 12.3 and 12.5. Preserve lessons that explicitly teach React interoperability as optional comparisons.
+The JWT exercise runs the printed server against isolated MongoDB. The spellbook and capstone exercises use controlled HTTP fixtures. The payment fixture starts after verification and uses the printed checkpoint model. Provider authentication, real charges and live AI output are outside these tests. The course retains MambaView for 4.7 and Decision as optional interoperability reading in 3.17.
 
 ## Twenty independent applications
 
@@ -74,5 +74,6 @@ Start with local state and forms. Use the bookstore to drive router work and wea
 Install the workspace and Chromium as described in [the setup guide](README.md). Supply an absolute `KOFU_CAFE_DIR` pointing to the Goat Cafe checkout with its dependencies installed, including Mongoose. Use a disposable `TEST_MONGO_URI` and set `KOFU_COURSE_DIR` to the absolute path of the MambaScript course sessions. Keep these values in the local environment.
 
 - `npm --prefix packages run verify` runs automated behavior checks for the implemented examples.
-- `npm --prefix packages run readiness` checks project coverage and runs the required course proofs. It fails on missing work.
+- `npm --prefix packages/server run test:course` runs all nine lessons with the archive from `npm --prefix packages run launch:build`. Append `-- 4.12` to run one lesson.
+- `npm --prefix packages run readiness` checks project coverage and runs the required course proofs. It fails on missing work or reintroduced React dependencies.
 - `npm --prefix packages run release:check` requires both. No command publishes packages. A passing run still requires review of the evidence, performance results, remaining compatibility limits, naming and registry permissions.

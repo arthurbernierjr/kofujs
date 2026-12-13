@@ -28,7 +28,7 @@ stop = (child) ->
 
 # npm starts a shell and a server. Own just this process group so cleanup
 # waits for the whole command, including the development watcher.
-launch = (cwd, env, script) ->
+launch = (cwd, env, script, probe = {path: '', status: 200}) ->
   if script
     settings = Object.assign {}, process.env, env
     child = spawn 'npm', ['run', script], {cwd, env: settings, detached: yes}
@@ -44,8 +44,8 @@ launch = (cwd, env, script) ->
       if child.exitCode? or child.signalCode?
         panic 'The application exited before serving the first request.'
       attempt
-        response = waitForIt fetch env.KOFU_ORIGIN
-        if response.ok
+        response = waitForIt fetch env.KOFU_ORIGIN + probe.path
+        if response.status is probe.status
           return child
         panic make Error "Initial page returned HTTP #{response.status}."
       onFail error

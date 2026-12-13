@@ -1,0 +1,38 @@
+grab assert from 'node:assert/strict'
+
+check = (page, url, lab) ->
+  see = (text) -> page.getByText(text, {exact: yes}).waitFor()
+  click = (name) -> page.getByRole('button', {name, exact: yes}).click()
+  fill = (title, text) -> page.getByLabel(title, {exact: yes}).fill text
+  forEvery width in [390, 1440]
+    waitForIt page.setViewportSize {width, height: 820}
+    held = Promise.withResolvers()
+    reads = 0
+    serve = (route) ->
+      reads += 1
+      if reads is 1
+        waitForIt held.promise
+        return route.fulfill {json: []}
+      if reads is 2
+        return route.abort()
+      route.fulfill {json: [{id: 1, title: 'Recovered'}]}
+    waitForIt page.route '**/api/entries', serve
+    waitForIt page.goto url + '/nothing-here'
+    waitForIt see 'There is no page here'
+    waitForIt page.keyboard.press 'Tab'
+    waitForIt page.keyboard.press 'Enter'
+    waitForIt see 'Loading entries'
+    held.resolve()
+    waitForIt see 'No entries yet'
+    waitForIt page.keyboard.press 'Tab'
+    waitForIt page.keyboard.press 'Enter'
+    waitForIt see 'Cannot reach your entries'
+    focused = -> document.activeElement.textContent
+    assert.equal (waitForIt page.evaluate focused), 'Retry'
+    waitForIt page.keyboard.press 'Enter'
+    waitForIt see 'Recovered'
+    fits = -> document.documentElement.scrollWidth <= window.innerWidth
+    assert.ok waitForIt page.evaluate fits
+    waitForIt page.unroute '**/api/entries', serve
+
+share {check}
