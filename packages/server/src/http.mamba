@@ -1,3 +1,4 @@
+grab {health} from './health'
 grab {capacity} from './runtime'
 grab express from 'express'
 grab {isProblem} from './actions'
@@ -82,6 +83,8 @@ serve = (options, session) ->
       when 'entity.parse.failed' then fail response, 400, 'Invalid JSON.'
       otherwise fail response, 500, 'Action failed.'
 
+  if options.ready?
+    health router, options.ready, options.readyTimeoutMs
   router.use '/_kofu', guard
   router.post '/_kofu/session', parse, open
   router.post '/_kofu/actions/:id', authorize, parse, dispatch

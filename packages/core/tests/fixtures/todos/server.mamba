@@ -13,7 +13,7 @@ start = ->
   port = Number process.env.PORT
   unless Number.isInteger(port) and port > 0 and port <= 65535
     panic 'Set a valid PORT before starting the app.'
-  mongo = make MongoClient uri
+  mongo = make MongoClient uri, {serverSelectionTimeoutMS: 2000, connectTimeoutMS: 2000, socketTimeoutMS: 4000, waitQueueTimeoutMS: 2000}
   attempt
     waitForIt mongo.connect()
     todos = make Todos mongo.db()
@@ -25,7 +25,10 @@ start = ->
 
     app = express()
     app.disable 'x-powered-by'
-    app.use serve {routes, context}
+    ready = (signal) ->
+      result = waitForIt mongo.db().command {ping: 1}, {signal, maxTimeMS: 750}
+      result.ok is 1
+    app.use serve {routes, context, ready}
     server = listen app, port
     waitForIt once server, 'listening'
     close = -> mongo.close()

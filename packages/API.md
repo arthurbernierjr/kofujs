@@ -61,6 +61,12 @@ Each `serve` instance defaults to 64 concurrent page renders and a separate 64 a
 
 Kofu pages disallow inline scripts, cross-origin scripts, embedding by other origins, base URLs and object embeds by default. Set a custom Content-Security-Policy in earlier middleware for other needs. Personalized HTML and action results are not cacheable. The stable client asset URLs require revalidation. Serve only public assets and keep proxy limits and authentication appropriate to your app.
 
+### Health checks
+
+Supply a `ready` callback to `serve` to enable two read-only endpoints. A GET to `/_kofu/live` checks that the process responds. A GET to `/_kofu/ready` runs the callback. Return `yes` only when the application can serve requests. A failure, timeout or other result returns 503. Responses contain only an `ok` boolean and never open a viewer session.
+
+The callback receives an AbortSignal. Set `readyTimeoutMs` between 1 and 30000 milliseconds to change the one-second default. Concurrent callers share one check. If a timed-out check ignores cancellation, the probe stays unavailable until the check settles. Bound dependency operations in the adapter too. Install these routes behind your internal health monitor. See the [Todo example](core/tests/fixtures/todos/server.mamba) and [deployment rehearsal](DEPLOYMENT.md).
+
 This alpha supports nested routes and synchronous rendering. Development rebuilds restart the server. Refresh the browser to see changes. Low-level renderer, compiler adapter and action registry interfaces can change between alpha versions.
 
 ## Routing and shared state

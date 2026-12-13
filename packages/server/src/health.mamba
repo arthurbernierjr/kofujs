@@ -1,0 +1,38 @@
+# Health is opt-in. Only the probe's boolean result can reach the wire.
+# Keep a single dependency check in flight, even if a slow adapter ignores abort.
+health = (router, ready, timeout = 1000) ->
+  unless typeof ready is 'function' and Number.isSafeInteger(timeout) and timeout > 0 and timeout <= 30000
+    panic make TypeError 'Supply a readiness function and a deadline of 1 to 30000 ms.'
+  pending = nothing
+  check = ->
+    controller = make AbortController()
+    expiry = Promise.withResolvers()
+    expire = ->
+      expiry.resolve no
+      controller.abort()
+    timer = setTimeout expire, timeout
+    probe = ->
+      attempt
+        (waitForIt ready controller.signal) is yes
+      onFail error
+        no
+      regardless
+        clearTimeout timer
+        pending = nothing
+    # Defer invocation so even synchronous failures clear the assigned promise.
+    Promise.race [Promise.resolve().then(probe), expiry.promise]
+  answer = (response, ok) ->
+    response.set 'Cache-Control', 'no-store'
+    response.set 'X-Content-Type-Options', 'nosniff'
+    status = if ok then 200 otherwise 503
+    response.status(status).json {ok}
+  live = (request, response) -> answer response, yes
+  available = (request, response) ->
+    pending or= check()
+    ok = waitForIt pending
+    unless response.destroyed
+      answer response, ok
+  router.get '/_kofu/live', live
+  router.get '/_kofu/ready', available
+
+share {health}

@@ -121,6 +121,47 @@ pages = ->
       server.closeAllConnections()
     rmSync outdir, {recursive: yes, force: yes}
 
+probes = ->
+  calls = 0
+  aborted = no
+  slow = Promise.withResolvers()
+  ready = (signal) ->
+    calls += 1
+    if calls is 1
+      signal.addEventListener 'abort', -> aborted = yes
+      return slow.promise
+    if calls is 2
+      panic 'Private dependency message'
+    yes
+  actions = createManifest []
+  service = waitForIt harness actions, {}, 1, ready, 50
+  check = (name, status) ->
+    response = waitForIt fetch "#{service.origin}/_kofu/#{name}"
+    assert.equal response.status, status
+    assert.equal response.headers.get('cache-control'), 'no-store'
+    assert.equal response.headers.has('set-cookie'), no
+    assert.deepEqual (waitForIt response.json()), {ok: status is 200}
+  attempt
+    waitForIt Promise.all (check('ready', 503) forEvery i in [1..6])
+    assert.equal calls, 1
+    assert.ok aborted
+    waitForIt check 'live', 200
+    waitForIt check 'ready', 503
+    assert.equal calls, 1
+    slow.resolve yes
+    waitForIt check 'ready', 503
+    waitForIt check 'ready', 200
+    assert.equal calls, 3
+  regardless
+    slow.resolve no
+    waitForIt service.close()
+  plain = waitForIt harness actions, {}
+  attempt
+    assert.equal (waitForIt fetch "#{plain.origin}/_kofu/ready").status, 405
+  regardless
+    waitForIt plain.close()
+
+test 'Probes coalesce, time out, hide details and recover without creating sessions', {timeout: 5000}, probes
 test 'A disconnected page aborts its loader and releases capacity for the next render', {timeout: 5000}, pages
 
 test 'Busy actions are rejected before execution and capacity recovers on success and failure', {timeout: 5000}, overload

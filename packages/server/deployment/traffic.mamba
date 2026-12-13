@@ -1,0 +1,86 @@
+grab assert from 'node:assert/strict'
+grab {setTimeout: sleep} from 'node:timers/promises'
+grab {summarize} from '../bench/report'
+
+# Eight independent signed sessions. Every successful write advances the
+# expected revision. The following reads must see that precise viewer state.
+viewer = (edge, number) ->
+  headers = {origin: edge.origin, 'content-type': 'application/json'}
+  opened = waitForIt edge.send '/_kofu/session', headers, '{}'
+  assert.equal opened.status, 200
+  [cookie] = opened.headers['set-cookie']
+  assert.match cookie, /^__Host-kofu=/
+  assert.match cookie, /; Secure/
+  assert.match cookie, /; HttpOnly/
+  assert.match cookie, /; SameSite=Strict/
+  headers.cookie = cookie.split(';')[0]
+  headers['x-kofu-csrf'] = JSON.parse(opened.text).token
+  send = (action, input = nothing) ->
+    edge.send "/_kofu/actions/todos.#{action}", headers, JSON.stringify({input})
+  call = (action, input) ->
+    response = waitForIt send action, input
+    assert.equal response.status, 200
+    JSON.parse(response.text).data
+  title = "Task #{number}"
+  item = waitForIt call 'addTodo', {title}
+  assert.equal item.title, title
+  assert.equal item.revision, 1
+  assert.equal item.done, no
+  check = ->
+    rows = waitForIt call 'listTodos'
+    assert.deepEqual rows, [item]
+  page = ->
+    response = waitForIt edge.send '/', {cookie: headers.cookie}
+    assert.equal response.status, 200
+    assert.match response.headers['cache-control'], /no-store/
+    match = /id="kofu-data">([^<]+)</.exec response.text
+    assert.deepEqual JSON.parse(match[1]).data, [item]
+  toggle = ->
+    input = {id: item.id, revision: item.revision, done: not item.done}
+    changed = waitForIt call 'setDone', input
+    assert.deepEqual changed, {id: item.id, title, done: input.done, revision: item.revision + 1}
+    item = changed
+  conflict = ->
+    stale = {id: item.id, revision: item.revision, done: not item.done}
+    waitForIt toggle()
+    rejected = waitForIt send 'setDone', stale
+    assert.equal rejected.status, 409
+    waitForIt check()
+  waitForIt check()
+  {page, check, toggle, conflict, send}
+
+traffic = (viewers, seconds, rotate) ->
+  samples = {page: [], check: [], toggle: []}
+  operations = ['page', 'check', 'toggle', 'page', 'check']
+  start = performance.now()
+  end = start + seconds * 1000
+  halted = no
+  worker = (user, index) ->
+    count = 0
+    while not halted and performance.now() < end
+      op = operations[(index + count) % operations.length]
+      before = performance.now()
+      waitForIt user[op]()
+      samples[op].push {ms: performance.now() - before}
+      count += 1
+      waitForIt sleep 40
+    count
+  jobs = viewers.map worker
+  controller = make AbortController()
+  jobs.push rotate(seconds, controller.signal)
+  attempt
+    waitForIt Promise.all jobs
+  regardless
+    halted = yes
+    controller.abort()
+    waitForIt Promise.allSettled jobs
+  duration = (performance.now() - start) / 1000
+  result = {duration, viewers: viewers.length, requests: 0, operations: {}}
+  forEvery [op, rows] in Object.entries(samples)
+    assert.ok rows.length >= seconds
+    result.requests += rows.length
+    result.operations[op] = {count: rows.length, timing: summarize(rows).ms}
+  result.perSecond = result.requests / duration
+  result
+
+share {traffic, viewer}
