@@ -1,0 +1,144 @@
+grab assert from 'node:assert/strict'
+grab path from 'node:path'
+grab {readFileSync, readdirSync, mkdirSync, mkdtempSync, writeFileSync, rmSync, symlinkSync} from 'node:fs'
+grab {tmpdir} from 'node:os'
+grab {execFileSync} from 'node:child_process'
+grab {build} from 'esbuild'
+grab {cs2js} from 'mambascript'
+grab {createServer} from 'node:http'
+grab {once} from 'node:events'
+grab {launch, stop, withRuntime} from './runtime'
+
+required = ['4.10', '4.11', '4.12', '4.13', '10.1', '10.2', '10.3', '12.2', '12.4']
+forbidden = /\b(?:React|ReactDOM|useEffect|useState|useRef|createRoot)\b|['"]react(?:-dom|-router-dom)?(?:\/[^'"]*)?['"]/
+directory = process.env.KOFU_COURSE_DIR
+read = (key) ->
+  prefix = key.replace('.', '-') + '-'
+  files = readdirSync(directory).filter (file) -> file.startsWith(prefix) and file.endsWith('.md')
+  assert.equal files.length, 1, key
+  source = readFileSync path.join(directory, files[0]), 'utf8'
+  assert.doesNotMatch source, forbidden
+  assert.doesNotMatch source, /^```(?:js|jsx|ts|tsx|javascript|typescript)\b/im
+  source
+
+compile = (source, filename, modules = 'esm') ->
+  parse = (parser) -> cs2js source, {filename, parser, bare: yes, modules, typeCheck: 'error'}
+  result = parse 'fast'
+  assert.equal result, parse('peg'), filename
+  result
+
+# Compile the printed modules themselves. Only the test host provides props.
+modulesFor = (key, dir, entry) ->
+  sources = make Map()
+  include = (lesson, only) ->
+    blocks = read(lesson).matchAll /^```mamba\n# file: ([\w/]+\.mamba)\n([\s\S]*?)^```$/gm
+    forEvery block from blocks
+      [marker, file, code] = block
+      if not only or only is file
+        assert.ok not sources.has(file), file
+        sources.set file, code
+  include key
+  unless sources.has('src/main.mamba') or entry
+    include '4.10', 'src/main.mamba'
+  if key in ['10.2', '10.3', '12.2']
+    include '10.1', 'src/api.mamba'
+  if entry
+    sources.set 'src/main.mamba', entry
+  forEvery pair from sources
+    [name, code] = pair
+    location = path.join dir, name.replace(/\.mamba$/, '.js')
+    mkdirSync path.dirname(location), {recursive: yes}
+    mode = if name is 'server.mamba' then 'cjs' otherwise 'esm'
+    writeFileSync location, compile(code, name, mode)
+  result = waitForIt build {
+    entryPoints: [path.join(dir, 'src/main.js')]
+    platform: 'browser'
+    bundle: yes
+    write: no
+    metafile: yes
+  }
+  graph = Object.keys(result.metafile.inputs).join '\n'
+  assert.match graph, /kofujs\/dist\/core/
+  assert.doesNotMatch graph, /node_modules\/(?:react|react-dom|react-router|react-router-dom|mongoose|jsonwebtoken|stripe)\//
+  result.outputFiles[0].text
+
+serve = (bundle, fixture) ->
+  answer = (req, res) ->
+    if req.url is '/client.js'
+      res.setHeader 'Content-Type', 'text/javascript'
+      return res.end bundle
+    if req.url.startsWith('/api/') or req.url is '/quests.json'
+      if fixture
+        return fixture req, res
+      return res.writeHead(404).end()
+    res.setHeader 'Content-Type', 'text/html'
+    res.end '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><div id="root"></div><script src="/client.js"></script>'
+  server = createServer answer
+  server.listen 0, '127.0.0.1'
+  waitForIt once server, 'listening'
+  server
+
+verify = (key, browser, env, folder) ->
+  base = path.resolve '../examples/course', key
+  assert.ok readFileSync(path.join(base, 'README.md'), 'utf8').includes key
+  testFile = path.join base, 'acceptance.mamba'
+  compile readFileSync(testFile, 'utf8'), testFile, 'cjs'
+  {check, entry, fixture} = require testFile
+  dir = path.join folder, key
+  bundle = waitForIt modulesFor key, dir, entry
+  assert.ok not bundle.includes(env.KOFU_SESSION_KEY)
+  assert.doesNotMatch bundle, /JWT_SECRET|STRIPE_SECRET_KEY|ANTHROPIC_API_KEY|MONGODB_URI/
+  page = waitForIt browser.newPage()
+  page.setDefaultTimeout 4500
+  errors = []
+  page.on 'pageerror', (error) -> errors.push error
+  host = waitForIt serve bundle, fixture
+  url = "http://127.0.0.1:#{host.address().port}"
+  child = nothing
+  attempt
+    if key is '4.12'
+      services = path.resolve process.env.KOFU_CAFE_DIR, 'node_modules'
+      api = path.join dir, 'api'
+      mkdirSync api
+      symlinkSync services, path.join(api, 'node_modules'), 'dir'
+      writeFileSync path.join(api, 'main.js'), readFileSync(path.join(dir, 'server.js'))
+      config = Object.assign {}, env, {JWT_SECRET: env.KOFU_SESSION_KEY, MONGODB_URI: env.MONGO_URI, PAGE_ORIGIN: url}
+      child = waitForIt launch api, config, nothing, {path: '/api/todos', status: 401}
+      forward = (route) ->
+        address = make URL route.request().url()
+        result = waitForIt route.fetch {url: env.KOFU_ORIGIN + address.pathname}
+        waitForIt route.fulfill {response: result}
+      waitForIt page.route '**/api/**', forward
+    model = nothing
+    if key is '10.2'
+      checkpoint = read(key).split('```mamba run=checkpoint-10-2')[1].split('```')[0]
+      file = path.join dir, 'checkpoint.cjs'
+      writeFileSync file, compile(checkpoint + '\nshare {store}', file, 'cjs')
+      model = require file
+    waitForIt check page, url, {env, read, model}
+    assert.deepEqual errors, []
+    present "Passed Kofu lesson #{key}"
+  regardless
+    waitForIt page.close()
+    host.closeAllConnections()
+    host.close()
+    waitForIt stop child
+
+course = (keys = required) ->
+  unless directory
+    panic 'Set KOFU_COURSE_DIR to the course sessions directory.'
+  folder = mkdtempSync path.join(tmpdir(), 'course-')
+  attempt
+    version = require('../package.json').version
+    archive = path.resolve "../dist/alpha/kofujs-#{version}.tgz"
+    writeFileSync path.join(folder, 'package.json'), '{"private":true}'
+    execFileSync 'npm', ['install', '--ignore-scripts', '--no-audit', '--no-fund', '--prefer-offline', archive], {cwd: folder}
+    exercise = (browser, db, env) ->
+      forEvery key in keys
+        assert.ok required.includes key
+        waitForIt verify key, browser, env, folder
+    waitForIt withRuntime exercise
+  regardless
+    rmSync folder, {recursive: yes, force: yes}
+
+share {course, required}

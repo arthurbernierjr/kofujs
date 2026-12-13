@@ -1,0 +1,54 @@
+grab assert from 'node:assert/strict'
+
+entry = """
+grab {mount} from 'kofujs/core'
+grab EntryForm from './components/EntryForm'
+grab saveEntry from './saveEntry'
+mount EntryForm, document.getElementById('root'), {onSave: saveEntry}
+"""
+
+check = (page, url, lab) ->
+  see = (text) -> page.getByText(text, {exact: yes}).waitFor()
+  click = (name) -> page.getByRole('button', {name, exact: yes}).click()
+  fill = (title, text) -> page.getByLabel(title, {exact: yes}).fill text
+  attempts = []
+  writes = make Map()
+  held = Promise.withResolvers()
+  respond = (route) ->
+    request = route.request()
+    key = request.headers()['idempotency-key']
+    attempts.push key
+    unless writes.has key
+      writes.set key, request.postDataJSON()
+    if attempts.length is 1
+      waitForIt held.promise
+      return route.abort()
+    route.fulfill {json: writes.get(key)}
+  waitForIt page.route '**/api/entries', respond
+  waitForIt page.goto url
+  waitForIt fill 'Title', 'Letter'
+  waitForIt fill 'Body', 'Keep my draft'
+  twice = ->
+    form = document.querySelector 'form'
+    form.requestSubmit()
+    form.requestSubmit()
+  waitForIt page.evaluate twice
+  waitForIt see 'Saving'
+  assert.ok waitForIt page.getByLabel('Body').isDisabled()
+  held.resolve()
+  waitForIt see 'Save failed. Press Save to retry.'
+  assert.equal attempts.length, 1
+  assert.ok attempts[0]
+  assert.equal (waitForIt page.getByLabel('Body').inputValue()), 'Keep my draft'
+  waitForIt click 'Save'
+  waitForIt see 'Saved'
+  assert.equal attempts.length, 2
+  assert.equal attempts[1], attempts[0]
+  assert.equal writes.size, 1
+  assert.equal writes.get(attempts[0]).body, 'Keep my draft'
+  waitForIt fill 'Title', 'Another letter'
+  waitForIt click 'Save'
+  waitForIt see 'Saved'
+  assert.equal writes.size, 2
+
+share {check, entry}

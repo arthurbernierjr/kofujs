@@ -1,0 +1,45 @@
+grab assert from 'node:assert/strict'
+
+entry = """
+grab {mount} from 'kofujs/core'
+grab Spellbook from './Spellbook'
+mount Spellbook, document.getElementById('root'), {apiBase: '', token: 'fixture', logout: -> location.reload()}
+"""
+
+check = (page, url, lab) ->
+  see = (text) -> page.getByText(text, {exact: yes}).waitFor()
+  click = (name) -> page.getByRole('button', {name, exact: yes}).click()
+  fill = (title, text) -> page.getByLabel(title, {exact: yes}).fill text
+  records = [{_id: 'a', name: 'Alarm', school: 'abjuration', level: 1}]
+  routeSpells = (route) ->
+    req = route.request()
+    if req.method() is 'GET'
+      return route.fulfill {json: records}
+    data = req.postDataJSON()
+    unless data.school is 'illusion'
+      return route.fulfill {status: 400}
+    if data.name isnt 'Blur' or data.level isnt 2 or Object.hasOwn(data, 'title')
+      return route.fulfill {status: 422}
+    route.fulfill {status: 201, json: Object.assign({_id: 'b'}, data)}
+  waitForIt page.route '**/api/spells', routeSpells
+  waitForIt page.goto url
+  waitForIt see 'Alarm · abjuration · level 1'
+  waitForIt fill 'Spell name', 'Blur'
+  waitForIt fill 'Level', '12'
+  waitForIt click 'Inscribe'
+  waitForIt see 'Enter a name, school and level from 0 to 9'
+  waitForIt fill 'Level', '2'
+  waitForIt fill 'School', 'unknown'
+  waitForIt click 'Inscribe'
+  waitForIt see 'not saved'
+  assert.equal (waitForIt page.getByLabel('Spell name').inputValue()), 'Blur'
+  waitForIt fill 'School', 'illusion'
+  waitForIt click 'Inscribe'
+  waitForIt see 'Blur · illusion · level 2'
+  waitForIt fill 'Note for Blur', 'Two rounds'
+  waitForIt click 'Reverse order'
+  row = page.locator('li').first()
+  assert.match (waitForIt row.textContent()), /^Blur/
+  assert.equal (waitForIt row.locator('input').inputValue()), 'Two rounds'
+
+share {check, entry}

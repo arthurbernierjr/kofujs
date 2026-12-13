@@ -1,0 +1,35 @@
+grab assert from 'node:assert/strict'
+
+entry = """
+grab {mount} from 'kofujs/core'
+grab PaidArea from './PaidArea'
+mount PaidArea, document.getElementById('root')
+"""
+
+check = (page, url, lab) ->
+  see = (text) -> page.getByText(text, {exact: yes}).waitFor()
+  click = (name) -> page.getByRole('button', {name, exact: yes}).click()
+  fill = (title, text) -> page.getByLabel(title, {exact: yes}).fill text
+  db = lab.model.store()
+  db.createOrder 'o1', 'cs_1'
+  status = (route) -> route.fulfill {json: {paid: db.order('o1').status is 'paid'}}
+  start = (route) ->
+    if route.request().method() isnt 'POST'
+      return route.fulfill {status: 405}
+    route.fulfill {status: 201, json: {url: url + '/?checkout=success'}}
+  waitForIt page.route '**/api/payments/status', status
+  waitForIt page.route '**/api/payments/create-checkout-session', start
+  waitForIt page.goto url
+  waitForIt click 'Buy access'
+  waitForIt page.waitForURL url + '/?checkout=success'
+  waitForIt see 'Thanks. Check the order with the server.'
+  waitForIt see 'Access: not yet paid'
+  verified = {id: 'evt_1', type: 'checkout.session.completed', orderId: 'o1', sessionId: 'cs_1', paymentStatus: 'paid'}
+  assert.equal db.handle(verified), 'paid=1'
+  assert.equal db.handle(verified), 'duplicate'
+  assert.equal db.eventCount(), 1
+  waitForIt click 'Refresh access'
+  waitForIt see 'Access: paid'
+  assert.equal (waitForIt page.getByText('Buy access').count()), 0
+
+share {check, entry}

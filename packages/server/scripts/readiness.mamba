@@ -1,3 +1,4 @@
+grab {course} from '../tests/course'
 grab {existsSync, readFileSync, readdirSync} from 'node:fs'
 grab path from 'node:path'
 grab assert from 'node:assert/strict'
@@ -28,21 +29,10 @@ usesReact = (file) ->
   /from ['"]react(?:-dom|-router-dom)?(?:\/[^'"]*)?['"]|require ['"]react|createRoot\(|use(State|Effect|Ref) /.test text
 found = _.filter lessons, usesReact
 present "Reviewed #{lessons.length} lessons. React-specific code in #{found.length}."
-required = ['4.10', '4.11', '4.12', '4.13', '10.1', '10.2', '10.3', '12.2', '12.4']
-forEvery file in found
-  key = file.split('-').slice(0, 2).join '.'
-  unless required.includes key
-    required.push key
-forEvery key in required
-  assert.match key, /^\d+\.\d+$/
-  base = path.resolve '../examples/course', key
-  if existsSync(path.join(base, 'acceptance.mamba')) and existsSync(path.join(base, 'README.md'))
-    {execFileSync} = require 'node:child_process'
-    execFileSync 'mamba', ['--strict', 'acceptance.mamba'], {cwd: base, stdio: 'inherit'}
-  otherwise
-    present "Missing course verification #{key}"
-    process.exitCode = 1
+if found.length
+  process.exitCode = 1
+waitForIt course()
 if process.exitCode
-  complain 'Release blocked. Complete the outstanding projects and course migration.'
+  complain 'Release blocked. See the outstanding checks above.'
 otherwise
   present 'Implementation checks passed. Review the behavioral evidence before any publication.'

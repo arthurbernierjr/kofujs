@@ -1,0 +1,56 @@
+grab assert from 'node:assert/strict'
+
+check = (page, url, lab) ->
+  see = (text) -> page.getByText(text, {exact: yes}).waitFor()
+  click = (name) -> page.getByRole('button', {name, exact: yes}).click()
+  fill = (title, text) -> page.getByLabel(title, {exact: yes}).fill text
+  log = []
+  page.on 'console', (message) -> log.push message.text()
+  first = Promise.withResolvers()
+  count = 0
+  rows = JSON.parse lab.read('4.11').split('```json')[1].split('```')[0]
+  respond = (route) ->
+    count += 1
+    consider count
+      when 1
+        waitForIt first.promise
+        route.fulfill({json: []}).catch -> nothing
+      when 2
+        route.fulfill {status: 503}
+      when 3
+        route.fulfill {json: []}
+      otherwise
+        route.fulfill {json: rows}
+  waitForIt page.route '**/quests.json', respond
+  loading = page.waitForRequest '**/quests.json'
+  waitForIt page.goto url
+  waitForIt loading
+  waitForIt see 'Loading quests'
+  waitForIt click 'Reload fixture'
+  waitForIt see 'Could not load quests. Reload the fixture.'
+  waitForIt click 'Reload fixture'
+  waitForIt see 'No quests yet'
+  waitForIt click 'Reload fixture'
+  waitForIt see 'Open: 2'
+  first.resolve()
+  waitForIt click 'Scout the ridge'
+  waitForIt see 'Open: 1'
+  assert.equal (waitForIt page.getByText('Scout the ridge').getAttribute 'aria-pressed'), 'true'
+  waitForIt fill 'Filter', 'map'
+  assert.equal (waitForIt page.locator('li').count()), 1
+  waitForIt see 'Open: 1'
+  waitForIt fill 'Filter', ''
+  waitForIt fill 'Quest', 'Find the trail'
+  waitForIt click 'Add'
+  waitForIt see 'Open: 2'
+  waitForIt see 'Find the trail'
+  waitForIt page.getByText(/^Seconds: [1-9]/).waitFor()
+  waitForIt click 'Hide watch'
+  waitForIt page.getByText('Seconds:').waitFor {state: 'detached'}
+  waitForIt page.waitForTimeout 1100
+  assert.ok log.includes 'tick'
+  assert.equal log.filter((line) -> line is 'stopped').length, 1
+  assert.ok not log.slice(log.indexOf('stopped')).includes('tick')
+  assert.equal count, 4
+
+share {check}
