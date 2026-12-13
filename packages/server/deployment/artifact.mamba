@@ -1,0 +1,47 @@
+grab assert from 'node:assert/strict'
+grab path from 'node:path'
+grab {execFileSync} from 'node:child_process'
+grab {copyFileSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs'
+grab {copyApp, inventory} from '../tests/release'
+grab {inspectAssets} from '../tests/artifacts'
+
+read = (cwd, file) -> JSON.parse readFileSync(path.join(cwd, file), 'utf8')
+
+stage = (base) ->
+  files = inventory path.resolve('../dist/alpha'), 2
+  source = path.resolve '../core/tests/fixtures/todos'
+  build = path.join base, 'build'
+  copyApp source, build, files, ['main.mamba', 'server.mamba', 'client.mamba', 'app', 'database', 'api', 'shared']
+  execFileSync 'npm', ['run', 'build'], {cwd: build, stdio: 'inherit'}
+  dist = path.join build, 'dist'
+  inspectAssets dist
+
+  # Carry only runtime externals. Use the tested versions and require an
+  # integrity match for every installed transitive dependency.
+  cwd = path.join base, 'runtime'
+  mkdirSync path.join(cwd, 'public'), {recursive: yes}
+  forEvery name in ['main.js', 'manifest.json', 'public/client.js', 'public/client.css']
+    copyFileSync path.join(dist, name), path.join(cwd, name)
+  installed = read(build, 'package-lock.json').packages
+  dependencies = {}
+  forEvery name in ['express', 'mongodb']
+    dependencies[name] = installed["node_modules/#{name}"].version
+  writeFileSync path.join(cwd, 'package.json'), JSON.stringify({private: yes, dependencies})
+  options = {cwd, encoding: 'utf8'}
+  flags = ['--ignore-scripts', '--omit=dev', '--no-fund', '--no-audit', '--prefer-offline']
+  execFileSync 'npm', ['install', '--package-lock-only'].concat(flags), options
+  lock = read(cwd, 'package-lock.json').packages
+  trusted = make Set()
+  trusted.add entry.integrity forEvery entry in Object.values(installed) when entry.integrity
+  forEvery [name, entry] in Object.entries(lock) when name
+    assert.ok not entry.dev and trusted.has(entry.integrity), name
+    assert.match entry.resolved, /^https:\/\/registry[.]npmjs[.]org\//
+    assert.doesNotMatch name, /\/(?:kofujs|esbuild|mambascript|playwright|preact|lit|svelte)$/
+  execFileSync 'npm', ['ci'].concat(flags), options
+  execFileSync 'npm', ['ls', '--omit=dev', '--all'], options
+  audit = JSON.parse execFileSync('npm', ['audit', '--omit=dev', '--json'], options)
+  assert.equal audit.metadata.vulnerabilities.total, 0
+  present 'Runtime audit passed', dependencies, audit.metadata.dependencies
+  cwd
+
+share {stage}

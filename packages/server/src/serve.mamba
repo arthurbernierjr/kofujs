@@ -55,7 +55,8 @@ serve = (options) ->
   origin = process.env.KOFU_ORIGIN
   session = sessions origin, process.env.KOFU_SESSION_KEY
   enter = capacity options.maxPages
-  router.use transport {actions, context: options.context, origin, maxActions: options.maxActions}, session
+  {context, maxActions, ready, readyTimeoutMs} = options
+  router.use transport {actions, context, origin, maxActions, ready, readyTimeoutMs}, session
 
   assets = JSON.parse readFileSync(path.join(__dirname, 'manifest.json'), 'utf8')
   unless assets.script is '/client.js' and (not assets.style or assets.style is '/client.css')

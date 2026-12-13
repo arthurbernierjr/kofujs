@@ -1,0 +1,75 @@
+grab {execFileSync, spawn} from 'node:child_process'
+grab {createHash, X509Certificate} from 'node:crypto'
+grab {readFileSync, writeFileSync} from 'node:fs'
+grab {Agent, request} from 'node:https'
+grab path from 'node:path'
+
+# All ports belong to disposable loopback processes. Keep generated keys,
+# logs, config, pid and temporary files under the private test directory.
+proxy = (base, port, workers) ->
+  nginx = process.env.KOFU_NGINX or 'nginx'
+  origin = "https://127.0.0.1:#{port}"
+  execFileSync 'openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1', '-subj', '/CN=localhost', '-addext', 'subjectAltName=IP:127.0.0.1', '-keyout', 'key.pem', '-out', 'cert.pem'], {cwd: base, stdio: 'ignore'}
+  ca = readFileSync path.join(base, 'cert.pem')
+  key = (make X509Certificate ca).publicKey.export {type: 'spki', format: 'der'}
+  pin = createHash('sha256').update(key).digest 'base64'
+  agent = make Agent {ca, keepAlive: yes, maxSockets: 32}
+  args = ['-p', base + '/', '-c', 'nginx.conf']
+  configure = (ports) ->
+    upstream = ports.map (id) -> "server 127.0.0.1:#{id} max_fails=1 fail_timeout=1s;"
+    config = """
+      daemon off;
+      worker_processes 1;
+      pid proxy.pid;
+      error_log error.log warn;
+      events { worker_connections 256; }
+      http {
+        log_format workers '$upstream_addr $status';
+        access_log traffic.log workers;
+        client_body_temp_path bodies;
+        proxy_temp_path responses;
+        fastcgi_temp_path fastcgi;
+        uwsgi_temp_path uwsgi;
+        scgi_temp_path scgi;
+        upstream app { #{upstream.join(' ')} }
+        server {
+          listen 127.0.0.1:#{port} ssl;
+          ssl_certificate cert.pem;
+          ssl_certificate_key key.pem;
+          ssl_protocols TLSv1.2 TLSv1.3;
+          location / {
+            proxy_pass http://app;
+            proxy_http_version 1.1;
+            proxy_set_header Connection close;
+            proxy_set_header Host $http_host;
+            proxy_set_header X-Forwarded-Proto $scheme;
+            proxy_set_header X-Forwarded-For $remote_addr;
+            proxy_next_upstream error;
+            proxy_next_upstream_tries 2;
+            proxy_connect_timeout 2s;
+            proxy_read_timeout 8s;
+          }
+        }
+      }
+    """
+    writeFileSync path.join(base, 'nginx.conf'), config
+    execFileSync nginx, args.concat(['-t']), {cwd: base, stdio: 'pipe'}
+  configure workers
+  child = spawn nginx, args, {cwd: base, stdio: 'ignore'}
+  send = (target, headers = {}, body) ->
+    method = if body? then 'POST' otherwise 'GET'
+    execute = (resolve, reject) ->
+      receive = (response) ->
+        response.setEncoding 'utf8'
+        text = ''
+        response.on 'data', (chunk) -> text += chunk
+        response.on 'error', reject
+        response.on 'end', -> resolve {status: response.statusCode, headers: response.headers, text}
+      signal = AbortSignal.timeout 10000
+      req = request origin + target, {agent, headers, method, signal}, receive
+      req.on 'error', reject
+      req.end body
+    make Promise execute
+  {origin, send, agent, child, pin}
+
+share {proxy}

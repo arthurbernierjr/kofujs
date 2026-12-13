@@ -23,6 +23,7 @@ parity = ->
   folder 'src'
   folder 'scripts'
   folder 'bench'
+  folder 'deployment'
   folder 'tests/page-limit'
   folder 'tests'
 

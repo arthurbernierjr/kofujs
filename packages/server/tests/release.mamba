@@ -250,4 +250,4 @@ release = (browser, env, production, unified = no) ->
   regardless
     rmSync base, {recursive: yes, force: yes}
 
-share {release, prepare, projects}
+share {release, prepare, projects, inventory, copyApp}

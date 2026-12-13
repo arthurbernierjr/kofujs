@@ -1,0 +1,217 @@
+grab assert from 'node:assert/strict'
+grab path from 'node:path'
+grab {tmpdir} from 'node:os'
+grab {once} from 'node:events'
+grab {mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync} from 'node:fs'
+grab {randomBytes} from 'node:crypto'
+grab {spawn} from 'node:child_process'
+grab {setTimeout: sleep} from 'node:timers/promises'
+grab {chromium} from 'playwright'
+grab {cs2js} from 'mambascript'
+grab {freePort} from '../tests/runtime'
+grab {stage} from './artifact'
+grab {proxy} from './proxy'
+grab {viewer, traffic} from './traffic'
+
+waitUntil = (description, check) ->
+  deadline = Date.now() + 20000
+  while Date.now() < deadline
+    if waitForIt check()
+      return
+    waitForIt sleep 100
+  panic make Error "Timed out waiting for #{description}"
+
+terminate = (child, signal = 'SIGTERM') ->
+  unless child?.pid and not child.exitCode? and not child.signalCode?
+    return
+  exited = once child, 'exit'
+  child.kill signal
+  force = -> child.kill 'SIGKILL'
+  timeout = setTimeout force, 15000
+  attempt
+    waitForIt exited
+  regardless
+    clearTimeout timeout
+
+browserCheck = (edge) ->
+  # Trust only the disposable certificate's public key in this fresh browser.
+  browser = waitForIt chromium.launch {args: ["--ignore-certificate-errors-spki-list=#{edge.pin}"]}
+  attempt
+    page = waitForIt browser.newPage()
+    page.setDefaultTimeout 5000
+    errors = []
+    page.on 'pageerror', (error) -> errors.push error.message
+    response = waitForIt page.goto edge.origin
+    assert.equal response.status(), 200
+    waitForIt page.getByLabel('New task').fill 'Ship the report'
+    waitForIt page.getByRole('button', {name: '+ Add'}).click()
+    waitForIt page.getByText('0 of 1 done').waitFor()
+    waitForIt page.getByRole('checkbox').click()
+    waitForIt page.getByText('1 of 1 done').waitFor()
+    waitForIt page.reload()
+    assert.ok waitForIt page.getByRole('checkbox').isChecked()
+    assert.deepEqual errors, []
+  regardless
+    waitForIt browser.close()
+
+exercise = (base, seconds) ->
+  runtime = stage base
+  db = path.join base, 'data'
+  mkdirSync db
+  ports = make Set()
+  while ports.size < 4
+    ports.add waitForIt freePort()
+  [database, external, a, b] = Array.from ports
+  workers = [a, b]
+  processes = []
+  startDatabase = ->
+    log = path.join base, "database-#{processes.length}.log"
+    args = ['--dbpath', db, '--bind_ip', '127.0.0.1', '--port', String(database), '--nounixsocket', '--quiet', '--logpath', log]
+    child = spawn (process.env.KOFU_MONGOD or 'mongod'), args, {cwd: base, stdio: 'ignore'}
+    processes.push child
+    waitForIt once child, 'spawn'
+    listening = ->
+      if child.exitCode?
+        panic 'Isolated MongoDB failed to start.'
+      existsSync(log) and readFileSync(log, 'utf8').includes 'Waiting for connections'
+    waitForIt waitUntil 'MongoDB', listening
+    child
+  env =
+    NODE_ENV: 'production'
+    KOFU_SESSION_KEY: randomBytes(32).toString 'hex'
+    KOFU_ORIGIN: "https://127.0.0.1:#{external}"
+    MONGO_URI: "mongodb://127.0.0.1:#{database}/rehearsal?directConnection=true"
+  start = (port) ->
+    settings = Object.assign {}, env, {PORT: String(port)}
+    args = ['main.js']
+    if port is b and process.env.KOFU_HEAP_CHECK is '1'
+      source = readFileSync path.join(__dirname, 'heap.mamba'), 'utf8'
+      diagnostic = path.join base, 'heap.cjs'
+      writeFileSync diagnostic, cs2js(source, {bare: yes, modules: 'cjs', typeCheck: 'error'})
+      args.unshift '--expose-gc', '--require', diagnostic
+    child = spawn process.execPath, args, {env: settings, cwd: runtime, stdio: 'inherit'}
+    processes.push child
+    waitForIt once child, 'spawn'
+    probe = ->
+      if child.exitCode?
+        panic 'Worker failed to start.'
+      attempt
+        response = waitForIt fetch "http://127.0.0.1:#{port}/_kofu/ready", {signal: AbortSignal.timeout(2000)}
+        response.status is 200 and (waitForIt response.json()).ok
+      onFail error
+        no
+    waitForIt waitUntil 'worker readiness', probe
+    child
+  attempt
+    mongo = waitForIt startDatabase()
+    first = waitForIt start a
+    second = waitForIt start b
+    edge = proxy base, external, workers
+    processes.push edge.child
+    healthy = ->
+      current = ->
+        if edge.child.exitCode?
+          panic 'NGINX failed to start.'
+        attempt
+          response = waitForIt edge.send '/_kofu/ready'
+          response.status is 200
+        onFail error
+          no
+      waitUntil 'healthy proxy', current
+    waitForIt healthy()
+    forEvery target in ['/main.js', '/client.js.map', '/manifest.json', '/package-lock.json']
+      assert.equal (waitForIt edge.send target).status, 404
+    waitForIt browserCheck edge
+    viewers = waitForIt Promise.all (viewer(edge, i) forEvery i in [1..8])
+    rotate = (duration, signal) ->
+      pause = (ms) -> sleep ms, nothing, {signal}
+      waitForIt pause duration * 300
+      waitForIt terminate first
+      assert.equal first.exitCode, 0
+      present 'Worker drained. Serving traffic through the other worker.'
+      logText = -> readFileSync path.join(base, 'traffic.log'), 'utf8'
+      failover = ->
+        signal.throwIfAborted()
+        logText().includes ", 127.0.0.1:#{b} 200"
+      waitForIt waitUntil 'successful upstream failover', failover
+      waitForIt pause 1500
+      first = waitForIt start a
+      offset = logText().length
+      both = ->
+        signal.throwIfAborted()
+        after = logText().slice offset
+        seen = (port) -> after.includes "127.0.0.1:#{port} 200"
+        workers.every seen
+      waitForIt waitUntil 'successful requests on both workers', both
+      present 'Both workers restored.'
+    present "Starting #{seconds}s HTTPS workload"
+    samples = []
+    observe = ->
+      if process.platform is 'linux' and second.exitCode is nothing
+        attempt
+          status = readFileSync "/proc/#{second.pid}/status", 'utf8'
+          resident = Number /^VmRSS:\s+(\d+)/m.exec(status)[1]
+          samples.push resident
+        onFail error
+          nothing
+    observe()
+    ticker = setInterval observe, 5000
+    attempt
+      stats = waitForIt traffic viewers, seconds, rotate
+    regardless
+      clearInterval ticker
+    observe()
+    if samples.length
+      stats.survivingWorkerKiB = {first: samples[0], peak: Math.max(samples...), last: samples.at(-1)}
+    present 'Sustained traffic passed', JSON.stringify(stats)
+    log = readFileSync path.join(base, 'traffic.log'), 'utf8'
+    forEvery port in workers
+      assert.ok log.includes "127.0.0.1:#{port}"
+    user = viewers[0]
+    waitForIt user.conflict()
+    waitForIt terminate mongo
+    assert.equal mongo.exitCode, 0
+    forEvery i in [1..2]
+      probe = waitForIt edge.send '/_kofu/ready'
+      assert.equal probe.status, 503
+      assert.deepEqual JSON.parse(probe.text), {ok: no}
+    assert.equal (waitForIt edge.send '/_kofu/live').status, 200
+    unavailable = waitForIt user.send 'addTodo', {title: 'Unavailable'}
+    assert.equal unavailable.status, 500
+    assert.deepEqual JSON.parse(unavailable.text), {message: 'Action failed.'}
+    present 'Database offline. Readiness failed, liveness stayed up, write failed safely.'
+    recovery = performance.now()
+    mongo = waitForIt startDatabase()
+    waitForIt healthy()
+    recovered = ->
+      answers = waitForIt Promise.all [edge.send('/_kofu/ready'), edge.send('/_kofu/ready')]
+      answers.every (answer) -> answer.status is 200
+    waitForIt waitUntil 'both database clients', recovered
+    forEvery account in viewers
+      waitForIt account.check()
+      waitForIt account.toggle()
+      waitForIt account.page()
+    stats.recoveryMs = performance.now() - recovery
+    present "Recovered and verified all sessions in #{stats.recoveryMs.toFixed(0)} ms."
+    waitForIt browserCheck edge
+    report = if process.env.KOFU_HEAP_CHECK is '1' then 'deployment-diagnostic' otherwise 'deployment'
+    writeFileSync "../dist/#{report}.json", JSON.stringify(stats, nothing, 2) + '\n'
+  regardless
+    edge?.agent.destroy()
+    forEvery child in processes.reverse()
+      waitForIt terminate child
+
+run = ->
+  seconds = Number (process.env.KOFU_LOAD_SECONDS or 120)
+  unless Number.isInteger(seconds) and seconds >= 10 and seconds <= 3600
+    panic 'Choose a duration between 10 and 3600 seconds.'
+  base = mkdtempSync path.join(tmpdir(), 'kofu-rehearsal-')
+  attempt
+    waitForIt exercise base, seconds
+  regardless
+    rmSync base, {recursive: yes, force: yes}
+
+fail = (error) ->
+  complain error.message
+  process.exitCode = 1
+run().catch fail

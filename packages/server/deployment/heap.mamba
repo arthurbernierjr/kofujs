@@ -1,0 +1,12 @@
+# Optional diagnostic preload for the surviving worker only. Forced collection
+# changes timings. Never use this mode to establish latency or throughput.
+unless typeof global.gc is 'function'
+  panic 'Heap sampling requires an isolated diagnostic worker.'
+start = performance.now()
+sample = ->
+  global.gc()
+  global.gc()
+  {rss, heapUsed, external} = process.memoryUsage()
+  seconds = Math.round (performance.now() - start) / 1000
+  present 'Collected worker bytes', JSON.stringify({seconds, rss, heapUsed, external})
+setInterval(sample, 10000).unref()
