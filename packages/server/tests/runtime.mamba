@@ -1,0 +1,91 @@
+grab assert from 'node:assert/strict'
+grab {once} from 'node:events'
+grab {createServer} from 'node:net'
+grab {spawn} from 'node:child_process'
+grab {randomBytes, randomUUID} from 'node:crypto'
+grab {setTimeout} from 'node:timers/promises'
+grab {MongoClient} from 'mongodb'
+grab {chromium} from 'playwright'
+
+freePort = ->
+  socket = createServer()
+  socket.listen 0, '127.0.0.1'
+  waitForIt once socket, 'listening'
+  port = socket.address().port
+  closed = once socket, 'close'
+  socket.close()
+  waitForIt closed
+  port
+
+stop = (child) ->
+  if child and child.exitCode is nothing and child.signalCode is nothing
+    exited = once child, 'close'
+    if child.group
+      process.kill -child.pid, 'SIGTERM'
+    otherwise
+      child.kill 'SIGTERM'
+    waitForIt exited
+
+# npm starts a shell and a server. Own just this process group so cleanup
+# waits for the whole command, including the development watcher.
+launch = (cwd, env, script) ->
+  if script
+    settings = Object.assign {}, process.env, env
+    child = spawn 'npm', ['run', script], {cwd, env: settings, detached: yes}
+    child.group = yes
+    child.log = ''
+    capture = (chunk) -> child.log = (child.log + chunk).slice -4096
+    child.stdout.on 'data', capture
+    child.stderr.on 'data', capture
+  otherwise
+    child = spawn process.execPath, ['main.js'], {cwd, env, stdio: 'inherit'}
+  attempt
+    forEvery i in [1..220]
+      if child.exitCode? or child.signalCode?
+        panic 'The application exited before serving the first request.'
+      attempt
+        response = waitForIt fetch env.KOFU_ORIGIN
+        if response.ok
+          return child
+        panic make Error "Initial page returned HTTP #{response.status}."
+      onFail error
+        unless error.cause?.code is 'ECONNREFUSED'
+          panic error
+      waitForIt setTimeout 50
+    panic 'Timed out waiting for the application.'
+  onFail error
+    waitForIt stop child
+    if child.log
+      complain child.log
+    panic error
+
+withRuntime = (exercise) ->
+  unless process.env.TEST_MONGO_URI
+    panic 'Set TEST_MONGO_URI to a disposable MongoDB service.'
+  uri = make URL process.env.TEST_MONGO_URI
+  name = "kofu_app_#{randomUUID()}"
+  uri.pathname = "/#{name}"
+  client = make MongoClient uri.href, {serverSelectionTimeoutMS: 4000}
+  db = client.db()
+  assert.equal db.databaseName, name
+  port = waitForIt freePort()
+  env =
+    PORT: String port
+    KOFU_ORIGIN: "http://127.0.0.1:#{port}"
+    KOFU_SESSION_KEY: randomBytes(32).toString 'hex'
+    MONGO_URI: uri.href
+    NODE_ENV: 'production'
+  waitForIt client.connect()
+  attempt
+    browser = waitForIt chromium.launch()
+    attempt
+      waitForIt exercise browser, db, env
+    regardless
+      waitForIt browser.close()
+  regardless
+    attempt
+      waitForIt db.dropDatabase()
+    regardless
+      waitForIt client.close()
+
+share {withRuntime, launch, stop}

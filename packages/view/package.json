@@ -1,0 +1,13 @@
+{
+  "name": "@kofu/view",
+  "version": "2.0.0-alpha.1",
+  "private": true,
+  "exports": {
+    ".": "./dist/index.js",
+    "./html": "./dist/html.js"
+  },
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.15"
+  }
+}

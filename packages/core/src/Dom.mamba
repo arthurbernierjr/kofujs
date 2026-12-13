@@ -1,0 +1,101 @@
+grab {init} from 'snabbdom'
+grab {attributesModule} from 'snabbdom/modules/attributes'
+
+focusOnInsert = (node) -> node.elm.focus()
+
+domData = (props, key) ->
+  attrs = Object.create nothing
+  handlers = Object.create nothing
+  controls = {}
+  data = {key, attrs, handlers, controls}
+  assign = (name) ->
+    value = props[name]
+    lower = name.toLowerCase()
+    if lower.startsWith 'on'
+      unless typeof value is 'function'
+        panic make TypeError "#{name} requires an event handler."
+      handlers[lower.substring(2)] = value
+    otherwise if lower in ['value', 'checked', 'disabled']
+      controls[lower] = if lower is 'value' then String(value) otherwise Boolean(value)
+    otherwise if lower is 'autofocus'
+      if value
+        data.hook = {insert: focusOnInsert}
+    otherwise if name is 'className'
+      attrs.class = value
+    otherwise if lower.startsWith 'aria-'
+      attrs[name] = String value
+    otherwise
+      attrs[name] = value
+  assign name forEvery name in Object.keys(props) when name isnt 'key' and props[name] exists
+  data
+
+# Compare live properties, including when a failed write leaves both virtual
+# checked values equal. Assigning an unchanged text value can move the caret.
+syncControls = (before, node) ->
+  controls = node.data.controls
+  unless controls
+    return
+  previous = before.data.controls orElse {}
+  sync = (name) ->
+    if name of controls or name of previous
+      fallback = if name is 'value' then '' otherwise no
+      value = controls[name] orElse fallback
+      if node.elm[name] isnt value
+        node.elm[name] = value
+  sync name forEvery name in ['value', 'checked', 'disabled']
+
+# One native listener per event type per root, including after repeated patches.
+blueprint Dom
+  constructor: (@host) ->
+    @events = make Map()
+    @handlers = make WeakMap()
+    bindings = {create: @bindNode, update: @bindNode, destroy: @unbindNode}
+    @patch = init [attributesModule, bindings]
+
+  bindNode: (before, node) =>
+    syncControls before, node
+    handlers = node.data.handlers
+    if handlers
+      @handlers.set node.elm, handlers
+      @listen name forEvery name in Object.keys(handlers) when not @events.has(name)
+
+  unbindNode: (node) =>
+    @handlers.delete node.elm
+
+  listen: (name :: String) ->
+    dispatch = (event) =>
+      target = event.target
+      while target and target isnt @host
+        handlers = @handlers.get target
+        if handlers and handlers[name]
+          handlers[name].call target, event
+        if event.cancelBubble or not event.bubbles
+          bail
+        target = target.parentNode
+    capture = name in ['focus', 'blur', 'scroll']
+    @events.set name, {dispatch, capture}
+    @host.addEventListener name, dispatch, capture
+
+  commit: (before, node) ->
+    doc = @host.ownerDocument
+    active = doc.activeElement
+    keep = active and @host.contains active
+    if keep and active.selectionStart exists
+      start = active.selectionStart
+      end = active.selectionEnd
+      direction = active.selectionDirection
+    result = @patch before, node
+    if keep and @host.contains(active) and doc.activeElement is doc.body and not active.disabled
+      active.focus {preventScroll: yes}
+      if start exists
+        active.setSelectionRange start, end, direction
+    result
+
+  destroy: ->
+    remove = (binding, name) =>
+      @host.removeEventListener name, binding.dispatch, binding.capture
+    @events.forEach remove
+    @events.clear()
+    @host.replaceChildren()
+
+share {Dom, domData}

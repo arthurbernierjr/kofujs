@@ -1,0 +1,45 @@
+grab {randomUUID} from 'node:crypto'
+
+# Never return a database document directly to the browser.
+publicTodo = (doc) ->
+  id: doc._id
+  title: doc.title
+  done: doc.done
+  revision: doc.revision
+
+blueprint Todos
+  constructor: (db) ->
+    @rows = db.collection 'todos'
+
+  prepare: ->
+    @rows.createIndex {owner: 1, createdAt: -1, _id: -1}
+
+  list: (owner :: String) ->
+    cursor = @rows.find {owner}
+    cursor.sort {createdAt: -1, _id: -1}
+    docs = waitForIt cursor.toArray()
+    _.map docs, publicTodo
+
+  add: (owner :: String, title :: String) ->
+    doc =
+      _id: randomUUID()
+      owner: owner
+      title: title
+      done: no
+      revision: 1
+      createdAt: make Date()
+    waitForIt @rows.insertOne doc
+    publicTodo doc
+
+  change: (owner :: String, item, fields) ->
+    match = {_id: item.id, owner, revision: item.revision}
+    update = {$set: fields, $inc: {revision: 1}}
+    doc = waitForIt @rows.findOneAndUpdate match, update, {returnDocument: 'after'}
+    if doc then publicTodo doc otherwise nothing
+
+  remove: (owner :: String, item) ->
+    match = {_id: item.id, owner, revision: item.revision}
+    result = waitForIt @rows.deleteOne match
+    result.deletedCount is 1
+
+share {Todos}

@@ -1,0 +1,43 @@
+# One in-flight handshake per browser bundle. Never retry a mutation automatically.
+pending = nothing
+
+post = (url, payload, token) ->
+  headers = {'Content-Type': 'application/json'}
+  if token
+    headers['X-Kofu-CSRF'] = token
+  options =
+    method: 'POST'
+    credentials: 'same-origin'
+    mode: 'same-origin'
+    redirect: 'error'
+    headers: headers
+    body: JSON.stringify payload
+  response = waitForIt fetch url, options
+  result = waitForIt response.json()
+  unless response.ok
+    error = make Error (result.message or 'Action failed.')
+    error.status = response.status
+    panic error
+  result
+
+handshake = ->
+  session = waitForIt post '/_kofu/session', {}
+  session.token
+
+bind = (id :: String) ->
+  call = (input) ->
+    pending or= handshake()
+    session = pending
+    attempt
+      token = waitForIt session
+      result = waitForIt post "/_kofu/actions/#{id}", {input: input orElse nothing}, token
+      result.data
+    onFail error
+      if pending is session and (not token or error.status is 403)
+        pending = nothing
+      if token and not error.status
+        panic make Error 'Could not confirm the response. Reload before trying again.'
+      panic error
+  call
+
+share {bind}

@@ -1,0 +1,16 @@
+{
+  "name": "@kofu/cli",
+  "version": "2.0.0-alpha.1",
+  "private": true,
+  "bin": {
+    "kofu": "./src/kofu.mamba"
+  },
+  "engines": {
+    "node": ">=22.15"
+  },
+  "dependencies": {
+    "@kofu/server": "workspace:*",
+    "mambascript": "2.0.1"
+  },
+  "license": "MIT"
+}

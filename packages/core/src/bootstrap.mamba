@@ -1,0 +1,42 @@
+grab {matcher} from '@kofu/router'
+grab {mount} from './Root'
+
+# Read once and discard the transfer element. Empty client shells still
+# use the browser loader, as do missing or invalid snapshots.
+snapshot = (path) ->
+  element = document.getElementById 'kofu-data'
+  unless element
+    return nothing
+  element.remove()
+  attempt
+    state = JSON.parse element.textContent
+    if state?.path is path and Object.hasOwn(state, 'data')
+      return state
+  onFail error
+    return nothing
+  nothing
+
+hydrate = (options) ->
+  host = document.getElementById 'kofu'
+  unless host
+    panic 'Missing Kofu mount point.'
+  matchPage = matcher options.routes
+  page = matchPage window.location.pathname
+  message = (role, text) ->
+    notice = document.createElement 'p'
+    notice.setAttribute 'role', role
+    notice.textContent = text
+    host.replaceChildren notice
+  unless page
+    return message 'alert', 'Page not found.'
+  initial = snapshot page.path
+  if initial
+    return mount page.Page, host, {data: initial.data}, yes
+  message 'status', 'Loading…'
+  attempt
+    data = waitForIt page.loader() if page.loader
+  onFail error
+    return message 'alert', 'Could not load this page. Please refresh to try again.'
+  mount page.Page, host, {data}
+
+share {hydrate}

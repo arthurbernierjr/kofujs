@@ -1,0 +1,142 @@
+grab {test} from 'node:test'
+grab assert from 'node:assert/strict'
+grab {setImmediate: settle} from 'node:timers/promises'
+grab {JSDOM} from 'jsdom'
+grab {mount, Model, Collection} from '@kofu/core'
+grab {loadPage} from './support/load-row'
+grab {reset, snapshot, requests, replace, rejectNext} from './support/actions'
+
+TodoPage = loadPage()
+dom = make JSDOM '<!doctype html><body></body>'
+global.document = dom.window.document
+host = document.body
+find = (selector) -> host.querySelector selector
+count = -> find('.count').textContent
+start = ->
+  reset [{id: 'one', title: 'Read', done: no, revision: 1}]
+  mount TodoPage, host, {data: snapshot()}
+
+typeText = (field, value) ->
+  field.value = value
+  field.dispatchEvent make dom.window.Event 'input', {bubbles: yes}
+
+submit = (form) ->
+  event = make dom.window.Event 'submit', {bubbles: yes, cancelable: yes}
+  form.dispatchEvent event
+  assert.ok event.defaultPrevented
+
+reactivity = ->
+  root = start()
+  tasks = root.instance.tasks
+  item = tasks.get 'one'
+  assert.ok tasks areYouA Collection
+  assert.ok item areYouA Model
+  assert.equal typeof item.toggle, 'function'
+  assert.equal requests.length, 0
+  # Change the model directly so page busy state cannot mask a missing listener.
+  item.set {done: yes, revision: 2}
+  waitForIt settle()
+  assert.equal count(), '1 of 1 done'
+  assert.equal find('.row input').checked, yes
+  tasks.add {id: 'two', title: 'Review', revision: 1, done: no}, {at: 0}
+  waitForIt settle()
+  assert.equal find('.title').textContent, 'Review'
+  assert.equal count(), '1 of 2 done'
+  tasks.remove 'two'
+  waitForIt settle()
+  assert.equal count(), '1 of 1 done'
+  root.unmount()
+
+workflow = ->
+  root = start()
+  draft = find '.compose input'
+  typeText draft, '  Plan  '
+  submit draft.form
+  submit draft.form
+  assert.equal root.instance.state.busy, yes
+  waitForIt settle()
+  assert.equal draft.value, ''
+  assert.equal count(), '0 of 2 done'
+  assert.equal find('.title').textContent, 'Plan'
+  find('.row input').click()
+  waitForIt settle()
+  assert.equal count(), '1 of 2 done'
+  find('.filters button:nth-child(2)').click()
+  waitForIt settle()
+  assert.equal find('.title').textContent, 'Read'
+  find('.filters button:nth-child(3)').click()
+  waitForIt settle()
+  assert.equal find('.title').textContent, 'Plan'
+  find('.row button').click()
+  waitForIt settle()
+  field = find '.edit input'
+  typeText field, 'Write'
+  submit field.form
+  waitForIt settle()
+  assert.equal find('.title').textContent, 'Write'
+  find('.remove').click()
+  waitForIt settle()
+  assert.equal find('.empty').textContent, 'No tasks in this view.'
+  assert.equal count(), '0 of 1 done'
+  assert.equal requests.length, 4
+  assert.deepEqual requests[3].input, {id: 'new-1', revision: 3}
+  root.unmount()
+
+conflict = ->
+  root = start()
+  original = root.instance.tasks.at 0
+  find('.row button').click()
+  waitForIt settle()
+  field = find '.edit input'
+  typeText field, 'My unsaved draft'
+  replace {id: 'one', title: 'Other tab', revision: 2, done: yes}
+  submit field.form
+  waitForIt settle()
+  assert.match find('.error').textContent, /changed/
+  find('.error button').click()
+  waitForIt settle()
+  assert.equal find('.edit input'), field
+  assert.equal field.value, 'My unsaved draft'
+  assert.equal find('.edit button').disabled, yes
+  assert.match find('.conflict').textContent, /Other tab/
+  assert.equal count(), '1 of 1 done'
+  assert.equal original.listenerCount('change'), 0
+  assert.equal find('.error'), nothing
+  find('.edit button:last-child').click()
+  waitForIt settle()
+  assert.equal find('.title').textContent, 'Other tab'
+  root.unmount()
+
+failure = ->
+  root = start()
+  rejectNext 'Temporary failure'
+  find('.row input').click()
+  waitForIt settle()
+  assert.equal find('.row input').checked, no
+  assert.equal count(), '0 of 1 done'
+  assert.match find('.error').textContent, /Temporary failure/
+  assert.equal root.instance.state.busy, no
+  find('.row input').click()
+  waitForIt settle()
+  assert.equal count(), '1 of 1 done'
+  assert.equal find('.error'), nothing
+  root.unmount()
+
+cleanup = ->
+  check = (tasks, expected) ->
+    verify = (name) -> assert.equal tasks.listenerCount(name), expected
+    verify name forEvery name in ['add', 'remove', 'change', 'reset']
+  forEvery iteration in [1..3]
+    root = start()
+    tasks = root.instance.tasks
+    check tasks, 1
+    root.unmount()
+    check tasks, 0
+    tasks.get('one').set 'done', yes
+    assert.equal host.childNodes.length, 0
+
+test 'Full TodoPage reacts to model and collection changes without a page state write', reactivity
+test 'Create once, toggle, filter, rename and remove with the latest revision', workflow
+test 'Conflict reload switches models while keeping the open draft and original revision', conflict
+test 'Failed write restores the control and allows retry', failure
+test 'Repeated mount and unmount release every TodoPage listener', cleanup

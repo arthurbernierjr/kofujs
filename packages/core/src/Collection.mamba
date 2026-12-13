@@ -1,0 +1,86 @@
+grab {Events} from './Events'
+grab {Model} from './Model'
+
+blueprint Collection inheritsFrom Events
+  model: Model
+
+  constructor: (items = []) ->
+    super()
+    @replaceAll items
+
+  prepare: (item, index) ->
+    entry = if item areYouA @model then item otherwise make @model item
+    id = entry.get 'id'
+    unless typeof id in ['string', 'number']
+      panic make TypeError 'A collection model needs a string or numeric id.'
+    if index.has id
+      panic make Error "Duplicate model id #{id}"
+    index.set id, entry
+    entry
+
+  forward: (entry, keys, previous) ->
+    notify = (key) => @trigger "change:#{key}", entry, entry.get(key), previous[key]
+    notify key forEvery key in keys
+    @trigger 'change', entry, keys, previous
+
+  replaceAll: (items) ->
+    unless Array.isArray items
+      panic make TypeError 'Expected an array of models or attributes.'
+    # Prepare the complete replacement before detaching any live listeners.
+    index = make Map()
+    convert = (item) => @prepare item, index
+    models = _.map items, convert
+    @stopListening nothing, 'change', @forward
+    @byId = index
+    @models = models
+    @length = models.length
+    watch = (entry) => @listenTo entry, 'change', @forward
+    watch entry forEvery entry in models
+    @
+
+  reset: (items = []) ->
+    @replaceAll items
+    @trigger 'reset', @
+
+  get: (id) -> @byId.get id
+
+  at: (index :: Int) -> @models.at index
+
+  add: (item, options = {}) ->
+    position = options.at orElse @length
+    unless Number.isInteger(position) and position >= 0 and position <= @length
+      panic make RangeError 'Invalid collection insertion position.'
+    entry = @prepare item, @byId
+    @models.splice position, 0, entry
+    @length = @models.length
+    @listenTo entry, 'change', @forward
+    @trigger 'add', entry, @, position
+    entry
+
+  remove: (item) ->
+    entry = if item areYouA Model then item otherwise @get item
+    unless entry and @get(entry.get('id')) is entry
+      return nothing
+    position = @models.indexOf entry
+    @stopListening entry, 'change', @forward
+    @byId.delete entry.get('id')
+    @models.splice position, 1
+    @length = @models.length
+    @trigger 'remove', entry, @, position
+    entry
+
+  filter: (matches) -> _.filter @models, matches
+  find: (matches) -> _.find @models, matches
+  map: (transform) -> _.map @models, transform
+
+  where: (attrs) ->
+    matches = (entry) ->
+      same = (key) -> Object.is entry.get(key), attrs[key]
+      Object.keys(attrs).every same
+    @filter matches
+
+  toJSON: ->
+    serialize = (entry) -> entry.toJSON()
+    @map serialize
+
+share {Collection}

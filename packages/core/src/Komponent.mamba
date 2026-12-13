@@ -1,0 +1,59 @@
+grab {Events} from './Events'
+
+# A renderer owns presentation. Keep its callback out of application state.
+renderers = make WeakMap()
+initializing = make WeakSet()
+
+checkState = (value) ->
+  unless typeof value is 'object' and value isnt nothing and not Array.isArray(value)
+    panic make TypeError 'Komponent state must be an object.'
+  value
+
+blueprint Komponent inheritsFrom Events
+  constructor: (props = {}) ->
+    super()
+    @props = props
+    @previous = nothing
+
+  prevState: -> @previous
+
+  setState: (update, keepLastState :: Boolean = no) ->
+    patch = if typeof update is 'function' then update @state, @props otherwise update
+    checkState patch
+    if keepLastState
+      @previous = @state
+    @state = Object.assign {}, @state, patch
+    @rePresent()
+
+  # A model event may pass arguments. Only the component itself goes to the renderer.
+  rePresent: =>
+    invalidate = renderers.get @
+    if invalidate
+      invalidate @
+
+# Wait until subclass construction finishes so explicit JS state takes precedence.
+initializeKomponent = (instance, invalidate) ->
+  if renderers.has(instance) or initializing.has(instance)
+    return instance
+  initializing.add instance
+  attempt
+    initial = if typeof instance.state is 'function' then instance.state() otherwise instance.state
+    instance.state = checkState (initial orElse {})
+    if instance.komponentGenesis
+      instance.komponentGenesis()
+    renderers.set instance, invalidate
+    instance
+  onFail error
+    instance.stopListening()
+    panic error
+  regardless
+    initializing.delete instance
+
+createKomponent = (Type, props = {}, invalidate) ->
+  instance = make Type props
+  initializeKomponent instance, invalidate
+
+releaseKomponent = (instance) ->
+  renderers.delete instance
+
+share {Komponent, createKomponent, initializeKomponent, releaseKomponent}

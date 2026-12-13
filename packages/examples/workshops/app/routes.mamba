@@ -1,0 +1,10 @@
+grab {route} from '@kofu/router'
+grab {listSessions} from '../api/seats.server'
+grab {Schedule, MySessions} from './Schedule'
+
+routes = [
+  route '/', Schedule, loader: listSessions
+  route '/mine', MySessions, loader: listSessions
+]
+
+share {routes}

@@ -1,0 +1,140 @@
+grab {Komponent, mount} from 'kofujs/core'
+grab {route, matcher} from 'kofujs/router'
+grab {main, header, aside, div, h1, p, button, a, ul, li, span, komponent} from 'kofujs/view'
+grab {getUser, logOut} from '../utilities/users-service'
+grab {getAll} from '../utilities/items-api'
+grab * as orders from '../utilities/orders-api'
+grab shell from '../router/AppRouter.module.scss'
+grab newPage from '../pages/NewOrderPage/NewOrderPage.module.scss'
+grab historyPage from '../pages/OrderHistoryPage/OrderHistoryPage.module.scss'
+grab categories from '../components/CategoryList/CategoryList.module.scss'
+grab menu from '../components/MenuList/MenuList.module.scss'
+grab dish from '../components/MenuListItem/MenuListItem.module.scss'
+grab userBox from '../components/UserLogOut/UserLogOut.module.scss'
+grab {Auth, logo} from './Auth'
+grab {detail, receipts, message} from './Order'
+
+logout = ->
+  logOut()
+  location.replace '/'
+
+account = (user) ->
+  div {className: userBox.UserLogOut}, ->
+    div user.name
+    div {className: userBox.email}, user.email
+    button '.btn-sm', {onclick: logout}, 'LOG OUT'
+
+blueprint NewOrder inheritsFrom Komponent
+  state: ->
+    items: []
+    names: []
+    selected: ''
+    cart: nothing
+    busy: no
+    error: ''
+
+  komponentDidMount: -> @load()
+
+  load: =>
+    attempt
+      [items, cart] = waitForIt Promise.all [getAll(), orders.getCart()]
+      nameOf = (item) -> item.category.name
+      names = _.uniq _.map items, nameOf
+      @setState {items, names, selected: names[0], cart, error: ''}
+    onFail error
+      @setState error: 'Unable to load the menu.'
+
+  update: (task) =>
+    if @state.busy or @state.error
+      return
+    @setState {busy: yes}
+    attempt
+      cart = waitForIt task()
+      @setState {cart}
+    onFail error
+      @setState error: 'Check the saved order before trying again.'
+    regardless
+      @setState {busy: no}
+
+  change: (id, qty :: Int) =>
+    @update -> orders.setItemQtyInCart id, qty
+
+  checkout: =>
+    @update ->
+      waitForIt orders.checkout()
+      location.assign '/orders'
+
+  category: (name) =>
+    active = name is @state.selected
+    choose = => @setState selected: name
+    li {key: name, className: if active then categories.active otherwise ''}, ->
+      button {type: 'button', 'aria-pressed': active, onclick: choose}, name
+
+  item: (food) =>
+    add = => @update -> orders.addItemToCart food._id
+    div {key: food._id, className: dish.MenuListItem}, =>
+      div {className: dish.emoji + ' flex-ctr-ctr'}, food.emoji
+      div {className: dish.name}, food.name
+      div {className: dish.buy}, =>
+        span "$#{food.price.toFixed 2}"
+        button '.btn-sm', {onclick: add, disabled: @state.busy}, 'ADD'
+
+  present: ->
+    main {className: newPage.NewOrderPage}, =>
+      header '.page-heading', ->
+        h1 'Made to order.'
+        p 'Good food. Great company.'
+      aside =>
+        logo()
+        ul {className: categories.CategoryList}, =>
+          @category name forEvery name in @state.names
+        a '.button.btn-sm', {href: '/orders'}, 'PREVIOUS ORDERS'
+        account @props.user
+      div {className: menu.MenuList}, =>
+        message @state.error
+        @item food forEvery food in @state.items when food.category.name is @state.selected
+      detail @state.cart, @change, @checkout, @state.busy
+
+blueprint History inheritsFrom Komponent
+  state: -> {all: [], active: nothing, error: ''}
+
+  komponentDidMount: ->
+    attempt
+      all = waitForIt orders.getOrderHistory()
+      @setState {all, active: all[0]}
+    onFail error
+      @setState error: 'Unable to load your orders.'
+
+  select: (order) => @setState {active: order}
+
+  present: ->
+    main {className: historyPage.OrderHistoryPage}, =>
+      header '.page-heading', ->
+        h1 'Your usual. And more.'
+        p 'The order archive'
+      aside {className: historyPage.aside}, =>
+        logo()
+        a '.button.btn-sm', {href: '/orders/new'}, 'NEW ORDER'
+        account @props.user
+      if @state.error
+        message @state.error
+      otherwise
+        receipts @state.all, @state.active, @select
+      detail @state.active
+
+resolve = matcher [route('/orders/new', NewOrder), route('/orders', History)]
+
+blueprint App inheritsFrom Komponent
+  present: ->
+    main {className: shell.App}, =>
+      komponent @props.Page, {user: @props.user}
+
+start = ->
+  user = getUser()
+  page = resolve location.pathname
+  if user and not page
+    return location.replace '/orders/new'
+  Page = if user then page.Page otherwise Auth
+  mount App, document.getElementById('app'), {user, Page}
+
+start()

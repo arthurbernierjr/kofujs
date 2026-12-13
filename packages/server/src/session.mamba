@@ -1,0 +1,61 @@
+grab {createHmac, randomBytes, timingSafeEqual} from 'node:crypto'
+
+viewers = make WeakMap()
+
+anonymousViewer = (request) ->
+  unless viewers.has request
+    panic 'An anonymous viewer requires a verified Kofu request.'
+  viewers.get request
+
+equal = (left, right) ->
+  unless typeof left is 'string'
+    return no
+  a = Buffer.from left
+  b = Buffer.from right
+  a.length is b.length and timingSafeEqual a, b
+
+sessions = (origin :: String, secret) ->
+  url = make URL origin
+  secure = url.protocol is 'https:'
+  local = url.protocol is 'http:' and url.hostname in ['localhost', '127.0.0.1', '[::1]']
+  unless origin is url.origin and (secure or local)
+    panic 'Supply a canonical HTTPS origin or a loopback HTTP origin.'
+  unless secret and Buffer.byteLength(secret) >= 32
+    panic 'Supply a session secret of at least 32 bytes.'
+  cookieName = if secure then '__Host-kofu' otherwise 'kofu-local'
+  sign = (purpose, id) ->
+    mac = createHmac 'sha256', secret
+    mac.update "#{purpose}:#{id}"
+    mac.digest 'base64url'
+
+  read = (request) ->
+    cookies = request.headers.cookie orElse ''
+    prefix = "#{cookieName}="
+    matches = (part) -> part.trim().startsWith prefix
+    cookie = cookies.split(';').find matches
+    unless cookie
+      return nothing
+    token = cookie.trim().substring prefix.length
+    unless /^[\w-]{43}\.[\w-]{43}$/.test token
+      return nothing
+    [id, signature] = token.split '.'
+    if equal(signature, sign('session', id)) then id otherwise nothing
+
+  open = (request, response) ->
+    id = read request
+    unless id
+      id = randomBytes(32).toString 'base64url'
+      signature = sign 'session', id
+      response.cookie cookieName, "#{id}.#{signature}", {httpOnly: yes, secure, sameSite: 'strict', path: '/'}
+    viewers.set request, sign('viewer', id)
+    sign 'csrf', id
+
+  verify = (request) ->
+    id = read request
+    unless id and equal(request.get('x-kofu-csrf'), sign('csrf', id))
+      return no
+    viewers.set request, sign('viewer', id)
+    yes
+  {open, verify}
+
+share {anonymousViewer, sessions}

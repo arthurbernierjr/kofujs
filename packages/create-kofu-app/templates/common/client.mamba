@@ -1,0 +1,5 @@
+grab {hydrate} from '@kofu/core'
+grab {routes} from './app/routes'
+grab './app/style.css'
+
+hydrate {routes}

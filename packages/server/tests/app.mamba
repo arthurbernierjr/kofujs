@@ -1,0 +1,187 @@
+grab {test} from 'node:test'
+grab assert from 'node:assert/strict'
+grab {withApp, inspect} from './artifacts'
+grab {withRuntime, launch, stop} from './runtime'
+grab {release} from './release'
+grab {cleanWorkspace} from './workspace'
+grab {workflows} from './workflows'
+
+# Deferred module scripts run after the parser reaches the interactive state.
+# Capture the actual checkbox before any application script can replace it.
+remember = ->
+  capture = ->
+    if document.readyState is 'interactive'
+      window.originalBox = document.querySelector 'input[type=checkbox]'
+      window.originalState = document.getElementById('kofu-data')?.textContent
+  document.addEventListener 'readystatechange', capture
+
+sameBox = ->
+  box = document.querySelector 'input[type=checkbox]'
+  box and window.originalBox is box and not document.getElementById('kofu-data')
+
+verifyReload = (db, page, task) ->
+  waitForIt page.addInitScript remember
+  # Profile only the unique disposable test database during this navigation.
+  waitForIt db.command {profile: 2}
+  attempt
+    response = waitForIt page.reload()
+    assert.equal response.status(), 200
+    assert.match response.headers()['cache-control'], /no-store/
+    assert.ok waitForIt page.evaluate sameBox
+    snapshot = -> JSON.parse window.originalState
+    state = waitForIt page.evaluate snapshot
+    expected = {id: task._id, done: no, revision: 1, title: task.title}
+    assert.deepEqual state, {path: '/', data: [expected]}
+  regardless
+    waitForIt db.command {profile: 0}
+  queries = db.collection 'system.profile'
+  assert.equal (waitForIt queries.countDocuments {'command.find': 'todos'}), 1
+
+independent = (browser, page, origin) ->
+  other = waitForIt browser.newPage()
+  waitForIt other.goto origin
+  waitForIt other.getByText('0 of 0 done').waitFor {timeout: 5000}
+  title = '#Notes & "</script><strong>plain text</strong>"'
+  waitForIt other.getByLabel('New task').fill title
+  waitForIt other.getByRole('button', {name: '+ Add'}).click()
+  waitForIt other.getByText('0 of 1 done').waitFor {timeout: 5000}
+  first = waitForIt page.context().storageState()
+  second = waitForIt other.context().storageState()
+  view = (storageState, expected, count, absent) ->
+    reader = waitForIt browser.newPage {javaScriptEnabled: no, storageState}
+    attempt
+      response = waitForIt reader.goto origin
+      assert.equal response.status(), 200
+      source = waitForIt response.text()
+      assert.equal source.includes(absent), no
+      assert.doesNotMatch source, /<strong>|viewerId|"owner"|onclick=|onchange=| key=/
+      assert.equal (waitForIt reader.locator('.title').textContent()), expected
+      assert.equal (waitForIt reader.locator('.count').textContent()), count
+      box = reader.getByRole 'checkbox'
+      assert.equal (waitForIt box.getAttribute 'aria-label'), expected
+      assert.equal (waitForIt box.isChecked()), count is '1 of 1 done'
+    regardless
+      waitForIt reader.close()
+  mine = -> view first, 'Read a chapter', '1 of 1 done', '#Notes'
+  theirs = -> view second, title, '0 of 1 done', 'Read a chapter'
+  waitForIt Promise.all [mine(), theirs(), mine(), theirs()]
+  waitForIt other.reload()
+  assert.equal (waitForIt other.locator('.title').textContent()), title
+  waitForIt other.getByRole('button', {name: "Remove #{title}"}).click()
+  waitForIt other.getByText('0 of 0 done').waitFor {timeout: 5000}
+  waitForIt other.close()
+
+exercise = (browser, db, env, restart) ->
+  rows = db.collection 'todos'
+  origin = env.KOFU_ORIGIN
+  forEvery name in ['unknown', 'manifest.json', 'main.js', 'client.js.map', 'client.css.map', 'api/todos.server.mamba']
+    response = waitForIt fetch "#{origin}/#{name}"
+    assert.equal response.status, 404, name
+  page = waitForIt browser.newPage()
+  page.setDefaultTimeout 5000
+  calls = []
+  errors = []
+  record = (request) ->
+    if request.method() is 'POST'
+      calls.push request.url().split('/').pop()
+  logError = (error) -> errors.push error.message
+  page.on 'request', record
+  page.on 'pageerror', logError
+  see = (text) -> page.getByText(text, {exact: yes}).waitFor()
+  click = (name) -> page.getByRole('button', {name, exact: yes}).click()
+  waitForIt page.goto "#{origin}/?from=tasks"
+  waitForIt see '0 of 0 done'
+  width = (element) -> getComputedStyle(element).maxWidth
+  assert.equal (waitForIt page.locator('main').evaluate width), '680px'
+  assert.deepEqual calls, []
+
+  waitForIt page.getByLabel('New task').fill 'Read'
+  waitForIt click '+ Add'
+  waitForIt see '0 of 1 done'
+  first = waitForIt rows.findOne()
+  assert.equal first.revision, 1
+  assert.equal first.done, no
+  assert.deepEqual calls, ['session', 'todos.addTodo']
+  waitForIt verifyReload db, page, first
+  assert.deepEqual calls, ['session', 'todos.addTodo']
+  waitForIt page.getByRole('checkbox').click()
+  waitForIt see '1 of 1 done'
+  saved = waitForIt rows.findOne {_id: first._id}
+  assert.equal saved.revision, 2
+  assert.equal saved.done, yes
+  assert.equal (waitForIt rows.countDocuments()), 1
+  assert.deepEqual calls, ['session', 'todos.addTodo', 'session', 'todos.setDone']
+
+  waitForIt page.reload()
+  waitForIt see '1 of 1 done'
+  assert.ok waitForIt page.getByRole('checkbox').isChecked()
+  assert.ok waitForIt page.evaluate sameBox
+  assert.deepEqual calls.slice(4), []
+  waitForIt click 'Active'
+  waitForIt see 'No tasks in this view.'
+  waitForIt click 'Done'
+  waitForIt click 'Edit Read'
+  waitForIt page.getByLabel('Rename task').fill 'Read a chapter'
+  waitForIt click 'Save'
+  waitForIt see 'Read a chapter'
+  assert.equal (waitForIt rows.findOne()).revision, 3
+  waitForIt restart()
+  waitForIt page.reload()
+  waitForIt see 'Read a chapter'
+  waitForIt see '1 of 1 done'
+
+  waitForIt independent browser, page, origin
+  # Force a real model validation failure and check the initial error page.
+  target = {_id: first._id}
+  waitForIt rows.updateOne target, {$set: {title: ''}}
+  failed = waitForIt page.request.get origin
+  assert.equal failed.status(), 500
+  failure = waitForIt failed.text()
+  assert.match failure, /Could not load this page/
+  assert.doesNotMatch failure, /kofu-data|valid task title|<form|\.mamba|\.js/
+  waitForIt rows.updateOne target, {$set: {title: 'Read a chapter'}}
+  waitForIt page.reload()
+  waitForIt see 'Read a chapter'
+  waitForIt click 'Remove Read a chapter'
+  waitForIt see '0 of 0 done'
+  assert.equal (waitForIt rows.countDocuments()), 0
+  assert.deepEqual calls.slice(4), ['session', 'todos.renameTodo', 'session', 'todos.removeTodo']
+  assert.deepEqual errors, []
+
+verify = (browser, db, env, cwd, script) ->
+  child = waitForIt launch cwd, env, script
+  restart = ->
+    waitForIt stop child
+    child = waitForIt launch cwd, env, script
+  attempt
+    waitForIt exercise browser, db, env, restart
+    waitForIt workflows browser, db, env.KOFU_ORIGIN
+  regardless
+    waitForIt stop child
+
+run = (outdir, graphs) ->
+  inspect outdir, graphs
+  check = (browser, db, env) -> verify browser, db, env, outdir
+  withRuntime check
+
+acceptance = -> withApp run
+workspace = ->
+  check = (browser, db, env) ->
+    production = (cwd) -> verify browser, db, env, cwd, 'start'
+    cleanWorkspace env, browser, production
+  withRuntime check
+
+packages = ->
+  check = (browser, db, env) ->
+    production = (cwd) -> verify browser, db, env, cwd, 'start'
+    release browser, env, production, process.argv[2] is 'alpha'
+  withRuntime check
+
+if process.argv[2] is 'alpha'
+  test 'KofuJS alpha ZIP runs both starters, workshops and the full Todo app', packages
+otherwise if process.argv[2] is 'release'
+  test 'Packed CLI, starters, workshops and the full Todo application run outside the workspace', packages
+otherwise if process.argv[2] is 'workspace'
+  test 'Clean install runs the original Todo scripts and all production workflows', workspace
+otherwise
+  test 'Full Todo SSR reads once, hydrates in place, persists one write and isolates viewers', acceptance

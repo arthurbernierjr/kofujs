@@ -1,0 +1,40 @@
+grab {Komponent} from 'kofujs/core'
+grab {main, h1, h2, div, p, span, button, section, komponent} from 'kofujs/view'
+grab {score, questions} from './score'
+
+blueprint Question inheritsFrom Komponent
+  present: ->
+    item = @props.item
+    selected = @props.selected
+    option = (word :: String) =>
+      choose = => @props.answer item.id, word
+      button {key: word, onclick: choose, 'aria-pressed': word is selected}, word
+    section ->
+      h2 item.prompt
+      div -> option word forEvery word in item.choices
+
+blank = -> {answers: {}}
+
+blueprint Home inheritsFrom Komponent
+  state: blank
+  reset: => @setState blank()
+
+  answer: (id :: String, word :: String) =>
+    answers = Object.assign {}, @state.answers, {[id]: word}
+    @setState {answers}
+
+  present: ->
+    answers = @state.answers
+    count = Object.keys(answers).length
+    card = (item) =>
+      komponent Question, {item, key: item.id, selected: answers[item.id], answer: @answer}
+    main =>
+      span 'MAMBASCRIPT   /   01'
+      h1 'Read the code.'
+      p 'Pick one answer per question. Change your mind as often as you like.'
+      card item forEvery item in questions
+      div '.result', =>
+        p {role: 'status'}, if count is questions.length then "Score #{score answers} / #{count}" otherwise "#{count} of #{questions.length} answered"
+        button {onclick: @reset}, 'Reset'
+
+share {Home}

@@ -1,0 +1,62 @@
+# Test double for the five server calls. Only plain records cross this boundary.
+rows = make Map()
+requests = []
+serial = 0
+failure = nothing
+
+copy = (item) -> Object.assign {}, item
+replace = (item) -> rows.set item.id, copy item
+
+reset = (items) ->
+  rows.clear()
+  requests.length = 0
+  serial = 0
+  failure = nothing
+  replace item forEvery item in items
+
+rejectNext = (message) -> failure = message
+
+record = (name, input) ->
+  requests.push {name, input}
+  if failure
+    message = failure
+    failure = nothing
+    panic make Error message
+
+snapshot = -> Array.from rows.values(), copy
+
+listTodos = ->
+  record 'list'
+  snapshot()
+
+addTodo = (input) ->
+  record 'add', input
+  serial += 1
+  item = {id: "new-#{serial}", title: input.title.trim(), done: no, revision: 1}
+  replace item
+  item
+
+target = (name, input) ->
+  record name, input
+  item = rows.get input.id
+  unless item and item.revision is input.revision
+    panic 'This task changed. Reload the list before trying again.'
+  item
+
+renameTodo = (input) ->
+  item = target 'rename', input
+  item.title = input.title.trim()
+  item.revision += 1
+  copy item
+
+setDone = (input) ->
+  item = target 'toggle', input
+  item.done = input.done
+  item.revision += 1
+  copy item
+
+removeTodo = (input) ->
+  item = target 'remove', input
+  rows.delete item.id
+
+share {reset, rejectNext, replace, snapshot, requests, listTodos, addTodo, renameTodo, setDone, removeTodo}

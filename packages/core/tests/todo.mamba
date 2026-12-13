@@ -1,0 +1,73 @@
+grab {test} from 'node:test'
+grab assert from 'node:assert/strict'
+grab {createKomponent} from '@kofu/core'
+grab {loadRow} from './support/load-row'
+
+TodoRow = loadRow '@kofu/core'
+
+# Only the model and transport are doubles. Exercise the actual row and title rules.
+setup = (succeeds = yes) ->
+  calls = []
+  todo =
+    toJSON: -> {id: 'a', title: '.notes', revision: 3, done: no}
+    rename: (title, revision) -> calls.push ['rename', title, revision]
+    toggle: -> calls.push ['toggle']
+  run = (action) ->
+    unless succeeds
+      return no
+    waitForIt action()
+    yes
+  remove = (model) -> calls.push ['remove', model]
+  row = createKomponent TodoRow, {todo, run, remove, busy: no}
+  {row, calls, todo}
+
+editDraft = ->
+  {row} = setup()
+  other = setup().row
+  assert.deepEqual row.state, {editing: no, draft: ''}
+  edit = row.edit
+  edit()
+  assert.deepEqual row.state, {editing: yes, draft: '.notes', revision: 3}
+  typeTitle = row.typeTitle
+  typeTitle {target: {value: 'Write'}}
+  assert.equal row.state.draft, 'Write'
+  assert.equal other.state.draft, ''
+  row.cancel()
+  assert.equal row.state.editing, no
+
+save = ->
+  {row, calls} = setup()
+  event = {preventDefault: -> nothing}
+  row.edit()
+  row.typeTitle {target: {value: '   '}}
+  waitForIt row.rename event
+  assert.equal calls.length, 0
+  assert.equal row.state.editing, yes
+  row.typeTitle {target: {value: 'Read'}}
+  waitForIt row.rename event
+  assert.deepEqual calls, [['rename', 'Read', 3]]
+  assert.equal row.state.editing, no
+
+failedSave = ->
+  {row} = setup no
+  row.edit()
+  row.typeTitle {target: {value: 'Keep this draft'}}
+  form = row.present().children[0]
+  assert.equal form.tag, 'form'
+  assert.equal form.children[0].props.value, 'Keep this draft'
+  waitForIt form.props.onsubmit {preventDefault: -> nothing}
+  assert.deepEqual row.state, {editing: yes, draft: 'Keep this draft', revision: 3}
+
+handlers = ->
+  {row, calls, todo} = setup()
+  tree = row.present()
+  assert.equal tree.tag, 'li'
+  assert.equal tree.children[1].children[0], '.notes'
+  waitForIt tree.children[0].props.onchange()
+  tree.children[3].props.onclick()
+  assert.deepEqual calls, [['toggle'], ['remove', todo]]
+
+test 'TodoRow keeps detached edit and input handlers bound to one draft', editDraft
+test 'TodoRow rejects blank input and saves the original revision', save
+test 'TodoRow keeps the draft open when a save fails', failedSave
+test 'TodoRow presents the actual title and dispatches each action once', handlers

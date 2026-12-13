@@ -1,0 +1,25 @@
+grab {Komponent} from '@kofu/core'
+grab {main, span, h1, p, button} from '@kofu/view'
+grab {greet} from '../api/greeting.server'
+
+blueprint Home inheritsFrom Komponent
+  state: -> {message: @props.data, busy: no}
+
+  ask: =>
+    @setState busy: yes
+    attempt
+      message = waitForIt greet 'again'
+      @setState {message}
+    onFail error
+      @setState message: 'Try again.'
+    regardless
+      @setState busy: no
+
+  present: ->
+    main =>
+      span 'KOFUJS'
+      h1 {'aria-live': 'polite'}, @state.message
+      p 'Edit the greeting in api/greeting.server.mamba.'
+      button {onclick: @ask, disabled: @state.busy}, 'Say hello'
+
+share {Home}

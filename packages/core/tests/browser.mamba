@@ -1,0 +1,158 @@
+grab {test} from 'node:test'
+grab assert from 'node:assert/strict'
+grab {readFileSync} from 'node:fs'
+grab path from 'node:path'
+grab {build} from 'esbuild'
+grab {cs2js} from 'mambascript'
+grab {chromium} from 'playwright'
+
+bundle = (entry = 'tests/support/browser-entry.mamba') ->
+  root = process.env.KOFU_TODO_DIR or 'tests/fixtures/todos'
+  compile = (file) ->
+    source = readFileSync file.path, 'utf8'
+    contents: cs2js source, {bare: yes, typeCheck: 'error', filename: file.path}
+    loader: 'js'
+  actions = -> {path: path.resolve('tests/support/actions.mamba')}
+  setup = (builder) ->
+    builder.onResolve {filter: /^\.\.\/\.\.\/api\/todos\.server$/}, actions
+    builder.onLoad {filter: /\.mamba$/}, compile
+  result = waitForIt build
+    entryPoints: [entry]
+    write: no
+    bundle: yes
+    resolveExtensions: ['.js', '.mamba']
+    nodePaths: [path.resolve 'node_modules']
+    plugins: [{name: 'mamba', setup}]
+    alias:
+      '@kofu/core': path.resolve 'dist/index.js'
+      '@kofu/view': path.resolve '../view/dist/index.js'
+      'todo-page': path.resolve root, 'app/pages/TodoPage.mamba'
+      'todo-row': path.resolve root, 'app/komponents/TodoRow.mamba'
+  result.outputFiles[0].text
+
+# The following functions execute in Chromium.
+remember = (field) ->
+  window.field = field
+  window.row = field.closest 'li'
+  window.instance = window.root.instanceFor window.row
+  field.setSelectionRange 2, 6, 'backward'
+
+inspect = (field) ->
+  sameField: field is window.field
+  sameRow: field.closest('li') is window.row
+  sameInstance: window.root.instanceFor(window.row) is window.instance
+  focused: document.activeElement is field
+  selection: [field.selectionStart, field.selectionEnd, field.selectionDirection]
+  draft: field.value
+
+move = (stage) -> window.changeList stage
+unmount = -> window.root.unmount()
+
+browserTest = ->
+  content = waitForIt bundle()
+  browser = waitForIt chromium.launch()
+  attempt
+    page = waitForIt browser.newPage()
+    errors = []
+    record = (error) -> errors.push error.message
+    page.on 'pageerror', record
+    page.setDefaultTimeout 4000
+    waitForIt page.setContent '<!doctype html><body></body>'
+    waitForIt page.addScriptTag {content}
+    button = (name) -> page.getByRole 'button', {name, exact: yes}
+    assert.deepEqual errors, []
+    waitForIt button('Edit Read').click()
+    field = page.getByLabel 'Rename task'
+    waitForIt field.fill 'Read a chapter'
+    waitForIt field.evaluate remember
+    expected =
+      sameField: yes
+      sameRow: yes
+      sameInstance: yes
+      focused: yes
+      selection: [2, 6, 'backward']
+      draft: 'Read a chapter'
+    forEvery stage in ['prepend', 'move', 'prepend', 'conflict']
+      waitForIt page.evaluate move, stage
+      actual = waitForIt field.evaluate inspect
+      assert.deepEqual actual, expected, stage
+    assert.ok (waitForIt button('Save').isDisabled())
+    waitForIt button('Cancel').click()
+    box = page.getByRole 'checkbox', {name: 'Other tab'}
+    waitForIt box.click()
+    assert.equal (waitForIt box.isChecked()), no
+    waitForIt page.evaluate unmount
+    assert.equal (waitForIt page.locator('li').count()), 0
+    assert.deepEqual errors, []
+  regardless
+    waitForIt browser.close()
+
+test 'Chromium retains edit identity, focus and selection through moves and conflict', browserTest
+
+# A second entry mounts the unchanged TodoPage and its actual models.
+otherTab = -> window.otherTab()
+actionNames = ->
+  nameOf = (request) -> request.name
+  window.requests.map nameOf
+
+pageTest = ->
+  content = waitForIt bundle 'tests/support/page-entry.mamba'
+  root = process.env.KOFU_TODO_DIR or 'tests/fixtures/todos'
+  styles = readFileSync path.join(root, 'app/style.css'), 'utf8'
+  browser = waitForIt chromium.launch()
+  attempt
+    page = waitForIt browser.newPage {viewport: {width: 390, height: 844}}
+    errors = []
+    record = (error) -> errors.push error.message
+    page.on 'pageerror', record
+    page.setDefaultTimeout 4000
+    waitForIt page.setContent '<!doctype html><body></body>'
+    waitForIt page.addStyleTag {content: styles}
+    waitForIt page.addScriptTag {content}
+    assert.deepEqual errors, []
+    button = (name) -> page.getByRole 'button', {name, exact: yes}
+    see = (text) -> page.getByText(text, {exact: yes}).waitFor()
+    tick = (name) -> page.getByRole('checkbox', {name, exact: yes}).click()
+    draft = page.getByLabel 'New task'
+    waitForIt see '0 of 1 done'
+    waitForIt draft.fill '  '
+    assert.ok (waitForIt button('+ Add').isDisabled())
+    waitForIt draft.fill 'Plan'
+    waitForIt draft.press 'Enter'
+    waitForIt see '0 of 2 done'
+    waitForIt tick 'Plan'
+    waitForIt see '1 of 2 done'
+    waitForIt button('Active').click()
+    assert.equal (waitForIt page.locator('li').count()), 1
+    waitForIt see 'Read'
+    waitForIt button('Done').click()
+    waitForIt see 'Plan'
+    waitForIt button('Edit Plan').click()
+    editor = page.getByLabel 'Rename task'
+    waitForIt editor.fill 'Write'
+    waitForIt button('Save').click()
+    waitForIt button('Remove Write').click()
+    waitForIt see 'No tasks in this view.'
+    waitForIt button('All').click()
+    waitForIt button('Edit Read').click()
+    waitForIt editor.fill 'Do not lose this'
+    waitForIt page.evaluate otherTab
+    waitForIt button('Save').click()
+    waitForIt button('Reload list').click()
+    waitForIt see '1 of 1 done'
+    assert.equal (waitForIt editor.inputValue()), 'Do not lose this'
+    assert.ok (waitForIt button('Save').isDisabled())
+    waitForIt button('Cancel').click()
+    waitForIt tick 'Changed elsewhere'
+    waitForIt see '0 of 1 done'
+    waitForIt button('Remove Changed elsewhere').click()
+    waitForIt see 'Your list is clear. Add your first task above.'
+    calls = waitForIt page.evaluate actionNames
+    assert.deepEqual calls, ['add', 'toggle', 'rename', 'remove', 'rename', 'list', 'toggle', 'remove']
+    waitForIt page.evaluate unmount
+    assert.equal (waitForIt page.locator('main').count()), 0
+    assert.deepEqual errors, []
+  regardless
+    waitForIt browser.close()
+
+test 'Chromium runs full TodoPage CRUD, filters, conflict recovery and teardown', pageTest

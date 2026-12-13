@@ -1,0 +1,8 @@
+grab {Events} from './Events'
+grab {Model} from './Model'
+grab {Collection} from './Collection'
+grab {Komponent, createKomponent, initializeKomponent} from './Komponent'
+grab {hydrate} from './bootstrap'
+grab {mount} from './Root'
+
+share {Events, Model, Collection, Komponent, createKomponent, initializeKomponent, mount, hydrate}

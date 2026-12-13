@@ -1,0 +1,6 @@
+grab {serverFn} from '@kofu/server'
+
+greet = serverFn (input) ->
+  if input is 'again' then 'Hello again.' otherwise 'Hello from Kofu.'
+
+share {greet}

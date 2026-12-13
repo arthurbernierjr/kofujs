@@ -1,0 +1,9 @@
+grab {route} from '@kofu/router'
+grab {listTodos} from '../api/todos.server'
+grab {TodoPage} from './pages/TodoPage'
+
+routes = [
+  route '/', TodoPage, loader: listTodos
+]
+
+share {routes}

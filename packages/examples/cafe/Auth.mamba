@@ -1,0 +1,70 @@
+grab {Komponent} from 'kofujs/core'
+grab {div, main, label, input, h1, h2, form, button, p} from 'kofujs/view'
+grab {login, signUp} from '../utilities/users-service'
+grab brand from '../components/Logo/Logo.module.scss'
+grab styles from '../pages/AuthPage/AuthPage.module.scss'
+
+logo = ->
+  div {className: brand.Logo}, ->
+    div 'GOAT'
+    div 'CAFE'
+
+blank = -> {name: '', email: '', password: '', confirm: ''}
+
+blueprint Auth inheritsFrom Komponent
+  state: -> {signup: no, fields: blank(), busy: no, error: ''}
+
+  toggle: =>
+    @setState {signup: not @state.signup, fields: blank(), error: ''}
+
+  change: (event) =>
+    {name, value} = event.target
+    fields = Object.assign {}, @state.fields, {[name]: value}
+    @setState {fields, error: ''}
+
+  submit: (event) =>
+    event.preventDefault()
+    fields = @state.fields
+    signup = @state.signup
+    busy = @state.busy
+    if busy or (signup and fields.confirm isnt fields.password)
+      return
+    @setState {busy: yes}
+    attempt
+      if signup then waitForIt signUp fields otherwise waitForIt login fields
+      location.replace '/orders/new'
+    onFail error
+      reason = if signup then 'Sign Up Failed - Try Again' otherwise 'Log In Failed - Try Again'
+      @setState {busy: no, error: reason}
+
+  field: (name :: String, title :: String, type = 'text') ->
+    label {for: name}, title
+    input {name, type, id: name, value: @state.fields[name], oninput: @change, required: yes}
+
+  present: ->
+    fields = @state.fields
+    signup = @state.signup
+    busy = @state.busy
+    error = @state.error
+    disabled = busy or (signup and (not fields.password or fields.confirm isnt fields.password))
+    main {className: styles.AuthPage}, =>
+      div =>
+        logo()
+        h1 'Good food. Great company.'
+        button {'data-auth-toggle': 'true', onclick: @toggle, disabled: busy}, if signup then 'LOG IN' otherwise 'SIGN UP'
+      div =>
+        h2 if signup then 'There’s a seat for you.' otherwise 'Welcome to the table.'
+        p if signup then 'Create an account and find your favorites.' otherwise 'Log in to order your favorites.'
+        div =>
+          div '.form-container', =>
+            form {onsubmit: @submit}, =>
+              if signup
+                @field 'name', 'Name'
+              @field 'email', 'Email', 'email'
+              @field 'password', 'Password', 'password'
+              if signup
+                @field 'confirm', 'Confirm', 'password'
+              button {type: 'submit', disabled}, if signup then 'SIGN UP' otherwise 'LOG IN'
+          p '.error-message', {role: 'alert'}, error
+
+share {Auth, logo}

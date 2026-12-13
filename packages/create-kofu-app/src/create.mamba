@@ -1,0 +1,82 @@
+#!/usr/bin/env mamba
+grab path from 'node:path'
+grab {readFileSync, writeFileSync, existsSync, mkdirSync} from 'node:fs'
+
+base = path.resolve __dirname, '..'
+pkg = JSON.parse readFileSync(path.join(base, 'package.json'), 'utf8')
+version = pkg.version
+unified = pkg.name is 'create-kofujs-app'
+usage = "Usage: #{pkg.name} <name> [--template basic|fullstack] [--local <tarball-folder>]"
+
+create = (args) ->
+  name = args.shift()
+  if name is '--help'
+    return present usage
+  unless name and /^[a-z0-9][a-z0-9_-]{0,99}$/.test(name) and name not in ['node_modules', 'favicon.ico']
+    panic make Error usage
+  template = 'basic'
+  while args.length
+    flag = args.shift()
+    value = args.shift()
+    unless value
+      panic make Error usage
+    consider flag
+      when '--template' then template = value
+      when '--local' then local = path.resolve value
+      otherwise panic make Error usage
+  unless template in ['basic', 'fullstack']
+    panic make Error usage
+  dest = path.resolve name
+  if existsSync dest
+    panic 'Choose a new directory. The destination already exists.'
+  dependency = (id) ->
+    unless local
+      return version
+    prefix = if unified then 'kofujs' otherwise "kofu-#{id}"
+    file = path.join local, "#{prefix}-#{version}.tgz"
+    unless existsSync file
+      panic make Error "Missing local package for #{prefix}."
+    "file:#{path.relative(dest, file)}"
+  manifest =
+    name: name
+    private: yes
+    engines: {node: '>=22.15'}
+    scripts:
+      dev: 'kofu dev'
+      build: 'kofu build'
+      start: 'node --env-file-if-exists=.env dist/main.js'
+    dependencies:
+      express: '5.3.0'
+      mambascript: '2.0.1'
+  if unified
+    manifest.dependencies.kofujs = dependency 'kofujs'
+  otherwise
+    add = (id) -> manifest.dependencies["@kofu/#{id}"] = dependency id
+    add id forEvery id in ['core', 'view', 'router', 'server']
+    manifest.devDependencies = {'@kofu/cli': dependency 'cli'}
+
+  files = make Map()
+  load = (folder, file) ->
+    source = path.join base, 'templates', folder, file
+    files.set file, readFileSync(source, 'utf8')
+  load 'common', file forEvery file in ['main.mamba', 'client.mamba', 'app/style.css', 'README.md']
+  load template, file forEvery file in ['app/Home.mamba', 'app/routes.mamba']
+  if template is 'fullstack'
+    load template, 'api/greeting.server.mamba'
+  files.set 'package.json', JSON.stringify(manifest, nothing, 2) + '\n'
+  files.set '.gitignore', 'node_modules/\ndist/\n.env\n.env.*\n'
+  # Reserve a new directory only after every input passes validation.
+  mkdirSync dest
+  write = (contents, file) ->
+    target = path.join dest, file
+    mkdirSync path.dirname(target), {recursive: yes}
+    writeFileSync target, contents, {flag: 'wx'}
+  files.forEach write
+  present "Created #{name}. Set PORT in .env, then run:"
+  present "  cd #{name}\n  npm install\n  npm run dev"
+
+attempt
+  create process.argv.slice(2)
+onFail error
+  complain error.message
+  process.exitCode = 1

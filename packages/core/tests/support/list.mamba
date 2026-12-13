@@ -1,0 +1,27 @@
+grab {Komponent} from '@kofu/core'
+grab {main, div, ul, komponent} from '@kofu/view'
+
+task = (id :: String, title :: String, revision = 1) ->
+  id: id
+  toJSON: -> {id, title, done: no, revision}
+  toggle: -> no
+
+makeList = (TodoRow) ->
+  blueprint List inheritsFrom Komponent
+    run: (action) =>
+      result = action()
+      @rePresent()
+      result
+
+    show: (todo) =>
+      komponent TodoRow, {key: todo.id, todo, busy: no, run: @run}
+
+    present: ->
+      main =>
+        if @props.error
+          div {role: 'alert'}, 'Reload'
+        ul =>
+          @show item forEvery item in @props.tasks
+  List
+
+share {makeList, task}

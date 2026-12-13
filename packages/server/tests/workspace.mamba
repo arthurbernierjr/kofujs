@@ -1,0 +1,89 @@
+grab assert from 'node:assert/strict'
+grab {execFileSync} from 'node:child_process'
+grab {cpSync, mkdtempSync, readFileSync, writeFileSync, rmSync, existsSync} from 'node:fs'
+grab {tmpdir} from 'node:os'
+grab path from 'node:path'
+grab {setTimeout} from 'node:timers/promises'
+grab {launch, stop} from './runtime'
+grab {root, inspectAssets} from './artifacts'
+
+# Only copy inputs. The test never edits the application checkout or copies .env.
+prepare = (base) ->
+  copy = (name) -> cpSync path.resolve('..', name), path.join(base, name), {recursive: yes}
+  copy file forEvery file in ['package.json', 'pnpm-workspace.yaml', 'pnpm-lock.yaml']
+  forEvery folder in ['core', 'server', 'router', 'view', 'cli']
+    copy "#{folder}/package.json"
+    copy "#{folder}/src"
+  copy 'create-kofu-app/package.json'
+  copy 'examples/workshops/package.json'
+  copy 'docs/package.json'
+  cwd = path.join base, 'core/tests/fixtures/todos'
+  forEvery file in ['main.mamba', 'client.mamba', 'server.mamba', 'package.json', 'app', 'api', 'database', 'shared', 'tests']
+    cpSync path.join(root, file), path.join(cwd, file), {recursive: yes}
+  install = ['install', '--frozen-lockfile', '--ignore-scripts']
+  execFileSync 'pnpm', install, {cwd: base, stdio: 'inherit'}
+  execFileSync 'npm', ['run', 'build'], {cwd: base, stdio: 'inherit'}
+  execFileSync 'npm', ['test'], {cwd, stdio: 'inherit'}
+  cwd
+
+eventually = (check) ->
+  forEvery i in [1..120]
+    if waitForIt check()
+      return
+    waitForIt setTimeout 75
+  panic 'Timed out waiting for the development server.'
+
+checkDev = (cwd, env, browser) ->
+  entry = path.join cwd, 'client.mamba'
+  css = path.join cwd, 'app/style.css'
+  source = readFileSync entry, 'utf8'
+  original = readFileSync css, 'utf8'
+  development = Object.assign {}, env, {NODE_ENV: 'development'}
+  child = waitForIt launch cwd, development, 'dev'
+  attempt
+    origin = env.KOFU_ORIGIN
+    response = waitForIt fetch origin
+    assert.match (waitForIt response.text()), /My tasks/
+    page = waitForIt browser.newPage()
+    page.setDefaultTimeout 5000
+    waitForIt page.goto origin
+    waitForIt page.getByLabel('New task').fill 'Keep across rebuilds'
+    waitForIt page.getByRole('button', {name: '+ Add'}).click()
+    waitForIt page.getByText('0 of 1 done').waitFor()
+    writeFileSync entry, "#{source}\ngrab './absent-module'\n"
+    failed = -> child.log.includes 'Kofu build failed'
+    waitForIt eventually failed
+    assert.equal (waitForIt fetch origin).status, 200
+    writeFileSync entry, source
+    writeFileSync css, "#{original}\nbody { --kofu-watch: 1; }\n"
+    rebuilt = ->
+      attempt
+        response = waitForIt fetch "#{origin}/client.css"
+        (waitForIt response.text()).includes '--kofu-watch'
+      onFail error
+        no
+    waitForIt eventually rebuilt
+    waitForIt page.reload()
+    waitForIt page.getByText('Keep across rebuilds', {exact: yes}).waitFor()
+    waitForIt page.getByRole('button', {name: 'Remove Keep across rebuilds'}).click()
+    waitForIt page.getByText('0 of 0 done').waitFor()
+    waitForIt page.close()
+  regardless
+    waitForIt stop child
+    writeFileSync entry, source
+    writeFileSync css, original
+
+cleanWorkspace = (env, browser, production) ->
+  base = mkdtempSync path.join(tmpdir(), 'kofu-workspace-')
+  attempt
+    cwd = prepare base
+    waitForIt checkDev cwd, env, browser
+    dist = path.join cwd, 'dist'
+    assert.equal existsSync(path.join(dist, 'main.js')), no
+    execFileSync 'npm', ['run', 'build'], {cwd, stdio: 'inherit'}
+    inspectAssets dist
+    waitForIt production cwd
+  regardless
+    rmSync base, {recursive: yes, force: yes}
+
+share {cleanWorkspace}

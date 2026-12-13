@@ -1,0 +1,47 @@
+grab {Events} from './Events'
+
+attributesFrom = (value) ->
+  unless value and typeof value is 'object' and not Array.isArray(value)
+    panic make TypeError 'Expected a model attribute object.'
+  Object.entries value
+
+merge = (before, patch) ->
+  entries = attributesFrom before
+  Object.freeze Object.fromEntries entries.concat attributesFrom patch
+
+blueprint Model inheritsFrom Events
+  constructor: (attrs = {}) ->
+    super()
+    defaults = if typeof @defaults is 'function' then @defaults() otherwise @defaults
+    @attributes = @checked merge (defaults orElse {}), attrs
+
+  checked: (candidate) ->
+    if @validate
+      issue = @validate candidate
+      if issue
+        panic make TypeError issue
+    candidate
+
+  get: (key :: String) ->
+    if Object.hasOwn @attributes, key
+      @attributes[key]
+
+  set: (changes, value) ->
+    patch = if typeof changes is 'string' then Object.fromEntries [[changes, value]] otherwise changes
+    previous = @attributes
+    candidate = merge previous, patch
+    if candidate.id isnt previous.id
+      panic make TypeError 'Model identifiers cannot change.'
+    changed = (key) -> not Object.hasOwn(previous, key) or not Object.is(previous[key], candidate[key])
+    keys = _.filter Object.keys(patch), changed
+    unless keys.length
+      return @
+
+    @attributes = @checked candidate
+    notify = (key) => @trigger "change:#{key}", @, candidate[key], previous[key]
+    notify key forEvery key in keys
+    @trigger 'change', @, keys, previous
+
+  toJSON: -> Object.fromEntries Object.entries @attributes
+
+share {Model}

@@ -1,0 +1,32 @@
+{
+  "name": "@kofu/core",
+  "version": "2.0.0-alpha.1",
+  "private": true,
+  "exports": {
+    ".": "./dist/index.js",
+    "./render": "./dist/render.js"
+  },
+  "scripts": {
+    "build": "mamba --strict -c --cjs ../router/src/*.mamba -o ../router/dist && mamba --strict -c --cjs ../view/src/*.mamba -o ../view/dist && mamba --strict -c --cjs src/*.mamba -o dist",
+    "test:browser": "npm run build && mamba --strict tests/browser.mamba",
+    "test:legacy": "esbuild tests/fixtures/legacy.jsx --platform=node --jsx-factory=h --outfile=tests/generated/legacy.cjs && mamba --strict tests/legacy.mamba",
+    "test:core": "npm run build && mamba --strict tests/komponent.mamba && mamba --strict tests/todo.mamba && mamba --strict tests/render.mamba && mamba --strict tests/data.mamba && mamba --strict tests/page.mamba && mamba --strict tests/hydrate.mamba",
+    "test": "npm run test:legacy && npm run test:core && mamba --strict tests/parity.mamba"
+  },
+  "engines": {
+    "node": ">=22.15"
+  },
+  "dependencies": {
+    "@kofu/router": "file:../router",
+    "@kofu/view": "file:../view",
+    "snabbdom": "0.7.4",
+    "mambascript": "2.0.1"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12",
+    "jsdom": "26.1.0",
+    "kofujs": "1.1.0-alpha.7",
+    "playwright": "1.65.2"
+  },
+  "license": "MIT"
+}

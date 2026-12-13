@@ -1,0 +1,83 @@
+grab {test} from 'node:test'
+grab assert from 'node:assert/strict'
+grab {Komponent, createKomponent, initializeKomponent} from '@kofu/core'
+grab nativeRow from './fixtures/native.cjs'
+
+blueprint Probe inheritsFrom Komponent
+  state: ->
+    @props.record 'state'
+    count: @props.start
+    label: 'tasks'
+
+  komponentGenesis: ->
+    @props.record "genesis #{@state.count}"
+    @setState {ready: yes}
+
+  komponentDidMount: ->
+    panic 'Construction must not mount the instance.'
+
+  increment: =>
+    advance = (state, props) -> {count: state.count + props.step}
+    @setState advance, yes
+
+construct = ->
+  events = []
+  record = (value) -> events.push value
+  props = {record, start: 2, step: 3}
+  instance = createKomponent Probe, props, record
+  assert.ok instance areYouA Probe
+  assert.ok instance areYouA Komponent
+  assert.equal instance.props, props
+  assert.equal (initializeKomponent instance), instance
+  assert.deepEqual events, ['state', 'genesis 2']
+  assert.deepEqual instance.state, {count: 2, label: 'tasks', ready: yes}
+
+updates = ->
+  changes = []
+  record = -> nothing
+  invalidate = (instance) -> changes.push instance
+  instance = createKomponent Probe, {record, start: 2, step: 3}, invalidate
+  original = instance.state
+  increment = instance.increment
+  increment()
+  assert.deepEqual instance.state, {count: 5, label: 'tasks', ready: yes}
+  assert.deepEqual instance.prevState(), original
+  assert.equal original.count, 2
+  assert.deepEqual changes, [instance]
+  refresh = instance.rePresent
+  refresh {count: 99}
+  assert.deepEqual changes, [instance, instance]
+  assert.equal instance.state.count, 5
+
+nativeSubclass = ->
+  labels = []
+  record = (label) -> labels.push label
+  NativeRow = nativeRow Komponent
+  row = createKomponent NativeRow, {record, label: 'Plan'}
+  row.setState {count: 3}
+  assert.deepEqual labels, ['Plan']
+  assert.deepEqual row.state, {label: 'Plan', count: 3}
+
+isolated = ->
+  first = createKomponent Komponent
+  second = createKomponent Komponent
+  first.setState {draft: 'mine'}
+  assert.deepEqual second.state, {}
+  assert.equal second.prevState(), nothing
+
+invalidPatch = ->
+  changes = []
+  record = (instance) -> changes.push instance
+  instance = createKomponent Komponent, {}, record
+  previous = instance.state
+  reject = -> instance.setState [], yes
+  assert.throws reject, TypeError
+  assert.equal instance.state, previous
+  assert.equal instance.prevState(), nothing
+  assert.equal changes.length, 0
+
+test 'Reject invalid state before updating or requesting presentation', invalidPatch
+test 'Props, state factory and Genesis run in order once without a mount', construct
+test 'Bound updates merge immutable state and request presentation', updates
+test 'Native JS constructor state wins over the prototype factory', nativeSubclass
+test 'Default state belongs to one instance', isolated

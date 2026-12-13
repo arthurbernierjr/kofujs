@@ -1,0 +1,48 @@
+grab {existsSync, readFileSync, readdirSync} from 'node:fs'
+grab path from 'node:path'
+grab assert from 'node:assert/strict'
+
+catalog = require '../../examples/projects/catalog.json'
+ids = catalog.map (row) -> row[0]
+assert.equal ids.length, 20
+assert.equal (make Set ids).size, 20
+pending = []
+forEvery id in ids
+  assert.match id, /^[0-9]{2}$/
+  base = path.resolve '../examples/projects', id
+  complete = existsSync(path.join(base, 'app/Home.mamba')) and existsSync(path.join(base, 'acceptance.mamba'))
+  unless complete
+    pending.push id
+present "Project implementations #{20 - pending.length}/20"
+if pending.length
+  present "Missing #{pending.join ', '}"
+  process.exitCode = 1
+
+dir = process.env.KOFU_COURSE_DIR
+unless dir
+  panic 'Set KOFU_COURSE_DIR to the course sessions directory.'
+lessons = readdirSync(dir).filter (file) -> file.endsWith '.md'
+assert.ok lessons.length >= 79
+usesReact = (file) ->
+  text = readFileSync path.join(dir, file), 'utf8'
+  /from ['"]react(?:-dom|-router-dom)?(?:\/[^'"]*)?['"]|require ['"]react|createRoot\(|use(State|Effect|Ref) /.test text
+found = _.filter lessons, usesReact
+present "Reviewed #{lessons.length} lessons. React-specific code in #{found.length}."
+required = ['4.10', '4.11', '4.12', '4.13', '10.1', '10.2', '10.3', '12.2', '12.4']
+forEvery file in found
+  key = file.split('-').slice(0, 2).join '.'
+  unless required.includes key
+    required.push key
+forEvery key in required
+  assert.match key, /^\d+\.\d+$/
+  base = path.resolve '../examples/course', key
+  if existsSync(path.join(base, 'acceptance.mamba')) and existsSync(path.join(base, 'README.md'))
+    {execFileSync} = require 'node:child_process'
+    execFileSync 'mamba', ['--strict', 'acceptance.mamba'], {cwd: base, stdio: 'inherit'}
+  otherwise
+    present "Missing course verification #{key}"
+    process.exitCode = 1
+if process.exitCode
+  complain 'Release blocked. Complete the outstanding projects and course migration.'
+otherwise
+  present 'Implementation checks passed. Review the behavioral evidence before any publication.'

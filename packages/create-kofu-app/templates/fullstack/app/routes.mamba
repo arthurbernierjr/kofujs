@@ -1,0 +1,6 @@
+grab {route} from '@kofu/router'
+grab {greet} from '../api/greeting.server'
+grab {Home} from './Home'
+
+routes = [route '/', Home, loader: greet]
+share {routes}

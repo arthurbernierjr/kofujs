@@ -1,0 +1,25 @@
+grab {Collection} from '@kofu/core'
+grab {Todo} from './Todo'
+grab {listTodos, addTodo, removeTodo} from '../../api/todos.server'
+grab {matchesFilter} from '../../shared/todos'
+
+blueprint TodoList inheritsFrom Collection
+  model: Todo
+
+  createTask: (title :: String) ->
+    saved = waitForIt addTodo {title}
+    @add saved, {at: 0}
+
+  removeTask: (todo) ->
+    waitForIt removeTodo todo.target()
+    @remove todo
+
+  refresh: ->
+    todos = waitForIt listTodos()
+    @reset todos
+
+  visible: (filter :: String) ->
+    matches = (task) -> matchesFilter task.attributes, filter
+    _.filter @models, matches
+
+share {TodoList}

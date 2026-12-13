@@ -1,0 +1,8 @@
+grab {buildApp} from '@kofu/server/build'
+
+bundle = ->
+  root = process.env.KOFU_TODO_DIR or '../core/tests/fixtures/todos'
+  waitForIt buildApp {root, outdir: 'dist/todos'}
+  present 'Built the Todo application in dist/todos.'
+
+bundle()

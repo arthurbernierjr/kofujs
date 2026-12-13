@@ -1,0 +1,58 @@
+grab {test} from 'node:test'
+grab assert from 'node:assert/strict'
+grab {createManifest, problem, serverFn} from '@kofu/server'
+grab {file, listen, session, request} from './support'
+
+boundary = ->
+  reached = []
+  echo = serverFn (input, context) ->
+    reached.push context.viewerId
+    input
+  fail = serverFn ->
+    panic 'internal details'
+  invalid = serverFn ->
+    panic problem 409, 'Refresh the item.'
+  registry = createManifest [{name: 'test', file, functions: {echo, fail, invalid}}]
+  {origin, close} = waitForIt listen registry, {}
+  attempt
+    first = waitForIt session origin
+    other = waitForIt session origin
+    assert.match first.cookie, /HttpOnly/
+    assert.match first.cookie, /SameSite=Strict/
+    assert.notEqual first.cookie, other.cookie
+    endpoint = 'actions/test.echo'
+    send = (extra, body) ->
+      headers = Object.assign {}, first.headers, extra
+      reply = waitForIt request origin, endpoint, {input: 1}, {headers, body}
+      reply.status
+    assert.equal (waitForIt send {Origin: 'https://other.example'}), 403
+    assert.equal (waitForIt send {'X-Kofu-CSRF': ''}), 403
+    assert.equal (waitForIt send {Cookie: other.headers.Cookie}), 403
+    assert.equal (waitForIt send {Cookie: 'invalid'}), 403
+    assert.equal (waitForIt send {'Content-Type': 'text/plain'}), 415
+    assert.equal (waitForIt send {}, '{'), 400
+    assert.equal (waitForIt send {}, '{"input":1,"context":{}}'), 400
+    assert.equal (waitForIt send {}, '{"input":{"__proto__":{}}}'), 400
+    assert.equal (waitForIt send {}, JSON.stringify({input: 'x'.repeat(9000)})), 413
+    unknown = waitForIt first.call 'test.unknown'
+    assert.equal unknown.status, 404
+    wrongMethod = waitForIt fetch "#{origin}/_kofu/#{endpoint}"
+    assert.equal wrongMethod.status, 405
+    assert.equal reached.length, 0
+    zero = waitForIt first.call 'test.echo', 0
+    assert.equal zero.data.data, 0
+    assert.equal zero.headers.get('cache-control'), 'no-store'
+    waitForIt first.call 'test.echo', no
+    waitForIt other.call 'test.echo', nothing
+    assert.equal reached[0], reached[1]
+    assert.notEqual reached[0], reached[2]
+    expected = waitForIt first.call 'test.invalid'
+    assert.equal expected.status, 409
+    assert.deepEqual expected.data, {message: 'Refresh the item.'}
+    unexpected = waitForIt first.call 'test.fail'
+    assert.equal unexpected.status, 500
+    assert.deepEqual unexpected.data, {message: 'Action failed.'}
+  regardless
+    waitForIt close()
+
+test 'HTTP guards run before actions and only public errors reach clients', boundary

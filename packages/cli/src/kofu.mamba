@@ -1,0 +1,97 @@
+#!/usr/bin/env mamba
+grab path from 'node:path'
+grab {existsSync, watch, mkdtempSync, mkdirSync, rmSync} from 'node:fs'
+grab {spawn} from 'node:child_process'
+grab {once} from 'node:events'
+grab {randomBytes} from 'node:crypto'
+grab {buildApp} from '@kofu/server/build'
+
+# Keep the development server alive while compiling the next version.
+# Every build has its own output so a failed edit cannot mix two versions.
+develop = (root, dist) ->
+  if existsSync '.env'
+    process.loadEnvFile()
+  env = Object.assign {}, process.env, {NODE_ENV: 'development'}
+  port = Number env.PORT
+  unless Number.isInteger(port) and port > 0 and port <= 65535
+    panic 'Set a valid PORT in the environment or .env.'
+  env.KOFU_ORIGIN or= "http://127.0.0.1:#{env.PORT}"
+  env.KOFU_SESSION_KEY or= randomBytes(32).toString 'hex'
+  mkdirSync dist, {recursive: yes}
+  watchers = []
+  current = nothing
+  closed = no
+  timer = nothing
+  pending = Promise.resolve()
+
+  discard = (outdir) -> rmSync outdir, {recursive: yes, force: yes}
+  stop = ->
+    unless current
+      return
+    {child, outdir} = current
+    current = nothing
+    if not child.exitCode? and not child.signalCode?
+      exited = once child, 'exit'
+      child.kill 'SIGTERM'
+      waitForIt exited
+    discard outdir
+
+  rebuild = ->
+    if closed
+      return
+    outdir = mkdtempSync path.join(dist, 'dev-')
+    attempt
+      waitForIt buildApp {root, outdir}
+      waitForIt stop()
+      if closed
+        return discard outdir
+      child = spawn process.execPath, [path.join(outdir, 'main.js')], {env, stdio: 'inherit'}
+      current = {child, outdir}
+      report = ->
+        if current?.child is child
+          complain 'Kofu server exited. Edit a source file to restart.'
+      child.once 'exit', report
+      present "Kofu built. Starting #{env.KOFU_ORIGIN}"
+    onFail error
+      discard outdir
+      complain "Kofu build failed. #{error.message}"
+
+  queue = -> pending = pending.then rebuild
+  changed = (event, filename) ->
+    if not closed and (not filename or /\.(mamba|css)$/.test(filename))
+      clearTimeout timer
+      timer = setTimeout queue, 100
+  shutdown = ->
+    if closed
+      return
+    closed = yes
+    clearTimeout timer
+    watcher.close() forEvery watcher in watchers
+    waitForIt pending
+    waitForIt stop()
+  process.once 'SIGTERM', shutdown
+  process.once 'SIGINT', shutdown
+  monitor = (directory) ->
+    watchers.push watch directory, {recursive: yes}, changed
+  watchers.push watch root, changed
+  monitor folder forEvery folder in ['app', 'api', 'database', 'shared'] when existsSync folder
+  queue()
+
+run = ->
+  root = process.cwd()
+  dist = path.join root, 'dist'
+  command = process.argv[2]
+  unless command in ['dev', 'build'] and process.argv.length is 3
+    panic 'Usage: kofu dev | kofu build'
+  forEvery file in ['main.mamba', 'client.mamba']
+    unless existsSync file
+      panic make Error "Missing #{file}. Run Kofu from the application root."
+  if command is 'dev'
+    return develop root, dist
+  waitForIt buildApp {root, outdir: dist}
+  present 'Built dist/main.js and browser assets.'
+
+fail = (error) ->
+  complain error.message
+  process.exitCode = 1
+run().catch fail

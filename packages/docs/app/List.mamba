@@ -1,0 +1,18 @@
+grab {Komponent} from '@kofu/core'
+grab {div, button, ul, li} from '@kofu/view'
+
+blueprint List inheritsFrom Komponent
+  state: ->
+    reverse: no
+
+  flip: => @setState reverse: not @state.reverse
+
+  present: ->
+    colors = ['Cobalt', 'Indigo', 'Sky']
+    if @state.reverse
+      colors.reverse()
+    div =>
+      ul -> li {key: name}, name forEvery name in colors
+      button {onclick: @flip}, 'Reverse'
+
+share {List}

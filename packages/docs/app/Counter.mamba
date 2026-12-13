@@ -1,0 +1,16 @@
+grab {Komponent} from '@kofu/core'
+grab {button, div, span} from '@kofu/view'
+
+blueprint Counter inheritsFrom Komponent
+  state: ->
+    count: 0
+
+  step: (delta) => @setState count: @state.count + delta
+
+  present: ->
+    div '.counter', =>
+      button {onclick: => @step(-1)}, '−'
+      span {'aria-live': 'polite'}, @state.count
+      button {onclick: => @step 1}, '+'
+
+share {Counter}

@@ -1,0 +1,9 @@
+grab {mount} from '@kofu/core'
+grab {TodoPage} from 'todo-page'
+grab {reset, snapshot, requests, replace} from './actions'
+
+reset [{id: 'one', title: 'Read', done: no, revision: 1}]
+window.root = mount TodoPage, document.body, {data: snapshot()}
+window.requests = requests
+window.otherTab = ->
+  replace {id: 'one', title: 'Changed elsewhere', done: yes, revision: 2}

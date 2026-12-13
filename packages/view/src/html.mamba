@@ -1,0 +1,43 @@
+# Serialize the same nodes used by the DOM patcher. Keys, hooks and listeners
+# live outside attrs and are never part of the HTML.
+tags = 'main aside header section footer nav h1 h2 div span p a button form input label textarea ul li strong br img hr pre code'.split ' '
+
+text = (value) ->
+  String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('\r', '&#13;')
+
+attribute = (name, value) ->
+  unless /^[A-Za-z_:][A-Za-z0-9_:.-]*$/.test(name) and not /^(?:on|key$)/i.test(name)
+    panic make TypeError 'Invalid HTML attribute.'
+  if value is no or not value exists
+    return ''
+  if value is yes
+    return " #{name}"
+  encoded = text(value).replaceAll('"', '&quot;').replaceAll("'", '&#39;')
+  " #{name}=\"#{encoded}\""
+
+html = (node) ->
+  unless node.sel exists
+    return text node.text
+  tag = node.sel
+  unless tag in tags
+    panic make TypeError 'Invalid HTML element.'
+  {attrs, controls} = node.data
+  opening = "<#{tag}"
+  append = (name) -> opening += attribute name, attrs[name]
+  append name forEvery name in Object.keys(attrs)
+  addControl = (name) -> opening += attribute name, controls[name]
+  addControl name forEvery name in Object.keys(controls) when tag isnt 'textarea' or name isnt 'value'
+  if node.data.hook?.insert
+    opening += ' autofocus'
+  opening += '>'
+  if tag in ['input', 'br', 'hr', 'img']
+    return opening
+  if tag is 'textarea' and controls.value exists
+    body = text controls.value
+    if body.startsWith '\n'
+      body = "\n#{body}"
+  otherwise
+    body = node.children.map(html).join ''
+  "#{opening}#{body}</#{tag}>"
+
+share {html}

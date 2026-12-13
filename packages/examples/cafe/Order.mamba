@@ -1,0 +1,76 @@
+grab {div, button, span, section, p} from 'kofujs/view'
+grab ticket from '../components/OrderDetail/OrderDetail.module.scss'
+grab line from '../components/LineItem/LineItem.module.scss'
+grab list from '../components/OrderList/OrderList.module.scss'
+grab row from '../components/OrderListItem/OrderListItem.module.scss'
+
+money = (amount :: Number) -> "$#{amount.toFixed 2}"
+date = (order) -> (make Date order.updatedAt).toLocaleDateString()
+
+message = (error) ->
+  if error
+    div {role: 'alert'}, ->
+      p error
+      button {onclick: -> location.reload()}, 'Reload'
+
+detail = (order, change, checkout, busy) ->
+  unless order
+    return
+  paid = order.isPaid
+  show = (entry) ->
+    {item, qty} = entry
+    step = (delta, title) ->
+      adjust = -> change item._id, qty + delta
+      button '.btn-xs', {onclick: adjust, disabled: busy}, title
+    div {key: item._id, className: line.LineItem}, ->
+      div '.flex-ctr-ctr', item.emoji
+      div '.flex-ctr-ctr.flex-col', ->
+        span '.align-ctr', item.name
+        span item.price.toFixed 2
+      div {className: line.qty}, ->
+        unless paid
+          step -1, '−'
+        span qty
+        unless paid
+          step 1, '+'
+      div {className: line.extPrice}, money entry.extPrice
+  div {className: ticket.OrderDetail}, ->
+    div {className: ticket.sectionHeading}, ->
+      span if paid then "ORDER #{order.orderId}" otherwise 'NEW ORDER'
+      span date order
+    div {className: ticket.lineItemContainer + ' flex-ctr-ctr flex-col scroll-y'}, ->
+      if order.lineItems.length
+        show item forEvery item in order.lineItems
+        section {className: ticket.total}, ->
+          if paid
+            span {className: ticket.right}, 'TOTAL  '
+          otherwise
+            button '.btn-sm', {onclick: checkout, disabled: busy}, 'CHECKOUT'
+          span order.totalQty
+          span {className: ticket.right}, money order.orderTotal
+      otherwise
+        div {className: ticket.hungry}, 'Hungry?'
+
+receipts = (orders, active, select) ->
+  show = (order) ->
+    chosen = order is active
+    className = row.OrderListItem + (if chosen then ' ' + row.selected otherwise '')
+    choose = -> select order
+    keydown = (event) ->
+      if event.key in ['Enter', ' ']
+        event.preventDefault()
+        choose()
+    div {className, key: order._id, role: 'button', tabindex: 0, 'aria-pressed': chosen, onclick: choose, onkeydown: keydown}, ->
+      div ->
+        div "Order Id: #{order.orderId}"
+        div '.smaller', date order
+      div '.align-rt', ->
+        div money order.orderTotal
+        suffix = if order.totalQty is 1 then 'Item' otherwise 'Items'
+        div '.smaller', "#{order.totalQty} #{suffix}"
+  div {className: list.OrderList}, ->
+    show order forEvery order in orders
+    unless orders.length
+      span {className: list.noOrders}, 'No Previous Orders'
+
+share {receipts, detail, message}

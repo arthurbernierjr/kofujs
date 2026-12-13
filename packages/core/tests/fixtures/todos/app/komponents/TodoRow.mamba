@@ -1,0 +1,67 @@
+grab {Komponent} from '@kofu/core'
+grab {li, form, button, input, span} from '@kofu/view'
+grab {validTitle, titleLimit} from '../../shared/todos'
+
+struct RowProps
+  todo :: Object
+  busy :: Boolean
+  run :: Function
+  remove :: Function
+
+blueprint TodoRow inheritsFrom Komponent
+  props :: RowProps
+
+  state: ->
+    editing: no
+    draft: ''
+
+  edit: =>
+    # Keep the version the user actually started editing.
+    item = @props.todo.toJSON()
+    @setState {editing: yes, draft: item.title, revision: item.revision}
+
+  cancel: =>
+    @setState {editing: no}
+
+  typeTitle: (event) =>
+    @setState {draft: event.target.value}
+
+  rename: (event) =>
+    event.preventDefault()
+    unless validTitle @state.draft
+      return
+    save = => @props.todo.rename @state.draft, @state.revision
+    saved = waitForIt @props.run save
+    if saved then @cancel()
+
+  toggle: =>
+    change = => @props.todo.toggle()
+    @props.run change
+
+  remove: =>
+    @props.remove @props.todo
+
+  present: ->
+    item = @props.todo.toJSON()
+    busy = @props.busy
+    li '.row', =>
+      if @state.editing
+        form '.edit', {onsubmit: @rename}, =>
+          input
+            value: @state.draft
+            oninput: @typeTitle
+            maxlength: titleLimit
+            'aria-label': 'Rename task'
+            autofocus: yes
+            disabled: busy
+          if @state.revision isnt item.revision
+            span '.conflict', "Now saved as “#{item.title}”. Cancel to load this version."
+          button {disabled: busy or @state.revision isnt item.revision or not validTitle(@state.draft)}, 'Save'
+          button {type: 'button', onclick: @cancel, disabled: busy}, 'Cancel'
+      otherwise
+        input {type: 'checkbox', checked: item.done, onchange: @toggle, 'aria-label': item.title, disabled: busy}
+        span '.title', item.title
+        button {onclick: @edit, disabled: busy, 'aria-label': "Edit #{item.title}"}, 'Edit'
+        button '.remove', {onclick: @remove, disabled: busy, 'aria-label': "Remove #{item.title}"}, '×'
+
+share {TodoRow}

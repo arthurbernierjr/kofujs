@@ -1,0 +1,18 @@
+packages:
+  - cli
+  - create-kofu-app
+  - examples/workshops
+  - docs
+  - core
+  - router
+  - server
+  - view
+  - core/tests/fixtures/todos
+
+overrides:
+  '@kofu/core': 'workspace:*'
+  '@kofu/router': 'workspace:*'
+  '@kofu/view': 'workspace:*'
+  'mambascript': '2.0.1'
+  'express': '5.3.0'
+  'mongodb': '7.9.1'

@@ -1,4 +1,9 @@
-# Kofujs
+# KofuJS
+
+**Version 2 is in development.** Start with the [MambaScript workspace](packages/README.md), [API guide](packages/API.md) and [compatibility matrix](packages/COMPATIBILITY.md). The framework and generator are undergoing application tests. Current npm installations use the earlier API.
+
+## Version 1
+
 ![kofulogo](https://user-images.githubusercontent.com/38284764/74117680-78a4f980-4b86-11ea-9e8c-fc42cc1a676a.png)
 #### KofuJS a slightly opinionated and elegant JS framework
 

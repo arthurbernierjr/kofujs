@@ -1,0 +1,130 @@
+grab path from 'node:path'
+grab {existsSync, readFileSync, readdirSync, realpathSync, mkdirSync, writeFileSync} from 'node:fs'
+grab {build} from 'esbuild'
+grab {parse, compile, jsWithSourceMap} from 'mambascript'
+grab {actionBindings} from './actions'
+
+# Compile once per input. Read named exports from the same ESM tree we print.
+compiler = ->
+  cache = make Map()
+  (file) ->
+    if cache.has file
+      return cache.get file
+    filename = path.basename file
+    source = readFileSync file, 'utf8'
+    tree = parse source, {filename, optimise: yes, typeCheck: 'error'}
+    ast = compile tree, {bare: yes, modules: 'esm'}
+    result = jsWithSourceMap ast, filename
+    encoded = Buffer.from(result.map.toString()).toString 'base64'
+    contents = "#{result.code}\n//# sourceMappingURL=data:application/json;base64,#{encoded}"
+    unit = {contents, ast}
+    cache.set file, unit
+    unit
+
+# Only top-level api/*.server.mamba modules can expose actions. Never execute
+# application code during the build. The runtime checks every serverFn brand.
+discover = (root, read) ->
+  folder = path.join root, 'api'
+  sources = make Map()
+  groups = []
+  scan = (file) ->
+    name = path.basename file, '.server.mamba'
+    location = path.join folder, file
+    keys = []
+    inspect = (node) ->
+      if node.type is 'ExportNamedDeclaration' and not node.source
+        keys.push spec.exported.name forEvery spec in node.specifiers
+      otherwise if node.type.startsWith 'Export'
+        panic 'Use named local serverFn exports.'
+    inspect node forEvery node in read(location).ast.body
+    sources.set realpathSync(location), actionBindings(name, keys)
+    groups.push "{name: '#{name}', functions: require('./api/#{file}')}"
+  if existsSync folder
+    scan file forEvery file in readdirSync(folder).sort() when file.endsWith '.server.mamba'
+  bindingsFor = (file) -> sources.get realpathSync(file)
+  contents = "exports.groups = [#{groups.join(', ')}]"
+  {root, bindingsFor, contents}
+
+registryPlugin = (root, registry) ->
+  setup = (builder) ->
+    resolve = -> {path: 'actions', namespace: 'kofu-registry'}
+    generate = -> {contents: registry.contents, resolveDir: root, loader: 'js'}
+    builder.onResolve {filter: /^kofu:actions$/}, resolve
+    builder.onLoad {filter: /.*/, namespace: 'kofu-registry'}, generate
+  {name: 'kofu-registry', setup}
+
+buildEntries = (options, actionPlugin) ->
+  root = realpathSync options.root
+  outdir = path.resolve options.outdir
+  read = compiler()
+  registry = discover root, read
+  load = (args) -> {contents: read(args.path).contents, loader: 'js'}
+  setup = (builder) -> builder.onLoad {filter: /\.mamba$/}, load
+  mamba = {name: 'mamba', setup}
+  common =
+    absWorkingDir: root
+    bundle: yes
+    write: no
+    metafile: yes
+    minify: yes
+    resolveExtensions: ['.js', '.mamba']
+    nodePaths: [path.resolve __dirname, '../node_modules']
+    alias:
+      '@kofu/router': require.resolve '@kofu/router'
+      '@kofu/core': require.resolve '@kofu/core'
+      '@kofu/view': require.resolve '@kofu/view'
+  server =
+    platform: 'node'
+    format: 'cjs'
+    entryPoints: ['main.mamba']
+    outfile: path.join outdir, 'main.js'
+    external: ['express', 'mongodb']
+    plugins: [registryPlugin(root, registry), mamba]
+    alias: Object.assign {}, common.alias,
+      '@kofu/server': require.resolve './index'
+      '@kofu/core/render': require.resolve '@kofu/core/render'
+      '@kofu/view/html': require.resolve '@kofu/view/html'
+  client =
+    platform: 'browser'
+    format: 'esm'
+    entryPoints: ['client.mamba']
+    outfile: path.join outdir, 'public/client.js'
+    sourcemap: 'external'
+    sourcesContent: no
+    plugins: [actionPlugin(registry), mamba]
+  backend = waitForIt build Object.assign({}, common, server)
+  frontend = waitForIt build Object.assign({}, common, client)
+  # Keep debugger labels relative to the app or package, even when the output
+  # directory is outside the project. Never embed the checkout in a map.
+  mapContents = (file) ->
+    map = JSON.parse file.text
+    label = (source) ->
+      if source.startsWith 'kofu-actions:'
+        return source
+      absolute = path.resolve path.dirname(file.path), source
+      relative = path.relative root, absolute
+      unless relative.startsWith '..'
+        return relative
+      local = path.relative path.resolve(__dirname, '../..'), absolute
+      if local.startsWith('..') or path.isAbsolute(local)
+        panic 'Unexpected source outside the application and Kofu packages.'
+      "packages/#{local}"
+    map.sources = map.sources.map label
+    JSON.stringify map
+  save = (file) ->
+    mkdirSync path.dirname(file.path), {recursive: yes}
+    contents = if file.path.endsWith('.map') then mapContents(file) otherwise file.contents
+    writeFileSync file.path, contents
+  save file forEvery file in backend.outputFiles.concat(frontend.outputFiles)
+  manifest = {}
+  asset = (file) ->
+    name = path.basename file.path
+    if name.endsWith '.js'
+      manifest.script = "/#{name}"
+    if name.endsWith '.css'
+      manifest.style = "/#{name}"
+  asset file forEvery file in frontend.outputFiles
+  writeFileSync path.join(outdir, 'manifest.json'), JSON.stringify(manifest)
+  {server: backend.metafile, client: frontend.metafile}
+
+share {buildEntries}

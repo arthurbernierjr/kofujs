@@ -1,0 +1,102 @@
+[
+  [
+    "02",
+    "Quiz",
+    "Score three questions by stable ID, ignore repeated clicks and reset all answers."
+  ],
+  [
+    "15",
+    "Snippet manager",
+    "Filter by two tags and copy the original text with indentation intact."
+  ],
+  [
+    "07",
+    "Expense tracker",
+    "Move a transaction between categories and preserve the total in cents."
+  ],
+  [
+    "04",
+    "Portfolio builder",
+    "Edit a project and verify the preview and exported page agree after refresh."
+  ],
+  [
+    "11",
+    "Image caption editor",
+    "Fit a multiline caption and verify that the exported image contains every line."
+  ],
+  [
+    "01",
+    "Bookstore",
+    "Paste a filtered URL, open a book and restore the shelf with Back."
+  ],
+  [
+    "13",
+    "Short links",
+    "Resolve a valid code and return a genuine HTTP 404 for an unknown one."
+  ],
+  [
+    "09",
+    "Weather",
+    "Delay city A, select B and keep the latest result after both requests finish."
+  ],
+  [
+    "27",
+    "Course player",
+    "Finish a lesson and resume at the next incomplete lesson after signing in again."
+  ],
+  [
+    "97",
+    "Recommendations",
+    "Explain each matching tag and remove completed lessons from suggestions."
+  ],
+  [
+    "30",
+    "Inventory",
+    "Reject an excessive withdrawal without a negative balance or a partial write."
+  ],
+  [
+    "38",
+    "Cinema seats",
+    "Race two viewers for one seat and verify one receipt and one conflict."
+  ],
+  [
+    "43",
+    "Invoice editor",
+    "Round line items in cents and reconcile the printable total."
+  ],
+  [
+    "39",
+    "Scheduling",
+    "Preserve the booked instant across a daylight-saving transition."
+  ],
+  [
+    "26",
+    "Offline store",
+    "Add an item offline, reconnect and recheck stock before checkout."
+  ],
+  [
+    "34",
+    "Live chat",
+    "Reconnect twice without losing or duplicating messages."
+  ],
+  [
+    "84",
+    "Kanban board",
+    "Reject a move and restore the card, draft and keyboard focus."
+  ],
+  [
+    "64",
+    "Data dashboard",
+    "Select a series by keyboard and reconcile totals in both the chart and table."
+  ],
+  [
+    "23",
+    "Map explorer",
+    "Zoom and regroup points while preserving the sum of the cluster counts."
+  ],
+  [
+    "75",
+    "Music queue",
+    "Shuffle a full queue without repeats and restore the previous track."
+  ]
+]

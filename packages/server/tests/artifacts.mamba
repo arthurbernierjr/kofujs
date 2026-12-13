@@ -1,0 +1,48 @@
+grab assert from 'node:assert/strict'
+grab {mkdtempSync, readFileSync, readdirSync, rmSync} from 'node:fs'
+grab path from 'node:path'
+grab {buildApp} from '@kofu/server/build'
+
+root = path.resolve (process.env.KOFU_TODO_DIR or '../core/tests/fixtures/todos')
+
+forbidden = /MongoClient|findOneAndUpdate|viewerId|\.server\.mamba|database\/|node:crypto|requireChange|MONGO_URI|KOFU_SESSION_KEY|mongodb|express\/|dist\/(?:session|actions|http|serve|render|html)\.js/
+
+withApp = (exercise) ->
+  outdir = mkdtempSync path.resolve('dist/app-')
+  attempt
+    graphs = waitForIt buildApp {root, outdir}
+    waitForIt exercise outdir, graphs
+  regardless
+    rmSync outdir, {recursive: yes, force: yes}
+
+inspect = (outdir, graphs) ->
+  browser = Object.keys graphs.client.inputs
+  server = Object.keys graphs.server.inputs
+  forEvery name in ['main.mamba', 'server.mamba', 'app/routes.mamba', 'database/Todos.mamba', 'api/todos.server.mamba']
+    assert.ok server.includes(name), name
+  forEvery name in ['client.mamba', 'app/routes.mamba', 'app/style.css', 'app/pages/TodoPage.mamba']
+    assert.ok browser.includes(name), name
+  assert.doesNotMatch JSON.stringify(browser), forbidden
+  inspectAssets outdir
+
+inspectAssets = (outdir) ->
+  manifest = JSON.parse readFileSync(path.join(outdir, 'manifest.json'), 'utf8')
+  assert.deepEqual manifest, {script: '/client.js', style: '/client.css'}
+  folder = path.join outdir, 'public'
+  files = readdirSync(folder).sort()
+  assert.deepEqual files, ['client.css', 'client.css.map', 'client.js', 'client.js.map']
+  read = (file) -> readFileSync path.join(folder, file), 'utf8'
+  check = (file) ->
+    text = read file
+    assert.doesNotMatch text, forbidden
+    assert.doesNotMatch text, /\/home\/|\/Users\/|internal-notes|\.\.\//
+    assert.equal text.includes(root), no
+  check file forEvery file in files
+  map = JSON.parse read('client.js.map')
+  assert.ok map.sources.includes 'app/pages/TodoPage.mamba'
+  assert.ok map.mappings.length
+  script = read 'client.js'
+  forEvery name in ['listTodos', 'addTodo', 'renameTodo', 'setDone', 'removeTodo']
+    assert.ok script.includes "todos.#{name}"
+
+share {root, withApp, inspect, inspectAssets}

@@ -1,0 +1,39 @@
+grab {serverFn, problem} from '@kofu/server'
+
+# A single studio session lives in this process. Only public counts and
+# the current viewer's reservation status are returned.
+workshop = (id, title, time, capacity) ->
+  {id, title, time, capacity, guests: make Set()}
+
+sessions = [
+  workshop 'type', 'Letterpress', '10 AM', 1
+  workshop 'print', 'Screen printing', '1 PM', 3
+  workshop 'book', 'Bookbinding', '4 PM', 2
+]
+
+schedule = (viewer) ->
+  describe = (session) ->
+    {id, title, time, guests, capacity} = session
+    seats = capacity - guests.size
+    reserved = guests.has viewer
+    {id, title, time, seats, reserved}
+  _.map sessions, describe
+
+listSessions = serverFn (input, context) -> schedule context.viewer
+
+reserve = serverFn (input, context) ->
+  matches = (session) -> session.id is input?.id
+  session = sessions.find matches
+  unless session and _.isBoolean(input?.reserve)
+    panic problem 400, 'Choose a workshop.'
+  {viewer} = context
+  {guests, capacity} = session
+  if input.reserve
+    if guests.size >= capacity and not guests.has(viewer)
+      panic problem 409, 'Someone took the last seat. Refresh the schedule.'
+    guests.add viewer
+  otherwise
+    guests.delete viewer
+  schedule viewer
+
+share {listSessions, reserve}

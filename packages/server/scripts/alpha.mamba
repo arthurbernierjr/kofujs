@@ -1,0 +1,94 @@
+grab path from 'node:path'
+grab {execFileSync} from 'node:child_process'
+grab {mkdtempSync, mkdirSync, readFileSync, writeFileSync, readdirSync, rmSync, copyFileSync} from 'node:fs'
+grab {tmpdir} from 'node:os'
+grab {cs2js} from 'mambascript'
+
+base = path.resolve __dirname, '../..'
+out = path.join base, 'dist/alpha'
+read = (file) -> readFileSync file, 'utf8'
+config = (dir) -> JSON.parse read(path.join(base, dir, 'package.json'))
+version = config('core').version
+mkdirSync out, {recursive: yes}
+
+pack = (name) ->
+  work = mkdtempSync path.join(tmpdir(), 'kofu-public-')
+  attempt
+    write = (file, contents, mode = 420) ->
+      target = path.join work, file
+      mkdirSync path.dirname(target), {recursive: yes}
+      writeFileSync target, contents, {mode}
+    manifest =
+      name: name
+      version: version
+      license: 'MIT'
+      engines: config('core').engines
+      repository: 'github:arthurbernierjr/kofujs'
+      private: yes
+      publishConfig: {access: 'public', tag: 'next'}
+      dependencies: {}
+      bin: {}
+    # Public subpaths use Node package self-references. Source aliases in
+    # the app builder remain valid for existing workspace applications.
+    addModule = (dir) ->
+      pkg = config dir
+      unless pkg.version is version
+        panic 'Release versions do not match.'
+      add = (id) -> manifest.dependencies[id] = pkg.dependencies[id]
+      add id forEvery id in Object.keys(pkg.dependencies or {}) when not id.startsWith '@kofu/'
+      compile = (file) ->
+        src = read path.join(base, dir, 'src', file)
+        js = cs2js src, {modules: 'cjs', bare: yes, typeCheck: 'error', filename: file}
+        js = js.replaceAll("require('@kofu/", "require('kofujs/")
+        js = js.replaceAll("require.resolve('@kofu/", "require.resolve('kofujs/")
+        if pkg.bin
+          command = if dir is 'cli' then 'kofu' otherwise name
+          target = "bin/#{command}.js"
+          manifest.bin[command] = target
+          write target, "#!/usr/bin/env node\n#{js}\n", 493
+        otherwise
+          write "dist/#{dir}/#{path.basename(file, '.mamba')}.js", js
+      names = readdirSync(path.join(base, dir, 'src')).sort()
+      compile file forEvery file in names when file.endsWith '.mamba'
+    if name is 'kofujs'
+      manifest.description = 'A full-stack MambaScript framework for interactive, server-rendered applications.'
+      manifest.main = './dist/core/index.js'
+      manifest.exports = {'.': manifest.main}
+      expose = (dir) ->
+        addModule dir
+        entries = config(dir).exports
+        if typeof entries is 'string'
+          entries = {'.': entries}
+        entry = (key) ->
+          suffix = key.slice 1
+          manifest.exports["./#{dir}#{suffix}"] = entries[key].replace('./dist/', "./dist/#{dir}/")
+        entry key forEvery key in Object.keys(entries)
+      expose dir forEvery dir in ['router', 'view', 'core', 'server']
+      addModule 'cli'
+    otherwise
+      manifest.description = 'Create a new KofuJS app written in MambaScript.'
+      addModule 'create-kofu-app'
+      template = (file) ->
+        src = read path.join(base, 'create-kofu-app/templates', file)
+        write "templates/#{file}", src.replaceAll("'@kofu/", "'kofujs/")
+      template file forEvery file in ['common/main.mamba', 'common/client.mamba', 'common/app/style.css', 'common/README.md', 'fullstack/api/greeting.server.mamba']
+      forEvery kind in ['basic', 'fullstack']
+        template "#{kind}/app/Home.mamba"
+        template "#{kind}/app/routes.mamba"
+    write 'package.json', JSON.stringify(manifest, nothing, 2) + '\n'
+    write 'README.md', "# #{name}\n\n#{manifest.description}\n\n" + read(path.join(base, 'ALPHA.md'))
+    copyFileSync path.join(base, '../LICENSE'), path.join(work, 'LICENSE')
+    args = ['pack', '--ignore-scripts', '--json', '--pack-destination', out]
+    result = JSON.parse execFileSync('npm', args, {cwd: work, encoding: 'utf8'})
+    {filename, integrity} = result[0]
+    present filename
+    {name, filename, integrity}
+  regardless
+    rmSync work, {recursive: yes, force: yes}
+
+packages = ['kofujs', 'create-kofujs-app'].map pack
+writeFileSync path.join(out, 'release.json'), JSON.stringify({version, packages}, nothing, 2) + '\n'
+copyFileSync path.join(base, 'ALPHA.md'), path.join(out, 'README.md')
+archive = path.join base, "dist/kofujs-#{version}.zip"
+inputs = packages.map (item) -> item.filename
+execFileSync 'zip', ['-q', '-X', '-FS', archive, 'README.md', 'release.json'].concat(inputs), {cwd: out}

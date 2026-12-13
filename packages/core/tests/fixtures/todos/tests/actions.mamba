@@ -1,0 +1,35 @@
+grab {test} from 'node:test'
+grab assert from 'node:assert/strict'
+grab {addTodo, renameTodo, setDone, removeTodo} from '../api/todos.server'
+
+# Direct server calls take a trusted context as their second argument.
+boundary = ->
+  calls = []
+  record = (owner, title) ->
+    calls.push {owner, title}
+    id: 'a'
+    title: title
+    done: no
+    revision: 1
+  stale = -> nothing
+  gone = -> no
+  todos = {add: record, change: stale, remove: gone}
+  ctx = {viewerId: 'reader', todos}
+  saved = waitForIt addTodo {title: '  Read  ', owner: 'somebody else'}, ctx
+  assert.equal saved.title, 'Read'
+  assert.deepEqual calls, [{owner: 'reader', title: 'Read'}]
+
+  item = {id: '00000000-0000-4000-8000-000000000001', revision: 1}
+  blank = -> waitForIt addTodo {title: '  '}, ctx
+  wrongFlag = -> waitForIt setDone {id: item.id, revision: 1, done: 'yes'}, ctx
+  badTarget = -> waitForIt removeTodo {id: item.id, revision: 0}, ctx
+  staleRename = -> waitForIt renameTodo {id: item.id, revision: 1, title: 'Write'}, ctx
+  staleDelete = -> waitForIt removeTodo item, ctx
+  waitForIt assert.rejects blank, {status: 400}
+  waitForIt assert.rejects wrongFlag, {status: 400}
+  waitForIt assert.rejects badTarget, {status: 400}
+  waitForIt assert.rejects staleRename, {status: 409}
+  waitForIt assert.rejects staleDelete, {status: 409}
+  assert.equal calls.length, 1
+
+test 'Trusted owner, validation and conflict responses', boundary
