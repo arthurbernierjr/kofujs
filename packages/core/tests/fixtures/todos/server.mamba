@@ -29,7 +29,7 @@ start = ->
       result = waitForIt mongo.db().command {ping: 1}, {signal, maxTimeMS: 750}
       result.ok is 1
     app.use serve {routes, context, ready}
-    server = listen app, port
+    server = listen app, port, {host: process.env.KOFU_HOST}
     waitForIt once server, 'listening'
     close = -> mongo.close()
     server.once 'close', close

@@ -51,9 +51,11 @@ drain = ->
     if req.url is '/events'
       return res.write 'connected'
     pending.resolve res
+  assert.throws (-> listen work, 0, {host: ''}), /bind address/
   server = listen work, 0, {graceMs: 150}
   waitForIt once server, 'listening'
   attempt
+    assert.equal server.address().address, '127.0.0.1'
     assert.equal server.requestTimeout, 30000
     assert.equal server.headersTimeout, 10000
     assert.equal server.maxRequestsPerSocket, 1000
@@ -161,6 +163,16 @@ probes = ->
   regardless
     waitForIt plain.close()
 
+container = ->
+  work = (req, res) -> res.end 'ok'
+  server = listen work, 0, {host: '0.0.0.0'}
+  waitForIt once server, 'listening'
+  attempt
+    assert.equal server.address().address, '0.0.0.0'
+  regardless
+    server.shutdown()
+
+test 'A container can opt in to a wildcard bind address', container
 test 'Probes coalesce, time out, hide details and recover without creating sessions', {timeout: 5000}, probes
 test 'A disconnected page aborts its loader and releases capacity for the next render', {timeout: 5000}, pages
 
