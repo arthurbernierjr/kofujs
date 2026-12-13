@@ -1,3 +1,4 @@
+grab {sync} from './rest'
 grab {Events} from './Events'
 
 attributesFrom = (value) ->
@@ -13,6 +14,7 @@ blueprint Model inheritsFrom Events
   constructor: (attrs = {}) ->
     super()
     defaults = if typeof @defaults is 'function' then @defaults() otherwise @defaults
+    @revision = 0
     @attributes = @checked merge (defaults orElse {}), attrs
 
   checked: (candidate) ->
@@ -30,7 +32,7 @@ blueprint Model inheritsFrom Events
     patch = if typeof changes is 'string' then Object.fromEntries [[changes, value]] otherwise changes
     previous = @attributes
     candidate = merge previous, patch
-    if candidate.id isnt previous.id
+    if previous.id? and candidate.id isnt previous.id
       panic make TypeError 'Model identifiers cannot change.'
     changed = (key) -> not Object.hasOwn(previous, key) or not Object.is(previous[key], candidate[key])
     keys = _.filter Object.keys(patch), changed
@@ -38,9 +40,55 @@ blueprint Model inheritsFrom Events
       return @
 
     @attributes = @checked candidate
+    @revision += 1
     notify = (key) => @trigger "change:#{key}", @, candidate[key], previous[key]
     notify key forEvery key in keys
     @trigger 'change', @, keys, previous
+
+  isNew: -> not @get('id') exists
+
+  sync: (method, body, options) -> sync @, method, body, options
+
+  fetch: (options = {}) ->
+    if @isNew() or @saving
+      panic 'Fetch needs a saved record and no pending write.'
+    ticket = @revision += 1
+    item = waitForIt @sync 'GET', nothing, options
+    if ticket is @revision
+      @set item
+    @
+
+  save: (changes = {}, options = {}) ->
+    if @saving
+      panic 'A write is already in progress.'
+    creating = @isNew()
+    next = @checked merge @attributes, changes
+    if next.id isnt @get('id')
+      panic 'Model identifiers cannot change.'
+    @saving = yes
+    ticket = @revision += 1
+    attempt
+      method = if creating then 'POST' otherwise 'PUT'
+      saved = waitForIt @sync method, next, options
+      if creating and not saved?.id exists
+        panic 'Create must return a record with an id.'
+      unless ticket is @revision
+        panic 'Local changes occurred during save. Refresh before editing again.'
+      @set merge next, (saved orElse {})
+      @
+    regardless
+      @saving = no
+
+  destroy: (options = {}) ->
+    if @saving or @isNew()
+      panic 'Delete needs a saved record and no pending write.'
+    @saving = yes
+    @revision += 1
+    attempt
+      waitForIt @sync 'DELETE', nothing, options
+      @trigger 'destroy', @
+    regardless
+      @saving = no
 
   toJSON: -> Object.fromEntries Object.entries @attributes
 

@@ -71,6 +71,23 @@ independent = (browser, page, origin) ->
   waitForIt other.getByText('0 of 0 done').waitFor {timeout: 5000}
   waitForIt other.close()
 
+# The fixture adds URL filters to the original Todo contract.
+filters = (page, origin) ->
+  saved = -> window.taskShell = document.querySelector 'main'
+  same = -> window.taskShell is document.querySelector 'main'
+  waitForIt page.evaluate saved
+  waitForIt page.waitForURL "#{origin}/tasks/done"
+  waitForIt page.goBack()
+  waitForIt page.getByText('No tasks in this view.').waitFor()
+  waitForIt page.goForward()
+  waitForIt page.getByText('Read', {exact: yes}).waitFor()
+  assert.ok waitForIt page.evaluate same
+  deep = waitForIt page.request.get "#{origin}/tasks/active"
+  assert.equal deep.status(), 200
+  assert.match (waitForIt deep.text()), /No tasks in this view/
+  invalid = waitForIt page.request.get "#{origin}/tasks/other"
+  assert.equal invalid.status(), 400
+
 exercise = (browser, db, env, restart) ->
   rows = db.collection 'todos'
   origin = env.KOFU_ORIGIN
@@ -120,6 +137,8 @@ exercise = (browser, db, env, restart) ->
   waitForIt click 'Active'
   waitForIt see 'No tasks in this view.'
   waitForIt click 'Done'
+  unless process.env.KOFU_TODO_DIR
+    waitForIt filters page, origin
   waitForIt click 'Edit Read'
   waitForIt page.getByLabel('Rename task').fill 'Read a chapter'
   waitForIt click 'Save'
@@ -178,7 +197,7 @@ packages = ->
   withRuntime check
 
 if process.argv[2] is 'alpha'
-  test 'KofuJS alpha ZIP runs both starters, workshops and the full Todo app', packages
+  test 'Kofu alpha ZIP runs both starters, workshops and the full Todo app', packages
 otherwise if process.argv[2] is 'release'
   test 'Packed CLI, starters, workshops and the full Todo application run outside the workspace', packages
 otherwise if process.argv[2] is 'workspace'

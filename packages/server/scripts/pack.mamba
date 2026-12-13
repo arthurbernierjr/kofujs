@@ -10,12 +10,12 @@ read = (file) -> readFileSync file, 'utf8'
 info = (dir) -> JSON.parse read(path.join(base, dir, 'package.json'))
 version = info('core').version
 descriptions =
-  view: 'View tags and HTML rendering for KofuJS.'
-  router: 'Shared page definitions and route matching for KofuJS.'
-  core: 'Components, models, collections and hydration for KofuJS.'
-  server: 'KofuJS server functions, page rendering and application builds.'
-  cli: 'Develop and build a KofuJS application.'
-  'create-kofu-app': 'Create a minimal KofuJS application in MambaScript.'
+  view: 'View tags and HTML rendering for Kofu.'
+  router: 'Shared page definitions and route matching for Kofu.'
+  core: 'Components, models, collections and hydration for Kofu.'
+  server: 'Kofu server functions, page rendering and application builds.'
+  cli: 'Develop and build a Kofu application.'
+  'create-kofu-app': 'Create a minimal Kofu application in MambaScript.'
 
 # Write a clean staging tree from explicit inputs, never from workspace dist.
 pack = (dir) ->

@@ -1,21 +1,151 @@
-# Exact page paths shared by the HTTP handler and the browser.
-route = (path :: String, Page, options = {}) ->
-  unless typeof path is 'string' and /^\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_-]*$/.test(path)
-    panic make TypeError 'Expected a literal page path.'
-  if path.split('/')[1] is '_kofu' or typeof Page isnt 'function'
-    panic make TypeError 'Expected a page outside the action namespace.'
-  {loader} = options
-  if loader? and typeof loader isnt 'function'
-    panic make TypeError 'Expected a loader function.'
-  Object.freeze {path, Page, loader}
+grab {matcher, route, local} from './match'
+grab {createStore, derived, batch, collect} from './store'
+grab {QueryClient} from './query'
 
-matcher = (routes) ->
-  pages = make Map()
-  add = (record) ->
-    if pages.has record.path
-      panic make Error "Duplicate page #{record.path}."
-    pages.set record.path, record
-  add record forEvery record in routes
-  (pathname :: String) -> pages.get pathname
+redirect = (to) ->
+  local to
+  error = make Error 'Redirect'
+  error.destination = to
+  panic error
 
-share {route, matcher}
+# A route can call a REST service or a Kofu action. Only the first argument
+# crosses the action boundary. Context and the data scope stay local.
+blueprint Router
+  constructor: (options) ->
+    @options = options
+    @match = matcher options.routes
+    @href = @match.href
+    @queries = options.queries or make QueryClient()
+    @store = options.store or createStore {}
+    @sequence = 0
+    @intent = make Map()
+
+  scope: (page) ->
+    {params, search, address} = page
+    {params, search, address, queries: @queries, store: @store, router: @}
+
+  resolve: (target, context, initial, preload = no) ->
+    url = @href target
+    page = @match url
+    unless page
+      return {status: 404, url}
+    props = @scope page
+    status = if page.unmatched then 404 otherwise 200
+    snapshot = initial and initial.path is page.address and Object.hasOwn(initial, 'data')
+    if snapshot
+      parents = initial.parents or (make Array(page.chain.length - 1)).fill(nothing)
+      if Array.isArray(parents) and parents.length is page.chain.length - 1
+        attempt
+          if initial.queries
+            @queries.hydrate initial.queries
+          if Object.hasOwn initial, 'state'
+            @store.set initial.state
+          values = parents.concat [initial.data]
+          return {page, url, status, values, adopting: yes}
+        onFail error
+          # A malformed transfer falls through to a fresh loader.
+          nothing
+
+    scope = Object.assign {context, preload}, props
+    forEvery stage in page.chain when stage.beforeLoad
+      guard = waitForIt stage.beforeLoad scope
+      if guard is no
+        return {status: 403, page, url}
+    values = []
+    load = (stage, index) =>
+      unless stage.loader
+        return nothing
+      key = ['route', page.address, index]
+      input = if Object.keys(page.params).length or Object.keys(page.search).length then {params: page.params, search: page.search} otherwise nothing
+      run = (signal) ->
+        details = Object.assign {signal, parent: values.at(-1)}, scope
+        stage.loader input, context, details
+      staleTime = stage.staleTime or 0
+      if preload or @intent.has(page.address)
+        staleTime = Math.max staleTime, 10000
+      @queries.fetch key, run, {staleTime}
+    forEvery index in [0...page.chain.length]
+      value = waitForIt load page.chain[index], index
+      values.push value orElse nothing
+    if preload
+      if @intent.size > 50
+        @intent.clear()
+      @intent.set page.address, yes
+    otherwise
+      @intent.delete page.address
+    {page, url, status, values}
+
+  preload: (target) =>
+    attempt
+      waitForIt @resolve target, @options.context, nothing, yes
+    onFail error
+      # Intent is speculative. Check the guard again on actual navigation.
+      nothing
+
+  link: (target) ->
+    href = @href target
+    warm = => @preload href
+    click = (event) =>
+      if event.defaultPrevented or (event.button? and event.button isnt 0) or event.metaKey or event.altKey or event.ctrlKey or event.shiftKey
+        return
+      element = event.target?.closest?('a') or event.currentTarget
+      if element?.hasAttribute('download') or (element?.target and element.target isnt '_self')
+        return
+      event.preventDefault()
+      @navigate href
+    {href, onclick: click, onmouseenter: warm, onfocus: warm}
+
+  navigate: (target, settings = {}) =>
+    url = @href target
+    @sequence += 1
+    ticket = @sequence
+    if @inFlight and @inFlight isnt url
+      @queries.invalidate ['route', @inFlight]
+    @inFlight = url.split('#')[0]
+    loading = =>
+      if ticket is @sequence
+        @display? {status: 102, url, page: @match(url)}
+    timer = setTimeout loading, (@options.pendingDelay orElse 120)
+    attempt
+      result = waitForIt @resolve url, @options.context, settings.initial
+    onFail error
+      unless ticket is @sequence
+        return
+      count = settings.redirects or 0
+      if error.destination and count < 8
+        return @navigate error.destination, {replace: yes, redirects: count + 1}
+      status = if error.status in [400, 403, 404] then error.status otherwise 500
+      result = {url, status}
+      unless status is 400
+        result.page = @match url
+    regardless
+      clearTimeout timer
+      if ticket is @sequence
+        @inFlight = nothing
+    unless ticket is @sequence
+      return
+    if @browser and not settings.pop
+      method = if settings.replace then 'replaceState' otherwise 'pushState'
+      @browser.history[method] nothing, '', url
+    @current = result
+    @display? result
+    result
+
+  start: (browser, show, initial) ->
+    @browser = browser
+    @display = show
+    address = -> browser.location.pathname + browser.location.search + browser.location.hash
+    @back = => @navigate address(), {pop: yes}
+    browser.addEventListener 'popstate', @back
+    @navigate address(), {pop: yes, initial}
+
+  stop: ->
+    @sequence += 1
+    @browser?.removeEventListener 'popstate', @back
+    @display = nothing
+    @browser = nothing
+    @intent.clear()
+    unless @options.queries
+      @queries.clear()
+
+share {Router, route, matcher, redirect, QueryClient, createStore, derived, batch, collect}

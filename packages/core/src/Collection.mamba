@@ -1,3 +1,4 @@
+grab {sync} from './rest'
 grab {Events} from './Events'
 grab {Model} from './Model'
 
@@ -6,6 +7,7 @@ blueprint Collection inheritsFrom Events
 
   constructor: (items = []) ->
     super()
+    @revision = 0
     @replaceAll items
 
   prepare: (item, index) ->
@@ -18,7 +20,23 @@ blueprint Collection inheritsFrom Events
     index.set id, entry
     entry
 
+  ordered: (models) ->
+    compare = @comparator
+    if typeof compare is 'string'
+      byField = (left, right) ->
+        a = left.get compare
+        b = right.get compare
+        if a is b then 0 otherwise if a < b then -1 otherwise 1
+      models.sort byField
+    otherwise if compare
+      models.sort compare
+    models
+
+  forget: (entry) -> @remove entry
+
   forward: (entry, keys, previous) ->
+    @revision += 1
+    @ordered @models
     notify = (key) => @trigger "change:#{key}", entry, entry.get(key), previous[key]
     notify key forEvery key in keys
     @trigger 'change', entry, keys, previous
@@ -30,11 +48,16 @@ blueprint Collection inheritsFrom Events
     index = make Map()
     convert = (item) => @prepare item, index
     models = _.map items, convert
+    @ordered models
+    @revision += 1
+    @stopListening nothing, 'destroy', @forget
     @stopListening nothing, 'change', @forward
     @byId = index
     @models = models
     @length = models.length
-    watch = (entry) => @listenTo entry, 'change', @forward
+    watch = (entry) =>
+      @listenTo entry, 'change', @forward
+      @listenTo entry, 'destroy', @forget
     watch entry forEvery entry in models
     @
 
@@ -53,8 +76,11 @@ blueprint Collection inheritsFrom Events
     entry = @prepare item, @byId
     @models.splice position, 0, entry
     @length = @models.length
+    @revision += 1
+    @ordered @models
     @listenTo entry, 'change', @forward
-    @trigger 'add', entry, @, position
+    @listenTo entry, 'destroy', @forget
+    @trigger 'add', entry, @, @models.indexOf(entry)
     entry
 
   remove: (item) ->
@@ -62,12 +88,23 @@ blueprint Collection inheritsFrom Events
     unless entry and @get(entry.get('id')) is entry
       return nothing
     position = @models.indexOf entry
+    @revision += 1
+    @stopListening entry, 'destroy', @forget
     @stopListening entry, 'change', @forward
     @byId.delete entry.get('id')
     @models.splice position, 1
     @length = @models.length
     @trigger 'remove', entry, @, position
     entry
+
+  sync: (method, body, options) -> sync @, method, body, options
+
+  fetch: (options = {}) ->
+    ticket = @revision += 1
+    rows = waitForIt @sync 'GET', nothing, options
+    if ticket is @revision
+      @reset rows
+    @
 
   filter: (matches) -> _.filter @models, matches
   find: (matches) -> _.find @models, matches

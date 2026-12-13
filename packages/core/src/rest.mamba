@@ -1,0 +1,26 @@
+# JSON over HTTP by default. Applications may override sync for another wire format.
+sync = (resource, method, body, options = {}) ->
+  base = options.url or resource.url
+  if typeof base is 'function'
+    base = base.call resource
+  unless typeof base is 'string' and base.length
+    panic make TypeError 'Provide a collection URL.'
+  if resource.isNew and not resource.isNew()
+    id = String resource.get('id')
+    if id in ['', '.', '..']
+      panic make TypeError 'Invalid record ID.'
+    base = base.replace(/\/$/, '') + '/' + encodeURIComponent(id)
+  headers = make Headers options.headers
+  settings = {method, headers, signal: options.signal}
+  if body?
+    headers.set 'Content-Type', 'application/json'
+    settings.body = JSON.stringify body
+  send = options.fetch or globalThis.fetch
+  response = waitForIt send base, settings
+  unless response.ok
+    error = make Error "HTTP #{response.status}"
+    error.status = response.status
+    panic error
+  if response.status is 204 then nothing otherwise response.json()
+
+share {sync}

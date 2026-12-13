@@ -1,0 +1,158 @@
+# Keep URL construction and validation identical on server and client.
+invalid = ->
+  error = make Error 'Invalid route parameters.'
+  error.status = 400
+  panic error
+
+local = (path) ->
+  unless typeof path is 'string' and path.startsWith('/') and not /^\/\/|[\\\s\u0000-\u001f]/.test(path)
+    invalid()
+  url = make URL path, 'https://example.invalid'
+  if url.origin isnt 'https://example.invalid' or url.pathname.startsWith('//') or /^\/_kofu(?:\/|$)/.test(url.pathname)
+    invalid()
+  url
+
+route = (path :: String, Page, options = {}) ->
+  if Array.isArray options
+    options = {children: options}
+  unless typeof path is 'string' and /^(?:\/?(?:[A-Za-z0-9_-]+|:[A-Za-z]\w*)(?:\/(?:[A-Za-z0-9_-]+|:[A-Za-z]\w*))*\/?|\/?|\*)$/.test(path)
+    panic make TypeError 'Expected a route pattern.'
+  if path.split('/')[1] is '_kofu' or typeof Page isnt 'function'
+    panic make TypeError 'Expected a page outside the action namespace.'
+  forEvery name in ['loader', 'beforeLoad']
+    if options[name]? and typeof options[name] isnt 'function'
+      panic make TypeError "Expected a #{name} function."
+  Object.freeze Object.assign {}, options, {path, Page}
+
+convert = (raw, spec) ->
+  if not spec or spec is String or spec is 'String'
+    return raw
+  if spec is 'Int' and /^-?(0|[1-9]\d*)$/.test(raw) and Number.isSafeInteger(Number(raw))
+    return Number raw
+  if (spec is Number or spec is 'Number') and raw.trim() and Number.isFinite(Number(raw))
+    return Number raw
+  if (spec is Boolean or spec is 'Boolean') and raw in ['true', 'false']
+    return raw is 'true'
+  if typeof spec is 'function' and spec not in [Number, Boolean]
+    attempt
+      value = spec raw
+      if value exists
+        return value
+    onFail error
+      invalid()
+  invalid()
+
+decode = (piece) ->
+  attempt
+    value = decodeURIComponent piece
+    if /[\/\\\u0000-\u001f]/.test value
+      invalid()
+    value
+  onFail error
+    invalid()
+
+matcher = (routes) ->
+  records = []
+  names = make Map()
+  patterns = make Set()
+  add = (item, base = '', parents = []) ->
+    path = item.path
+    if parents.length and path.startsWith '/'
+      panic 'Use relative paths for nested routes.'
+    if not parents.length and not path.startsWith('/') and path isnt '*'
+      panic 'A root route must start with a slash.'
+    pattern = if parents.length then base.replace(/\/$/, '') + (if path then '/' + path otherwise '') otherwise path
+    pattern or= '/'
+    if /^\/_kofu(?:\/|$)/.test pattern
+      panic 'Reserved route namespace.'
+    chain = parents.concat [item]
+    chunks = pattern.split '/'
+    keys = chunks.filter (piece) -> piece.startsWith ':'
+    if (make Set keys).size isnt keys.length
+      panic 'Duplicate parameter.'
+    record = {pattern, chain, chunks, item}
+    if item.name
+      if names.has item.name
+        panic 'Duplicate route name.'
+      names.set item.name, record
+    children = item.children or []
+    index = (child) -> child.path is ''
+    unless children.some index
+      shape = pattern.replace /:\w+/g, ':'
+      if patterns.has shape
+        panic 'Duplicate route pattern.'
+      patterns.add shape
+      records.push record
+    add child, pattern, chain forEvery child in children
+  add item forEvery item in routes
+  rank = (piece) -> if piece is '*' then 0 otherwise if piece.startsWith(':') then 1 otherwise 2
+  priority = (left, right) ->
+    if left.pattern is '*' then return 1
+    if right.pattern is '*' then return -1
+    forEvery i in [0...Math.min(left.chunks.length, right.chunks.length)]
+      diff = rank(right.chunks[i]) - rank(left.chunks[i])
+      if diff
+        return diff
+    right.chunks.length - left.chunks.length
+  records.sort priority
+
+  match = (target) ->
+    url = local target
+    pieces = url.pathname.split '/'
+    fits = (record) ->
+      test = (part, i) -> part is pieces[i] or (part.startsWith(':') and Boolean(pieces[i]))
+      if record.chunks.at(-1) is '*'
+        return record.chunks.slice(0, -1).every test
+      record.chunks.length is pieces.length and record.chunks.every test
+    record = records.find fits
+    unless record
+      return missing
+    {item, pattern, chain, chunks} = record
+    params = {}
+    search = {}
+    forEvery part in chain
+      field = (name) ->
+        values = url.searchParams.getAll name
+        if values.length > 1
+          invalid()
+        if values.length
+          search[name] = convert values[0], part.search[name]
+      field name forEvery name in Object.keys(part.search or {})
+    parse = (piece, i) ->
+      if piece.startsWith ':'
+        key = piece.slice 1
+        if key in ['constructor', 'prototype', '__proto__']
+          invalid()
+        spec = nothing
+        forEvery part in chain
+          if part.params and Object.hasOwn(part.params, key)
+            spec = part.params[key]
+        params[key] = convert decode(pieces[i]), spec
+    chunks.forEach parse
+    path = url.pathname
+    usesSearch = (part) -> Boolean part.search
+    address = if chain.some(usesSearch) then path + url.search otherwise path
+    Object.assign {}, item, {pattern, path, address, chain, params, search, unmatched: chunks.at(-1) is '*'}
+
+  match.href = (target) ->
+    if typeof target is 'string'
+      local target
+      return target
+    record = names.get target.name
+    unless record
+      panic 'Unknown route name.'
+    fill = (piece, name) ->
+      value = target.params?[name]
+      unless value? and String(value) not in ['', '.', '..']
+        invalid()
+      encodeURIComponent String(value)
+    url = local record.pattern.replace(/:(\w+)/g, fill)
+    put = (key) -> url.searchParams.set key, target.search[key]
+    put key forEvery key in Object.keys(target.search or {})
+    path = url.pathname + url.search
+    unless match(path)?.pattern is record.pattern
+      invalid()
+    path
+  match
+
+share {route, matcher, local}

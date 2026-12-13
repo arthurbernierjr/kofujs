@@ -1,4 +1,4 @@
-# KofuJS applications and server functions
+# Kofu applications and server functions
 
 This private package builds both entry points, renders pages, serves assets, and transports server function calls. The app owns the routes, context and data store. The [todo API](../core/tests/fixtures/todos/api/todos.server.mamba) is the reference consumer.
 
@@ -64,7 +64,7 @@ The host supplies its Express app, repository, canonical origin and secret. The 
 
 ## Verification
 
-From the KofuJS repository root, use Node 22.15 or newer.
+From the Kofu repository root, use Node 22.15 or newer.
 
 ```sh
 npm ci --prefix packages/core --ignore-scripts

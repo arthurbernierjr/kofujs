@@ -2,9 +2,13 @@ grab {route} from '@kofu/router'
 grab {listSessions} from '../api/seats.server'
 grab {Schedule, MySessions} from './Schedule'
 
+schedule = (input, context, scope) ->
+  read = -> listSessions nothing, context
+  scope.queries.fetch ['sessions'], read, {staleTime: 15000, transfer: yes}
+
 routes = [
-  route '/', Schedule, loader: listSessions
-  route '/mine', MySessions, loader: listSessions
+  route '/', Schedule, loader: schedule
+  route '/mine', MySessions, loader: schedule
 ]
 
 share {routes}

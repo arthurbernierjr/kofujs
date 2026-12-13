@@ -1,6 +1,6 @@
-# KofuJS core
+# Kofu core
 
-This private package starts the MambaScript implementation of KofuJS. The original JavaScript entry remains available through the root package.
+This private package starts the MambaScript implementation of Kofu. The original JavaScript entry remains available through the root package.
 
 ## Run the tests
 
@@ -97,7 +97,7 @@ npm --prefix packages/core exec -- playwright install chromium
 npm --prefix packages/core run test:browser
 ```
 
-[The browser test](tests/browser.mamba) bundles the same row, list harness and KofuJS renderer in memory. It checks node and instance identity, text selection, focus, conflict handling, cancellation, checkbox rollback and removal. [The DOM suite](tests/render.mamba) covers form submission, listener cleanup, scheduling and recovery from a failed presentation.
+[The browser test](tests/browser.mamba) bundles the same row, list harness and Kofu renderer in memory. It checks node and instance identity, text selection, focus, conflict handling, cancellation, checkbox rollback and removal. [The DOM suite](tests/render.mamba) covers form submission, listener cleanup, scheduling and recovery from a failed presentation.
 
 ## Test boundaries
 

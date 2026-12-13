@@ -1,4 +1,6 @@
-# KofuJS
+# Kofu
+
+Kofu is a full-stack framework written in MambaScript. It is part of CodeComeUp, alongside MambaScript.
 
 **Version 2 is in development.** Start with the [MambaScript workspace](packages/README.md), [API guide](packages/API.md) and [compatibility matrix](packages/COMPATIBILITY.md). The framework and generator are undergoing application tests. Current npm installations use the earlier API.
 

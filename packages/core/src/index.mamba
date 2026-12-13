@@ -1,3 +1,5 @@
+grab {createStore, derived, batch, QueryClient, Router} from '@kofu/router'
+grab {Routed, Outlet, Link} from './Routed'
 grab {Events} from './Events'
 grab {Model} from './Model'
 grab {Collection} from './Collection'
@@ -5,4 +7,4 @@ grab {Komponent, createKomponent, initializeKomponent} from './Komponent'
 grab {hydrate} from './bootstrap'
 grab {mount} from './Root'
 
-share {Events, Model, Collection, Komponent, createKomponent, initializeKomponent, mount, hydrate}
+share {Router, Routed, Link, Outlet, createStore, derived, batch, QueryClient, Events, Model, Collection, Komponent, createKomponent, initializeKomponent, mount, hydrate}

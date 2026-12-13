@@ -1,0 +1,248 @@
+grab assert from 'node:assert/strict'
+grab {test} from 'node:test'
+grab {setImmediate: settle, setTimeout: sleep} from 'node:timers/promises'
+grab {JSDOM} from 'jsdom'
+grab {Router, matcher, route, redirect} from '@kofu/router'
+grab {Komponent, Link, Outlet, QueryClient, createStore, batch, derived, mount, hydrate} from '@kofu/core'
+grab {render} from '@kofu/core/render'
+grab {div, span} from '@kofu/view'
+
+blueprint Book inheritsFrom Komponent
+  present: -> span "#{@props.params.id} #{@props.data}"
+
+blueprint Frame inheritsFrom Komponent
+  present: ->
+    div =>
+      Link @props.router, {name: 'book', params: {id: 7}, search: {page: 3}}, 'Read'
+      Outlet @props
+
+matching = ->
+  routes = [
+    route '/', Frame, [
+      route 'books/:id', Book, {name: 'book', params: {id: 'Int'}, search: {page: 'Int', free: Boolean}}
+      route 'books/new', Frame
+      route 'words/:word', Book, {name: 'word'}
+      route '*', Book
+    ]
+  ]
+  lookup = matcher routes
+  assert.equal lookup('/books/new').Page, Frame
+  assert.equal lookup('/other').unmatched, yes
+  hit = lookup '/books/5?free=true&page=2'
+  assert.deepEqual hit.params, {id: 5}
+  assert.deepEqual hit.search, {free: yes, page: 2}
+  assert.equal hit.chain.length, 2
+  assert.equal lookup.href({name: 'word', params: {word: 'a b'}}), '/words/a%20b'
+  reject = (path) -> assert.throws (-> lookup path), /Invalid/
+  reject value forEvery value in ['/books/not-an-id', '/books/1?page=1&page=2', '/books/1?free=x', '/words/%2f', '/words/%zz', '//example.org/', '/nested/..//example.org/', '/_kofu/session']
+  duplicate = -> matcher [route('/orders/:id', Book), route('/orders/:slug', Book)]
+  assert.throws duplicate, /Duplicate/
+  shadow = -> lookup.href {name: 'book', params: {id: 'new'}}
+  assert.throws shadow, /Invalid/
+
+navigation = ->
+  calls = []
+  allow = yes
+  guard = (scope) ->
+    calls.push 'check'
+    unless allow
+      redirect '/login'
+  parent = -> 'Shelf'
+  load = (input, context, scope) ->
+    assert.equal scope.parent, 'Shelf'
+    calls.push input.params.id
+    "Book #{input.search.page}"
+  routes = [
+    route '/', Frame, {loader: parent, beforeLoad: guard, children: [
+      route 'books/:id', Book, {name: 'book', params: {id: 'Int'}, search: {page: 'Int'}, loader: load}
+    ]}
+    route '/login', Book
+  ]
+  dom = make JSDOM '<div id="kofu"></div>', {url: 'https://example.org/books/2?page=1'}
+  global.document = dom.window.document
+  global.window = dom.window
+  root = waitForIt hydrate {routes}
+  anchor = document.querySelector 'a'
+  assert.equal anchor.getAttribute('href'), '/books/7?page=3'
+  assert.equal document.querySelector('span').textContent, '2 Book 1'
+  anchor.dispatchEvent make window.MouseEvent 'mouseenter'
+  waitForIt settle()
+  assert.deepEqual calls, ['check', 2, 'check', 7]
+  anchor.click()
+  waitForIt settle()
+  assert.equal window.location.pathname, '/books/7'
+  assert.equal document.querySelector('span').textContent, '7 Book 3'
+  assert.deepEqual calls, ['check', 2, 'check', 7, 'check']
+  assert.equal document.querySelector('a'), anchor
+  allow = no
+  waitForIt root.router.navigate '/books/3'
+  assert.equal window.location.pathname, '/login'
+  assert.equal calls.includes(3), no
+  root.unmount()
+  window.close()
+
+races = ->
+  hold = Promise.withResolvers()
+  slow = -> hold.promise
+  broken = -> panic 'Private details'
+  routes = [route('/slow', Book, {loader: slow}), route('/fast', Book), route('/error', Book, {loader: broken})]
+  router = make Router {routes, pendingDelay: 0}
+  seen = []
+  router.display = (result) -> seen.push result.status
+  pending = router.navigate '/slow'
+  waitForIt sleep 10
+  assert.deepEqual seen, [102]
+  waitForIt router.navigate '/fast'
+  hold.resolve 'old'
+  waitForIt pending
+  assert.deepEqual seen, [102, 200]
+  assert.equal router.current.url, '/fast'
+  waitForIt router.navigate '/error'
+  assert.equal router.current.status, 500
+  waitForIt router.navigate '/missing'
+  assert.equal router.current.status, 404
+  router.stop()
+
+stores = ->
+  price = createStore 5
+  count = createStore 2
+  total = derived [price, count], (x, y) -> x * y
+  seen = []
+  stop = total.subscribe (amount) -> seen.push amount
+  batch ->
+    price.set 8
+    count.set (n) -> n + 1
+  stop()
+  count.set 5
+  assert.deepEqual seen, [24]
+  runs = 0
+  blueprint Value inheritsFrom Komponent
+    present: ->
+      runs += 1
+      span if @props.show then total.get() otherwise 'hidden'
+  assert.equal render(Value, {show: yes}), '<span>40</span>'
+  dom = make JSDOM '<main></main>'
+  host = dom.window.document.querySelector 'main'
+  root = mount Value, host, {show: yes}
+  count.set 6
+  price.set 9
+  waitForIt settle()
+  assert.equal host.textContent, '54'
+  assert.equal runs, 3
+  root.update {show: no}
+  waitForIt settle()
+  count.set 11
+  waitForIt settle()
+  assert.equal runs, 4
+  root.unmount()
+  dom.window.close()
+
+queries = ->
+  now = 1
+  cache = make QueryClient {clock: -> now}
+  gate = Promise.withResolvers()
+  hits = 0
+  read = (signal) ->
+    hits += 1
+    gate.promise
+  key = ['weather', {city: 'A', units: 'c'}]
+  options = {staleTime: 30, transfer: yes}
+  first = cache.fetch key, read, options
+  duplicate = cache.fetch ['weather', {units: 'c', city: 'A'}], read, options
+  assert.equal first, duplicate
+  gate.resolve 40
+  assert.equal (waitForIt first), 40
+  assert.equal (waitForIt cache.fetch(key, read, options)), 40
+  assert.equal hits, 1
+  cache.set ['private'], 'hidden'
+  restored = make QueryClient()
+  restored.hydrate JSON.parse(JSON.stringify(cache.dehydrate()))
+  assert.equal restored.peek(key), 40
+  assert.equal restored.peek('private'), missing
+  now = 101
+  update = -> 50
+  stale = waitForIt cache.fetch key, update, {background: yes, staleTime: 30}
+  assert.equal stale, 40
+  waitForIt settle()
+  assert.equal cache.peek(key), 50
+  cache.invalidate ['weather']
+  assert.equal cache.peek(key), missing
+  assert.equal cache.peek('private'), 'hidden'
+
+writes = ->
+  cache = make QueryClient()
+  cache.set 'qty', 1
+  failure = Promise.withResolvers()
+  write = -> failure.promise
+  optimistic = (qty) -> qty + 1
+  raising = cache.mutate 'qty', write, {optimistic}
+  assert.equal cache.peek('qty'), 2
+  waitForIt assert.rejects cache.mutate('qty', write), /progress/
+  failure.reject make Error 'Sold out'
+  waitForIt assert.rejects raising, /Sold out/
+  assert.equal cache.peek('qty'), 1
+  late = Promise.withResolvers()
+  request = cache.fetch 'qty', -> late.promise
+  waitForIt settle()
+  save = -> 4
+  waitForIt cache.mutate 'qty', save
+  late.resolve 2
+  assert.equal (waitForIt request), 4
+  assert.equal cache.peek('qty'), 4
+  cache.clear()
+  assert.equal cache.peek('qty'), missing
+
+test 'Nested paths validate decoded parameters and typed search before loading', matching
+test 'Named links preload once, rerun guards and keep the layout mounted', navigation
+test 'Pending, failed and stale navigation cannot overwrite a newer route', races
+test 'Derived values batch and components release inactive store reads', stores
+test 'Queries coalesce, refresh, transfer explicitly and invalidate by prefix', queries
+test 'Optimistic writes roll back and old reads cannot undo a committed write', writes
+
+transfer = ->
+  calls = 0
+  load = (input, request, scope) ->
+    calls += 1
+    scope.store.set {viewer: request.viewer}
+    scope.queries.set ['private'], request.viewer
+    scope.queries.set ['visible'], 'ready', {transfer: yes}
+    request.title
+  routes = [route('/books/:id', Book, {loader: load})]
+  left = make Router {routes}
+  right = make Router {routes}
+  page = waitForIt left.resolve '/books/2', {viewer: 'A', title: 'one'}
+  waitForIt right.resolve '/books/2', {viewer: 'B', title: 'two'}
+  assert.equal left.store.get().viewer, 'A'
+  assert.equal right.queries.peek('private'), 'B'
+  client = make Router {routes}
+  snapshot = {path: '/books/2', data: page.values[0], queries: left.queries.dehydrate(), state: {count: 2}}
+  hydrated = waitForIt client.resolve '/books/2', nothing, snapshot
+  assert.ok hydrated.adopting
+  assert.equal client.queries.peek('private'), missing
+  assert.equal client.queries.peek('visible'), 'ready'
+  assert.equal client.store.get().count, 2
+  assert.equal calls, 2
+  snapshot.queries = [[[], 'bad', -1]]
+  fresh = waitForIt client.resolve '/books/2', {viewer: 'A', title: 'fresh'}, snapshot
+  assert.equal fresh.values[0], 'fresh'
+  assert.equal calls, 3
+
+cancelled = ->
+  cache = make QueryClient()
+  held = Promise.withResolvers()
+  received = []
+  read = (signal) ->
+    received.push signal
+    held.promise
+  pending = cache.fetch ['book', 3], read
+  waitForIt settle()
+  cache.invalidate ['book']
+  held.resolve 123
+  waitForIt assert.rejects pending, {name: 'AbortError'}
+  assert.ok received[0].aborted
+  assert.equal cache.peek(['book', 3]), missing
+  assert.throws (-> cache.hydrate [[['first'], 1, 0], [[], 2, -1]]), /age/
+  assert.equal cache.peek('first'), missing
+
+test 'SSR separates request data and restores only explicitly transferred query values', transfer
+test 'Invalidation aborts the read and rejects a late response even if the loader ignores cancellation', cancelled

@@ -1,0 +1,61 @@
+# Only the synchronous presentation frame and notification queue are shared.
+# Store values themselves belong to the caller (one data scope per request).
+reading = nothing
+queue = make Set()
+depth = 0
+
+collect = (sources, body) ->
+  outer = reading
+  reading = sources
+  attempt
+    body()
+  regardless
+    reading = outer
+
+batch = (work) ->
+  depth += 1
+  attempt
+    work()
+  regardless
+    depth -= 1
+    unless depth
+      pending = queue
+      queue = make Set()
+      pending.forEach (notify) -> notify()
+
+createStore = (value) ->
+  listeners = make Set()
+  get = ->
+    reading?.add api
+    value
+  subscribe = (listener) ->
+    listeners.add listener
+    -> listeners.delete listener
+  notify = (listener) -> listener value
+  publish = -> listeners.forEach notify
+  set = (next) ->
+    result = if typeof next is 'function' then next(value) otherwise next
+    unless Object.is value, result
+      value = result
+      if depth then queue.add publish otherwise publish()
+    value
+  api = {get, set, subscribe}
+  api
+
+derived = (sources, compute) ->
+  inputs = if Array.isArray sources then sources otherwise [sources]
+  get = ->
+    values = inputs.map (source) -> source.get()
+    compute values...
+  subscribe = (listener) ->
+    previous = get()
+    changed = ->
+      next = get()
+      unless Object.is previous, next
+        previous = next
+        listener next
+    stops = inputs.map (source) -> source.subscribe changed
+    -> stop() forEvery stop in stops
+  {get, subscribe}
+
+share {createStore, derived, batch, collect}

@@ -1,0 +1,37 @@
+grab {a, p, komponent} from '@kofu/view'
+grab {Komponent} from './Komponent'
+
+Link = (router, target, label, attrs = {}) ->
+  a Object.assign({}, attrs, router.link(target)), label
+
+Outlet = (props) -> props.outlet()
+
+# Only page data is serialized. Recreate callbacks and stores on each side.
+blueprint Routed inheritsFrom Komponent
+  present: ->
+    {router, result} = @props
+    {page, status, values} = result
+    unless values
+      kind = if status is 102 then 'pending' otherwise if status is 404 then 'notFound' otherwise 'error'
+      boundary = router.options[kind]
+      forEvery stage in (page?.chain or []) when stage[kind]
+        boundary = stage[kind]
+      if boundary
+        return komponent boundary, {router, status}
+      if status is 102
+        return p {role: 'status'}, 'Loading…'
+      message = if status is 404 then 'Page not found.' otherwise 'Could not load this page. Please refresh to try again.'
+      return p {role: 'alert'}, message
+    renderAt = (index) ->
+      stage = page.chain[index]
+      if stage
+        outlet = -> renderAt index + 1
+        # Layouts survive child navigation. A different resource starts a fresh leaf.
+        key = if index is page.chain.length - 1 then page.address otherwise stage.path
+        if stage.reuse
+          key = 'shared'
+        props = Object.assign router.scope(page), {key, data: values[index], outlet}
+        komponent stage.Page, props
+    renderAt 0
+
+share {Routed, Link, Outlet}

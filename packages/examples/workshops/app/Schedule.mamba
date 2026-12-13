@@ -1,4 +1,4 @@
-grab {Komponent} from '@kofu/core'
+grab {Komponent, Link} from '@kofu/core'
 grab {main, header, nav, a, section, div, h1, h2, span, button, p, footer} from '@kofu/view'
 grab {listSessions, reserve} from '../api/seats.server'
 
@@ -12,6 +12,8 @@ blueprint Schedule inheritsFrom Komponent
     @setState {busy: yes, error: ''}
     attempt
       rows = waitForIt request()
+      @props.queries.set ['sessions'], rows
+      @props.queries.invalidate ['route']
       @setState {rows}
     onFail error
       @setState error: error.message
@@ -44,8 +46,8 @@ blueprint Schedule inheritsFrom Komponent
       header =>
         span '.brand', 'Open Bench'
         nav =>
-          a {href: '/', 'aria-current': if @mine then 'false' otherwise 'page'}, 'Schedule'
-          a {href: '/mine', 'aria-current': if @mine then 'page' otherwise 'false'}, 'My seats'
+          Link @props.router, '/', 'Schedule', {'aria-current': if @mine then 'false' otherwise 'page'}
+          Link @props.router, '/mine', 'My seats', {'aria-current': if @mine then 'page' otherwise 'false'}
       p '.kicker', 'SATURDAY   /   PRINT STUDIO'
       heading = if @mine then 'My seats' otherwise 'Studio sessions'
       h1 heading

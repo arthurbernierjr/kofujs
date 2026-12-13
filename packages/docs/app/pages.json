@@ -1,14 +1,14 @@
 [
   [
     "/",
-    "KofuJS",
+    "Kofu",
     "Build full-stack apps in MambaScript. Write components, load data on the server and make pages interactive in the browser.",
     []
   ],
   [
     "/docs/",
     "Getting started",
-    "Explore a MambaScript component in your browser. KofuJS 2 is in development and the current npm packages use the earlier API.",
+    "Explore a MambaScript component in your browser. Kofu 2 is in development and the current npm packages use the earlier API.",
     [
       [
         "Try a component",
@@ -54,7 +54,7 @@
   [
     "/docs/routing/",
     "Routes and loaders",
-    "Use one list of routes in your server and browser entries. Each record connects an exact path to a page and an optional loader.",
+    "Share one route tree between the server and the browser. Each route pairs a page with a path. A layout chooses where its child appears.",
     [
       [
         "Declare the route",
@@ -69,8 +69,24 @@
         "client.mamba"
       ],
       [
-        "Choose exact paths",
-        "Case and trailing slashes matter. The matcher uses the pathname, ignoring the query string. Use ordinary links for navigation. The alpha performs a full document load when you follow a link. Unmatched routes pass to the next Express handler."
+        "Nest pages under a layout",
+        "Use relative paths for children. Static paths take priority over parameters. Link preloads on hover or focus and handles ordinary clicks through browser history. Outlet renders the active child.",
+        "grab {Komponent, Link, Outlet} from 'kofujs/core'\ngrab {route} from 'kofujs/router'\ngrab {main, h1} from 'kofujs/view'\n\nblueprint Library inheritsFrom Komponent\n  present: ->\n    main =>\n      Link @props.router, {name: 'book', params: {id: 7}}, 'Book seven'\n      Outlet @props\n\nblueprint Book inheritsFrom Komponent\n  present: -> h1 \"Book #{@props.params.id}\"\n\nroutes = [\n  route '/', Library, [\n    route 'books/:id', Book, {name: 'book', params: {id: 'Int'}, search: {page: 'Int'}}\n  ]\n]\nshare {routes}",
+        "app/routes.mamba"
+      ],
+      [
+        "Validate a URL",
+        "Kofu checks declared path and search fields before loading. A missing optional search field stays absent. Invalid values and repeated declared search fields fail with status 400. Use String, Number, Boolean, 'Int' or a converter that returns a value on success."
+      ],
+      [
+        "Navigate by name",
+        "Pass the name, params and search to router.navigate. The router checks beforeLoad on each matched level before any loader runs. Return false to deny access or call redirect with a local path. Check authorization again on the server for every protected operation.",
+        "openBook = (router, id :: Int) ->\n  router.navigate {name: 'book', params: {id}, search: {page: 1}}\n\nshare {openBook}",
+        "app/links.mamba"
+      ],
+      [
+        "Handle a slow page",
+        "Set pending, error or notFound on a route or the router. Use a final * child for unmatched descendants. Kofu ignores late navigation results. A loader receives input, trusted server context on the server, and a third argument with the store, query client, parent result and abort signal."
       ]
     ]
   ],
@@ -115,6 +131,24 @@
       [
         "Save an edit",
         "Include the revision that the user started editing. Update a model only after the server confirms the write. If another tab saved first, reload the list and preserve the unsaved draft until the user chooses what to do."
+      ],
+      [
+        "Share state between components",
+        "Keep one store per application or request. Read with get inside present. Kofu schedules an update when that store changes and releases the subscription on unmount. Use a derived value to avoid saving a second copy of a calculation.",
+        "grab {createStore, derived, batch} from 'kofujs/core'\n\nmakeCart = ->\n  quantity = createStore 1\n  cents = createStore 395\n  total = derived [quantity, cents], (count, price) -> count * price\n  reset = ->\n    batch ->\n      quantity.set 1\n      cents.set 395\n  {quantity, cents, total, reset}\n\nshare {makeCart}",
+        "app/cart.mamba"
+      ],
+      [
+        "Cache a read",
+        "Use the query client supplied to the loader. Identical requests in progress share one promise. Opt into transfer only for data the browser may receive. Invalidate a key prefix after a related write.",
+        "grab {fetchMenu} from './menu-api'\n\nloadMenu = (input, context, scope) ->\n  read = (signal) ->\n    if context then context.menu.list signal otherwise fetchMenu signal\n  scope.queries.fetch ['menu'], read, {staleTime: 30000, transfer: yes}\n\nshare {loadMenu}",
+        "app/loaders.mamba"
+      ],
+      [
+        "Persist a record over HTTP",
+        "Your backend can use any language. A collection reads a JSON array. A model uses the same base URL, appending the encoded id for existing records. Override sync to adapt an API that uses different paths or response shapes.",
+        "grab {Model, Collection} from 'kofujs/core'\n\nblueprint Task inheritsFrom Model\n  url: '/api/tasks'\n\nblueprint Tasks inheritsFrom Collection\n  url: '/api/tasks'\n  model: Task\n  comparator: 'title'\n\nshare {Task, Tasks}",
+        "app/Tasks.mamba"
       ]
     ]
   ],
@@ -144,7 +178,7 @@
   [
     "/api/",
     "API reference",
-    "KofuJS 2 groups its application APIs under the kofujs package. Import the subpath for the part of the application you’re writing.",
+    "Kofu 2 groups its application APIs under the kofujs package. Import the subpath for the part of the application you’re writing.",
     [
       [
         "kofujs/core",
@@ -160,8 +194,8 @@
       ],
       [
         "kofujs/router",
-        "route accepts a path, page type and optional loader. matcher returns a function that looks up an exact pathname.",
-        "grab {route, matcher} from 'kofujs/router'",
+        "route defines a route tree. matcher validates path and search values. Router owns navigation, loader state, a query client and a store. Link and Outlet are available from the core module.",
+        "grab {Router, route, matcher, redirect} from 'kofujs/router'\ngrab {Link, Outlet, QueryClient, createStore, derived, batch} from 'kofujs/core'",
         "MambaScript"
       ],
       [
@@ -198,6 +232,10 @@
       [
         "Open Bench",
         "This two-route example tracks workshop seats. Each reservation belongs to one browser session. When two people request the last seat, one gets it and the other can refresh the schedule. Reservations live in memory and reset on restart."
+      ],
+      [
+        "Goat Cafe",
+        "The menu, cart, and order history use the same REST services as the original client. Choose Seafood, change an order, visit previous orders, then go Back. Kofu keeps the selected category and the cart together. Opening a receipt by URL loads it directly."
       ]
     ]
   ],
@@ -208,7 +246,7 @@
     [
       [
         "What works in development",
-        "KofuJS now runs MambaScript components on the server and in the browser. The alpha includes route loaders, hydration, server functions, models, collections and a CLI. The companion generator offers basic and fullstack starters."
+        "Kofu now runs MambaScript components on the server and in the browser. The alpha includes route loaders, hydration, server functions, models, collections and a CLI. The companion generator offers basic and fullstack starters."
       ],
       [
         "Moving from version 1",
@@ -216,7 +254,7 @@
       ],
       [
         "Alpha limits",
-        "Routes match exact paths. Links load a new document. Rendering is synchronous once a loader finishes. Development restarts the server after a successful build. Refresh the browser to pick up changes."
+        "Declare routes in MambaScript. Use Link for client navigation and anchors for document loads. Rendering runs synchronously after route loaders finish. Refresh after a development rebuild."
       ]
     ]
   ]

@@ -1,0 +1,52 @@
+grab assert from 'node:assert/strict'
+
+exercise = (page, base) ->
+  capture = -> window.cafeRoot = document.getElementById 'app'
+  retained = -> window.cafeRoot is document.getElementById 'app'
+  waitForIt page.evaluate capture
+  requests = []
+  count = (request) -> requests.push request.url()
+  page.on 'request', count
+  waitForIt page.getByText('PREVIOUS ORDERS').click()
+  waitForIt page.getByText('No Previous Orders').waitFor()
+  waitForIt page.goBack()
+  waitForIt page.getByText('Crab Plate', {exact: yes}).first().waitFor()
+  button = page.getByRole 'button', {name: 'Seafood', exact: yes}
+  assert.equal (waitForIt button.getAttribute 'aria-pressed'), 'true'
+  waitForIt page.locator('section').getByText('$55.85').waitFor()
+  assert.ok waitForIt page.evaluate retained
+  histories = (url) -> url.endsWith '/api/orders/history'
+  menus = (url) -> url.endsWith '/api/items'
+  assert.equal requests.filter(histories).length, 1
+  assert.equal requests.filter(menus).length, 0
+  page.off 'request', count
+
+receipt = (page, base) ->
+  waitForIt page.getByText('Order Id:', {exact: no}).click()
+  waitForIt page.waitForURL /\/orders\/[a-f0-9]{24}$/
+  waitForIt page.reload()
+  waitForIt page.locator('section').getByText('$29.90').waitFor()
+  assert.equal (waitForIt page.locator('button:has-text("+")').count()), 0
+  waitForIt page.getByText('NEW ORDER', {exact: yes}).click()
+  waitForIt page.getByText('Hungry?').waitFor()
+  attempts = 0
+  reject = (route) ->
+    attempts += 1
+    route.fulfill {status: 503, body: 'Unavailable'}
+  waitForIt page.route '**/api/orders/cart/items/*', reject
+  waitForIt page.getByRole('button', {name: 'ADD', exact: yes}).first().click()
+  waitForIt page.getByRole('alert').waitFor()
+  waitForIt page.getByText('Reload', {exact: yes}).click()
+  waitForIt page.getByText('Hungry?').waitFor()
+  assert.equal attempts, 1
+  waitForIt page.unroute '**/api/orders/cart/items/*', reject
+  waitForIt page.getByText('PREVIOUS ORDERS').click()
+  waitForIt page.getByText('Order Id:', {exact: no}).waitFor()
+
+signedOut = (page, base) ->
+  waitForIt page.goto "#{base}/orders"
+  waitForIt page.getByRole('button', {name: 'LOG IN'}).waitFor()
+  assert.equal page.url(), "#{base}/"
+  assert.equal (waitForIt page.getByText('Order Id:', {exact: no}).count()), 0
+
+share {exercise, receipt, signedOut}

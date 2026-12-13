@@ -1,0 +1,153 @@
+grab {createStore, batch} from './store'
+
+# Stable structural keys also let invalidation target a whole resource.
+canonical = (value) ->
+  if Array.isArray value
+    return value.map canonical
+  if value and typeof value is 'object' and Object.getPrototypeOf(value) is Object.prototype
+    pair = (name) -> [name, canonical(value[name])]
+    return Object.fromEntries Object.keys(value).sort().map(pair)
+  if value is nothing or typeof value in ['string', 'boolean'] or Number.isFinite value
+    return value
+  panic make TypeError 'Use JSON values for query keys.'
+
+parts = (key) -> canonical (if Array.isArray key then key otherwise [key])
+token = (key) -> JSON.stringify parts(key)
+
+blueprint QueryClient
+  constructor: (options = {}) ->
+    @entries = make Map()
+    @clock = options.clock or Date.now
+    @limit = options.limit orElse 200
+    unless Number.isSafeInteger(@limit) and @limit > 0
+      panic 'Query cache limit must be positive.'
+    @version = createStore 0
+
+  notify: -> @version.set (n) -> n + 1
+
+  peek: (key) ->
+    @version.get()
+    @entries.get(token(key))?.value
+
+  subscribe: (key, listener) ->
+    previous = @peek key
+    changed = =>
+      value = @peek key
+      unless Object.is value, previous
+        previous = value
+        listener value
+    @version.subscribe changed
+
+  put: (id, entry) ->
+    old = @entries.get id
+    old?.controller?.abort()
+    @entries.delete id
+    @entries.set id, entry
+    if @entries.size > @limit
+      forEvery pair in Array.from(@entries)
+        [name, cached] = pair
+        unless name is id or cached.pending or cached.writing
+          @entries.delete name
+          break
+    @notify()
+
+  set: (key, value, options = {}) ->
+    @put token(key), {value, ready: yes, time: @clock(), transfer: options.transfer is yes}
+    value
+
+  invalidate: (prefix = []) ->
+    match = parts prefix
+    remove = (entry, name) =>
+      path = JSON.parse name
+      same = (piece, i) -> JSON.stringify(piece) is JSON.stringify(path[i])
+      if match.every same
+        @entries.delete name
+        entry.controller?.abort()
+        @notify()
+    batch => @entries.forEach remove
+
+  clear: -> @invalidate()
+
+  fetch: (key, load, options = {}) ->
+    id = token key
+    current = @entries.get id
+    if current?.writing
+      return Promise.resolve current.value
+    if current?.ready and @clock() - current.time < (options.staleTime or 0)
+      return Promise.resolve current.value
+    stale = current?.ready and options.background
+    if current?.pending
+      return if stale then Promise.resolve(current.value) otherwise current.pending
+    controller = make AbortController()
+    entry = Object.assign {}, current, {controller}
+    read = ->
+      controller.signal.throwIfAborted()
+      load controller.signal
+    accept = (value) =>
+      if @entries.get(id) is entry
+        entry.controller = nothing
+        return @set key, value, options
+      # Never deliver an obsolete result to a consumer awaiting this promise.
+      latest = @entries.get id
+      if latest?.ready
+        return latest.value
+      controller.signal.throwIfAborted()
+      value
+    failed = (error) =>
+      if @entries.get(id) is entry
+        if current then @entries.set id, current otherwise @entries.delete id
+        @notify()
+      panic error
+    entry.pending = Promise.resolve().then(read).then accept, failed
+    @put id, entry
+    if stale
+      ignore = (error) -> options.onError? error
+      entry.pending.catch ignore
+      return Promise.resolve current.value
+    entry.pending
+
+  mutate: (key, write, options = {}) ->
+    id = token key
+    previous = @entries.get id
+    if previous?.writing
+      panic make Error 'A write is already in progress for this key.'
+    value = previous?.value
+    optimistic = if options.optimistic then options.optimistic(value) otherwise value
+    entry = {value: optimistic, writing: yes}
+    @put id, entry
+    attempt
+      saved = waitForIt write value
+      if @entries.get(id) is entry
+        @set key, saved, options
+      saved
+    onFail error
+      if @entries.get(id) is entry
+        if previous?.ready
+          restored = {value, time: previous.time, ready: yes, transfer: previous.transfer}
+          @entries.set id, restored
+        otherwise
+          @entries.delete id
+        @notify()
+      panic error
+
+  dehydrate: ->
+    rows = []
+    add = (entry, id) =>
+      if entry.ready and entry.transfer
+        rows.push [JSON.parse(id), entry.value, Math.max(0, @clock() - entry.time)]
+    @entries.forEach add
+    rows
+
+  hydrate: (rows) ->
+    prepare = (row) =>
+      unless Array.isArray(row) and row.length is 3
+        panic make TypeError 'Invalid query.'
+      [key, value, age] = row
+      unless Number.isFinite(age) and age >= 0
+        panic make TypeError 'Invalid query age.'
+      [token(key), {value, time: @clock() - age, ready: yes, transfer: yes}]
+    entries = rows.map prepare
+    batch =>
+      @put id, entry forEvery [id, entry] in entries
+
+share {QueryClient}

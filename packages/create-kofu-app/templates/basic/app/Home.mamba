@@ -8,7 +8,7 @@ blueprint Home inheritsFrom Komponent
 
   present: ->
     main =>
-      span 'KOFUJS'
+      span 'KOFU'
       h1 'Hello, Kofu.'
       p 'Edit app/Home.mamba to start building.'
       button {onclick: @add}, "Count #{@state.count}"

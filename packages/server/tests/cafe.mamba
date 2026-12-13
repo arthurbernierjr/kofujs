@@ -49,6 +49,18 @@ trial = (variant, db, runtime) ->
     assert.match original, /thanos env\.MONGO_URI/
     body = original.replace('thanos env.MONGO_URI', 'env.MONGO_URI = process.env.MONGO_URI')
     body = body.replace(/^SECRET = .*$/m, 'SECRET = process.env.SECRET')
+    if variant is 'kofu'
+      cpSync 'tests/cafe-navigation.mamba', path.join(cwd, 'tdd/cafe-navigation.mamba')
+      addCheck = (text, screenshot, fn) ->
+        line = "    waitForIt shot page, '#{screenshot}'"
+        assert.ok text.includes(line)
+        text.replace line, line + "\n    waitForIt navigation.#{fn} page, base"
+      body = "grab * as navigation from './cafe-navigation'\n" + body
+      body = addCheck body, '1440-new-order', 'exercise'
+      body = addCheck body, '1440-order-history', 'receipt'
+      loggedOut = "    expect(waitForIt page.evaluate -> localStorage.getItem 'token').toBe nothing"
+      assert.ok body.includes loggedOut
+      body = body.replace loggedOut, loggedOut + "\n    waitForIt navigation.signedOut page, base"
     writeFileSync spec, body
     assert.equal (make URL runtime.MONGO_URI).pathname, "/#{db.databaseName}"
     execFileSync path.join(cwd, 'node_modules/.bin/mamba'), ['seed.mamba'], {env, cwd, stdio: ['ignore', 'ignore', 'inherit']}
