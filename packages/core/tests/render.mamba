@@ -1054,3 +1054,29 @@ test 'an anchor without children never triggers replacement', ->
   adapter.bindNode {data: {}}, {data: domData({}, 'root', 'ul'), children: [], elm}
   assert.equal elm.firstChild, badge
   adapter.destroy()
+
+# Test · Sparse edits
+# A changed nested label must reach the DOM while sibling descriptions
+# are reused. Example    move the untouched last row ahead of the edited one.
+test 'retains only unchanged keyed records across partial edits and moves', ->
+  host = container()
+  rows = [{id: 1, label: 'A'}, {id: 2, label: 'B'}, {id: 3, label: 'C'}]
+  root = mount Inventory, host, {rows}
+  before = root.record.output.children
+  first = before.get 'number:1'
+  middle = before.get 'number:2'
+  last = before.get 'number:3'
+  rows[1].label = 'updated'
+  root.update {rows}
+  root.flush()
+  after = root.record.output.children
+  assert.equal after.get('number:1'), first
+  assert.notEqual after.get('number:2'), middle
+  assert.equal after.get('number:3'), last
+  assert.equal host.textContent, 'AupdatedC'
+  root.update {rows: [rows[2], rows[1]]}
+  root.flush()
+  assert.equal root.record.output.children.get('number:3'), last
+  assert.equal host.firstChild.firstChild, last.node.elm
+  assert.equal host.textContent, 'Cupdated'
+  root.unmount()
