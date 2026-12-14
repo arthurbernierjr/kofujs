@@ -1,0 +1,39 @@
+# Kofu · Home.mamba
+# Render the Publishing history project. The route provides props to Home and Kofu binds the same view
+# in the browser.
+
+grab {Lab} from './Lab'
+
+# Blueprint · Home
+# Render the Publishing history project. The route provides props to Home and Kofu binds the same view
+# in the browser.
+# Methods    initial, summary, change
+# Example    make Home
+blueprint Home inheritsFrom Lab
+  number: '62'
+  title: 'Publishing history'
+  controls: ['Publish Sea', 'Restore first']
+  storage: 'memory'
+  # Method · Home.initial
+  # Create fresh state for this instance so a later mount starts with its own initial values.
+  # Example    @initial()
+  initial: -> {versions: ["Sky"]}
+  # Method · Home.summary
+  # In Home, Home.summary evaluates s.versions.join(" → ").
+  # Example    @summary s
+  summary: (s) -> s.versions.join(" → ")
+
+  # Method · Home.change
+  # Handle Publish Sea, Restore first against the current versions state before the page renders its
+  # next summary.
+  # First step    consider action
+  # Example    @change s, action
+  change: (s, action :: String) ->
+    consider action
+      when 'Publish Sea'
+        s.versions.push "Sea"
+      when 'Restore first'
+        s.versions.push s.versions[0]
+    s
+
+share {Home}

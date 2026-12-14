@@ -1,8 +1,19 @@
+# Kofu · routes.mamba
+# Support app with the routes module.
+# Entry points and helpers    schedule
+
 grab {route} from '@kofu/router'
 grab {listSessions} from '../api/seats.server'
 grab {Schedule, MySessions} from './Schedule'
 
+# Function · schedule
+# Load the session list in the current request scope so the schedule reflects this viewer.
+# In the body    scope.queries.fetch ['sessions'], read, {staleTime: 15000, transfer: yes}
+# Example    schedule input, context, scope
 schedule = (input, context, scope) ->
+  # Function · read
+  # In schedule, read evaluates listSessions nothing, context.
+  # Example    read()
   read = -> listSessions nothing, context
   scope.queries.fetch ['sessions'], read, {staleTime: 15000, transfer: yes}
 

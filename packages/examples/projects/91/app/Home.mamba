@@ -1,0 +1,39 @@
+# Kofu · Home.mamba
+# Render the Campaign consent project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+
+grab {Lab} from './Lab'
+
+# Blueprint · Home
+# Render the Campaign consent project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+# Methods    initial, summary, change
+# Example    make Home
+blueprint Home inheritsFrom Lab
+  number: '91'
+  title: 'Campaign consent'
+  controls: ['Preview', 'Opt out', 'Deliver']
+  storage: 'memory'
+  # Method · Home.initial
+  # Create fresh state for this instance so a later mount starts with its own initial values.
+  # Example    @initial()
+  initial: -> {opted: yes, preview: no, sent: 0}
+  # Method · Home.summary
+  # In Home, Home.summary evaluates "Messages sent · " + s.sent.
+  # Example    @summary s
+  summary: (s) -> "Messages sent · " + s.sent
+
+  # Method · Home.change
+  # Capture the current opt-in count for comparison with the eventual audience.
+  # Example    @change s, action
+  change: (s, action :: String) ->
+    consider action
+      when 'Preview'
+        s.preview = s.opted
+      when 'Opt out'
+        s.opted = no
+      when 'Deliver'
+        if s.preview and s.opted then s.sent++
+    s
+
+share {Home}

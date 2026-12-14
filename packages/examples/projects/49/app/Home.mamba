@@ -1,0 +1,39 @@
+# Kofu · Home.mamba
+# Render the Mail drafts project. The route provides props to Home and Kofu binds the same view in the
+# browser.
+
+grab {Lab} from './Lab'
+
+# Blueprint · Home
+# Render the Mail drafts project. The route provides props to Home and Kofu binds the same view in the
+# browser.
+# Methods    initial, summary, change
+# Example    make Home
+blueprint Home inheritsFrom Lab
+  number: '49'
+  title: 'Mail drafts'
+  controls: ['Queue mail', 'Undo']
+  storage: 'memory'
+  # Method · Home.initial
+  # Create fresh state for this instance so a later mount starts with its own initial values.
+  # Example    @initial()
+  initial: -> {draft: "Hello", pending: "", sent: []}
+  # Method · Home.summary
+  # In Home, Home.summary evaluates (s.draft or "Pending") + " · sent " + s.sent.length.
+  # Example    @summary s
+  summary: (s) -> (s.draft or "Pending") + " · sent " + s.sent.length
+
+  # Method · Home.change
+  # Move the current draft into the pending mail slot when queuing a message.
+  # Example    @change s, action
+  change: (s, action :: String) ->
+    consider action
+      when 'Queue mail'
+        s.pending = s.draft
+        s.draft = ""
+      when 'Undo'
+        s.draft = s.pending
+        s.pending = ""
+    s
+
+share {Home}

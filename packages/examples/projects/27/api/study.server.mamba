@@ -1,19 +1,42 @@
+# Kofu · study.server.mamba
+# Support the Course player project through its study.server module.
+# Entry points and helpers    progress
+
 grab {serverFn, problem} from 'kofujs/server'
 grab {createHash} from 'node:crypto'
 sessions = make Map()
 results = make Map()
+# Function · progress
+# Resolve the viewer's session to a learner before returning the next course step.
+# Condition    if id then {next: results.get(id) or 0} otherwise nothing
+# Example    progress context.viewer
 progress = (viewer) ->
   id = sessions.get viewer
   if id then {next: results.get(id) or 0} otherwise nothing
+# Callback · serverFn
+# In study server, the callback evaluates progress context.viewer.
+# Example    progress context.viewer
 current = serverFn (data, context) -> progress context.viewer
+# Callback · serverFn
+# Validate the supplied pass before associating the viewer with a study session.
+# In the body    progress context.viewer
+# Example    enter = serverFn (pass, context) -> …
 enter = serverFn (pass, context) ->
   unless typeof pass is 'string' and pass.trim().length >= 12
     panic problem 400, 'Use at least 12 characters.'
   sessions.set context.viewer, createHash('sha256').update(pass).digest('hex')
   progress context.viewer
+# Callback · serverFn
+# End the viewer's study session without erasing their saved course progress.
+# In the body    nothing
+# Example    exitCourse = serverFn (data, context) -> …
 exitCourse = serverFn (data, context) ->
   sessions.delete context.viewer
   nothing
+# Callback · serverFn
+# Resolve the signed-in learner before applying a completion to the requested course step.
+# In the body    progress context.viewer
+# Example    complete = serverFn (index, context) -> …
 complete = serverFn (index, context) ->
   id = sessions.get context.viewer
   unless id

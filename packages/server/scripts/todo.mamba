@@ -1,5 +1,13 @@
+# Kofu · todo.mamba
+# Run the todo step of Kofu package verification.
+# Entry points and helpers    bundle
+
 grab {buildApp} from '@kofu/server/build'
 
+# Function · bundle
+# Bundle the configured Todo project or fall back to the full application fixture.
+# In the body    present 'Built the Todo application in dist/todos.'
+# Example    bundle()
 bundle = ->
   root = process.env.KOFU_TODO_DIR or '../core/tests/fixtures/todos'
   waitForIt buildApp {root, outdir: 'dist/todos'}

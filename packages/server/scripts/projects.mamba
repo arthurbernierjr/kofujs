@@ -1,3 +1,7 @@
+# Kofu · projects.mamba
+# Run the projects step of Kofu package verification.
+# Entry points and helpers    run
+
 grab {randomBytes} from 'node:crypto'
 grab {mkdtempSync, rmSync} from 'node:fs'
 grab {tmpdir} from 'node:os'
@@ -7,6 +11,10 @@ grab {chromium} from 'playwright'
 grab {prepare, projects} from '../tests/release'
 grab {freePort, launch, stop} from '../tests/runtime'
 
+# Function · run
+# Use mkdtempSync to prepare the filesystem inputs for run in projects.
+# In the body    rmSync base, {recursive: yes, force: yes}
+# Example    run()
 run = ->
   base = mkdtempSync path.join(tmpdir(), 'kofu-apps-')
   attempt
@@ -20,9 +28,15 @@ run = ->
       execFileSync 'npm', ['run', 'build'], {cwd, stdio: 'inherit'}
       child = waitForIt launch path.join(cwd, 'dist'), env
       present env.KOFU_ORIGIN
+      # Function · shutdown
+      # In run, shutdown evaluates stop child.
+      # Example    shutdown()
       shutdown = -> stop child
       process.once 'SIGTERM', shutdown
       process.once 'SIGINT', shutdown
+      # Callback · waitForIt
+      # In run, the callback evaluates child.once 'exit', resolve.
+      # Example    child.once 'exit', resolve
       waitForIt make Promise (resolve) -> child.once 'exit', resolve
     otherwise
       browser = waitForIt chromium.launch()

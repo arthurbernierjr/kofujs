@@ -1,0 +1,37 @@
+# Kofu · Home.mamba
+# Render the Flight connections project. The route provides props to Home and Kofu binds the same view
+# in the browser.
+
+grab {Lab} from './Lab'
+
+# Blueprint · Home
+# Render the Flight connections project. The route provides props to Home and Kofu binds the same view
+# in the browser.
+# Methods    initial, summary, change
+# Example    make Home
+blueprint Home inheritsFrom Lab
+  number: '80'
+  title: 'Flight connections'
+  controls: ['Require 30 minutes', 'Allow 20 minutes']
+  storage: 'memory'
+  # Method · Home.initial
+  # Create fresh state for this instance so a later mount starts with its own initial values.
+  # Example    @initial()
+  initial: -> {min: 20, arrival: 1430, departures: [15, 60]}
+  # Method · Home.summary
+  # Work with s in Home.
+  # Example    @summary s
+  summary: (s) -> (time + " min past midnight" forEvery time in s.departures when time + 1440 - s.arrival >= s.min).join(", ")
+
+  # Method · Home.change
+  # Set the minimum duration used to decide which time slots qualify.
+  # Example    @change s, action
+  change: (s, action :: String) ->
+    consider action
+      when 'Require 30 minutes'
+        s.min = 30
+      when 'Allow 20 minutes'
+        s.min = 20
+    s
+
+share {Home}

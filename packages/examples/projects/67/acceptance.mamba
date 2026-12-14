@@ -1,0 +1,18 @@
+# Kofu · acceptance.mamba
+# Exercise Vendor payouts in a real browser. The project runner passes an open page to check and awaits
+# its assertions.
+# Entry points and helpers    check
+
+grab {exercise, finish} from '../check-lab'
+
+# Function · check
+# Drive the Vendor payouts workflow and verify the browser output after each interaction.
+# In the body    waitForIt finish page
+# Example    waitForIt check page
+check = (page) ->
+  waitForIt exercise page, 'Art shop', 'Art · 225'
+  waitForIt exercise page, 'Book shop', 'Books · 330'
+  waitForIt exercise page, 'All shops', 'All · 555'
+  waitForIt finish page
+
+share {check}

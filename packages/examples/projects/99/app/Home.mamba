@@ -1,0 +1,42 @@
+# Kofu · Home.mamba
+# Render the Build monitor project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+
+grab {Lab} from './Lab'
+
+# Blueprint · Home
+# Render the Build monitor project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+# Methods    initial, summary, change
+# Example    make Home
+blueprint Home inheritsFrom Lab
+  number: '99'
+  title: 'Build monitor'
+  controls: ['Fail after ten', 'Start run']
+  storage: 'memory'
+  # Method · Home.initial
+  # Create fresh state for this instance so a later mount starts with its own initial values.
+  # Example    @initial()
+  initial: -> {runs: [20], failed: 0, pending: 1}
+  # Method · Home.summary
+  # Work with s in Home.
+  # Example    @summary s
+  summary: (s) -> "Mean " + (_.reduce(s.runs, ((sum, n) -> sum + n), 0) / s.runs.length).toLocaleString('en-US', {maximumFractionDigits: 2}) + " · failed " + s.failed + " · pending " + s.pending
+
+  # Method · Home.change
+  # Handle Fail after ten, Start run against the current pending, runs, failed state before the page
+  # renders its next summary.
+  # Condition    if s.pending
+  # Example    @change s, action
+  change: (s, action :: String) ->
+    consider action
+      when 'Fail after ten'
+        if s.pending
+          s.runs.push 10
+          s.failed++
+          s.pending--
+      when 'Start run'
+        s.pending++
+    s
+
+share {Home}

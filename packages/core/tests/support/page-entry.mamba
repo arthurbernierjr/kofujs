@@ -1,3 +1,7 @@
+# Kofu · page-entry.mamba
+# Kofu core tests for page entry.
+# Entry points and helpers    window.otherTab
+
 grab {mount} from '@kofu/core'
 grab {TodoPage} from 'todo-page'
 grab {reset, snapshot, requests, replace} from './actions'
@@ -5,5 +9,9 @@ grab {reset, snapshot, requests, replace} from './actions'
 reset [{id: 'one', title: 'Read', done: no, revision: 1}]
 window.root = mount TodoPage, document.body, {data: snapshot()}
 window.requests = requests
+# Function · window.otherTab
+# In page entry, window.otherTab evaluates replace {id: 'one', title: 'Changed elsewhere', done: yes,
+# revision: 2}.
+# Example    window.otherTab()
 window.otherTab = ->
   replace {id: 'one', title: 'Changed elsewhere', done: yes, revision: 2}

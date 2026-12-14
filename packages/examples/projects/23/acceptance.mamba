@@ -1,10 +1,32 @@
+# Kofu · acceptance.mamba
+# Exercise Map explorer in a real browser. The project runner passes an open page to check and awaits
+# its assertions.
+# Entry points and helpers    check
+
 grab assert from 'node:assert/strict'
 
+# Function · check
+# Drive the Map explorer workflow and verify the browser output after each interaction.
+# First step    control = (name) -> page.getByRole 'button', {name, exact: yes}
+# Example    waitForIt check page
 check = (page) ->
+  # Function · control
+  # Find the control by its exact accessible name so a similarly named control cannot satisfy the test.
+  # Example    control(name).click()
   control = (name) -> page.getByRole 'button', {name, exact: yes}
+  # Function · click
+  # Activate the named button and return the browser operation so the next assertion can wait for the click.
+  # Example    click 'Zoom in'
   click = (name) -> control(name).click()
+  # Function · counts
+  # Read marker labels from the rendered page so the test checks the counts users actually see.
+  # In the body    labels.length
+  # Example    counts()
   counts = ->
     labels = waitForIt page.locator('.marker').allTextContents()
+    # Callback · _.reduce
+    # Handle _.reduce inside counts with sum, label.
+    # Example    assert.equal _.reduce(labels, ((sum, label) -> sum + Number(label)), 0), 9
     assert.equal _.reduce(labels, ((sum, label) -> sum + Number(label)), 0), 9
     labels.length
   first = waitForIt counts()
@@ -14,6 +36,9 @@ check = (page) ->
   waitForIt click 'Zoom out'
   assert.equal (waitForIt counts()), first
   waitForIt page.setViewportSize {width: 360, height: 800}
+  # Function · fits
+  # Compare document width with the viewport to catch horizontal scrolling at narrow screen sizes.
+  # Example    fits()
   fits = -> document.documentElement.scrollWidth <= window.innerWidth
   assert.ok waitForIt page.evaluate fits
 

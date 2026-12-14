@@ -1,20 +1,56 @@
+# Kofu · query.mamba
+# Cache loader results under stable structural keys. Coordinate in-flight requests, eviction,
+# invalidation and public transfer.
+# Entry points and helpers    canonical, parts, token
+
 grab {createStore, batch} from './store'
 
 # Stable structural keys also let invalidation target a whole resource.
-canonical = (value) ->
-  if Array.isArray value
-    return value.map canonical
-  if value and typeof value is 'object' and Object.getPrototypeOf(value) is Object.prototype
-    pair = (name) -> [name, canonical(value[name])]
-    return Object.fromEntries Object.keys(value).sort().map(pair)
+# Function · canonical
+# Sort object keys recursively and reject cycles or array holes. Equivalent requests must share one
+# cache entry.
+# Example    canonical {page: 2, sort: 'date'}
+canonical = (value, ancestors = make Set()) ->
   if value is nothing or typeof value in ['string', 'boolean'] or Number.isFinite value
     return value
-  panic make TypeError 'Use JSON values for query keys.'
+  array = Array.isArray value
+  plain = value and typeof value is 'object' and Object.getPrototypeOf(value) is Object.prototype
+  if not (array or plain) or ancestors.has(value)
+    panic make TypeError 'Use JSON values for query keys.'
+  ancestors.add value
+  # Function · visit
+  # Recurse with the active ancestor set. A cycle must fail without rejecting repeated siblings.
+  # Example    visit(value[name])
+  visit = (child) -> canonical child, ancestors
+  if array
+    # Visit holes too. JSON.stringify would silently collapse them into null.
+    result = Array.from value, visit
+  otherwise
+    # Function · pair
+    # Pair each property name with its canonical value before constructing the sorted object.
+    # Example    pair name
+    pair = (name) -> [name, visit(value[name])]
+    result = Object.fromEntries Object.keys(value).sort().map(pair)
+  ancestors.delete value
+  result
 
+# Function · parts
+# Normalize plain resource names and arrays into key segments so invalidation can match prefixes.
+# Example    parts(key)
 parts = (key) -> canonical (if Array.isArray key then key otherwise [key])
+# Function · token
+# Serialize normalized key parts for map lookup.
+# Example    token ['tasks', 7]
 token = (key) -> JSON.stringify parts(key)
 
+# Blueprint · QueryClient
+# Cache results by a stable key. Readers can subscribe, refresh or update one entry without sharing
+# private cache data between requests.
+# Example    cache = make QueryClient {limit: 50}
 blueprint QueryClient
+  # Method · QueryClient.constructor
+  # Start an empty cache with an injectable clock. Reject an invalid bound before accepting writes.
+  # Example    cache = make QueryClient {limit: 50}
   constructor: (options = {}) ->
     @entries = make Map()
     @clock = options.clock or Date.now
@@ -23,14 +59,28 @@ blueprint QueryClient
       panic 'Query cache limit must be positive.'
     @version = createStore 0
 
+  # Method · QueryClient.notify
+  # Increment the store version so dependent views know to check the cache after a write.
+  # Example    @notify()
   notify: -> @version.set (n) -> n + 1
 
+  # Method · QueryClient.peek
+  # Read the last value without starting a request. Reading the version also registers a dependency
+  # when a component is rendering.
+  # Example    rows = cache.peek ['todos', 'open']
   peek: (key) ->
     @version.get()
     @entries.get(token(key))?.value
 
+  # Method · QueryClient.subscribe
+  # Compare successive values for one key. Return the store unsubscribe function so the caller can
+  # stop observing on teardown.
+  # Example    stop = cache.subscribe 'todos', renderRows
   subscribe: (key, listener) ->
     previous = @peek key
+    # Function · changed
+    # Read the current cached value and notify the subscriber only when that value changes.
+    # Example    changed()
     changed = =>
       value = @peek key
       unless Object.is value, previous
@@ -38,36 +88,60 @@ blueprint QueryClient
         listener value
     @version.subscribe changed
 
+  # Method · QueryClient.put
+  # Cancel superseded work and move the replacement to the end of the map. Evict an idle entry first
+  # to protect active reads and writes.
+  # Example    @put token(key), entry
   put: (id, entry) ->
     old = @entries.get id
     old?.controller?.abort()
     @entries.delete id
     @entries.set id, entry
     if @entries.size > @limit
-      forEvery pair in Array.from(@entries)
-        [name, cached] = pair
+      forEvery [name, cached] from @entries
         unless name is id or cached.pending or cached.writing
           @entries.delete name
           break
     @notify()
 
+  # Method · QueryClient.set
+  # Store a resolved value with the current time. Allow transfer to a browser only when the caller
+  # explicitly opts in.
+  # Example    cache.set 'todos', rows
   set: (key, value, options = {}) ->
     @put token(key), {value, ready: yes, time: @clock(), transfer: options.transfer is yes}
     value
 
+  # Method · QueryClient.invalidate
+  # Mark matching cache entries stale so the next read can fetch current data.
+  # Example    queries.invalidate ['tasks']
   invalidate: (prefix = []) ->
     match = parts prefix
-    remove = (entry, name) =>
-      path = JSON.parse name
-      same = (piece, i) -> JSON.stringify(piece) is JSON.stringify(path[i])
-      if match.every same
-        @entries.delete name
-        entry.controller?.abort()
-        @notify()
-    batch => @entries.forEach remove
+    # Callback · batch
+    # Abort matches together so a listener sees a single invalidation.
+    # Example    invalidate ['tasks'] leaves ['users'] in the cache.
+    batch =>
+      forEvery [name, entry] from @entries
+        path = JSON.parse name
+        # Function · same
+        # Compare normalized parts by value, including nested objects.
+        # Example    ['tasks', 1] matches the prefix ['tasks'].
+        same = (piece, i) -> JSON.stringify(piece) is JSON.stringify(path[i])
+        if match.every same
+          @entries.delete name
+          entry.controller?.abort()
+          @notify()
+      return
 
+  # Method · QueryClient.clear
+  # Release cached entries and abort outstanding loads when the owning router stops.
+  # Example    queries.clear()
   clear: -> @invalidate()
 
+  # Method · QueryClient.fetch
+  # Reuse a fresh value or a pending read for the same key. Only the current entry may publish a
+  # result after an asynchronous load.
+  # Example    rows = waitForIt cache.fetch 'todos', loadTodos
   fetch: (key, load, options = {}) ->
     id = token key
     current = @entries.get id
@@ -80,32 +154,51 @@ blueprint QueryClient
       return if stale then Promise.resolve(current.value) otherwise current.pending
     controller = make AbortController()
     entry = Object.assign {}, current, {controller}
+    # Function · read
+    # Check cancellation before starting the loader to avoid work for a discarded request.
+    # Example    read()
     read = ->
       controller.signal.throwIfAborted()
       load controller.signal
-    accept = (value) =>
-      if @entries.get(id) is entry
+    client = @
+    # Function · accept
+    # Commit a completed load only if its entry still owns the key. Ignore late results from replaced
+    # requests.
+    # Example    accept value
+    accept = (value) ->
+      if client.entries.get(id) is entry
         entry.controller = nothing
-        return @set key, value, options
+        return client.set key, value, options
       # Never deliver an obsolete result to a consumer awaiting this promise.
-      latest = @entries.get id
+      latest = client.entries.get id
       if latest?.ready
         return latest.value
       controller.signal.throwIfAborted()
       value
-    failed = (error) =>
-      if @entries.get(id) is entry
-        if current then @entries.set id, current otherwise @entries.delete id
-        @notify()
+    # Function · failed
+    # Handle rejection for the active entry without allowing an older failure to remove newer data.
+    # Example    failed error
+    failed = (error) ->
+      if client.entries.get(id) is entry
+        if current then client.entries.set id, current otherwise client.entries.delete id
+        client.notify()
       panic error
     entry.pending = Promise.resolve().then(read).then accept, failed
     @put id, entry
     if stale
+      # Function · ignore
+      # Forward background refresh errors to the optional observer without interrupting the current
+      # page.
+      # Example    ignore error
       ignore = (error) -> options.onError? error
       entry.pending.catch ignore
       return Promise.resolve current.value
     entry.pending
 
+  # Method · QueryClient.mutate
+  # Serialize writes per key. On failure roll back the optimistic value only if a newer entry has not
+  # replaced it.
+  # Example    rows = waitForIt cache.mutate 'todos', saveTodos
   mutate: (key, write, options = {}) ->
     id = token key
     previous = @entries.get id
@@ -130,24 +223,35 @@ blueprint QueryClient
         @notify()
       panic error
 
+  # Method · QueryClient.dehydrate
+  # Select transferable entries and record their ages for server rendering.
+  # Example    snapshot = queries.dehydrate()
   dehydrate: ->
     rows = []
-    add = (entry, id) =>
-      if entry.ready and entry.transfer
-        rows.push [JSON.parse(id), entry.value, Math.max(0, @clock() - entry.time)]
-    @entries.forEach add
+    forEvery [id, entry] from @entries when entry.ready and entry.transfer
+      rows.push [JSON.parse(id), entry.value, Math.max(0, @clock() - entry.time)]
     rows
 
+  # Method · QueryClient.hydrate
+  # Validate a transferred snapshot before replacing cache entries on the client.
+  # Example    queries.hydrate snapshot
   hydrate: (rows) ->
-    prepare = (row) =>
+    client = @
+    # Function · prepare
+    # Validate each serialized cache row before mutating the live cache.
+    # Example    prepare row
+    prepare = (row) ->
       unless Array.isArray(row) and row.length is 3
         panic make TypeError 'Invalid query.'
       [key, value, age] = row
       unless Number.isFinite(age) and age >= 0
         panic make TypeError 'Invalid query age.'
-      [token(key), {value, time: @clock() - age, ready: yes, transfer: yes}]
+      [token(key), {value, time: client.clock() - age, ready: yes, transfer: yes}]
     entries = rows.map prepare
-    batch =>
-      @put id, entry forEvery [id, entry] in entries
+    # Function · install
+    # Publish each validated pair inside the batch so observers see a complete cache.
+    # Example    install entries[0] restores the first transferred query.
+    install = (pair) -> client.put pair[0], pair[1]
+    batch -> entries.map install
 
 share {QueryClient}

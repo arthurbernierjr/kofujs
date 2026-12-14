@@ -1,3 +1,7 @@
+# Kofu · release.mamba
+# Kofu server tests for release.
+# Entry points and helpers    read, run, install, inventory, copyApp, checkAPI
+
 grab {profile} from '../bench/report'
 grab assert from 'node:assert/strict'
 grab {execFileSync} from 'node:child_process'
@@ -10,17 +14,51 @@ grab {launch, stop} from './runtime'
 grab {root, inspectAssets} from './artifacts'
 
 folder = path.resolve '../dist/packages'
+# Function · read
+# Read the file synchronously so release checks the stored contents before the fixture is removed.
+# Example    read(path.join(cwd, 'package-lock.json'))
 read = (file) -> readFileSync file, 'utf8'
+# Function · run
+# Run the installed project's command with NODE_PATH cleared to detect accidental workspace
+# dependencies.
+# In the body    execFileSync 'npm', args, {cwd, env, stdio: 'inherit'}
+# Example    run cwd, ['run', 'build']
 run = (cwd, args) ->
   env = Object.assign {}, process.env, {NODE_PATH: ''}
   execFileSync 'npm', args, {cwd, env, stdio: 'inherit'}
+# Function · install
+# Check the observed result of install with assert.ok before release continues.
+# Condition    if candidate
+# Example    install cwd
 install = (cwd, files = []) ->
+  # Only test apps opt into a packed candidate. Keep the scaffold and lockfile checks intact.
+  archive = process.env.KOFU_COMPILER_TARBALL
+  candidate = archive and not files.length
+  if candidate
+    assert.ok path.isAbsolute(archive) and archive.endsWith('.tgz') and existsSync(archive)
+    files = [archive]
   run cwd, ['install', '--ignore-scripts', '--prefer-offline', '--no-audit', '--no-fund'].concat(files)
+  if candidate
+    lock = JSON.parse read(path.join(cwd, 'package-lock.json'))
+    digest = createHash('sha512').update(readFileSync(archive)).digest 'base64'
+    assert.equal lock.packages['node_modules/mambascript'].integrity, "sha512-#{digest}"
+    use = createRequire path.join(cwd, 'package.json')
+    framework = if existsSync(path.join(cwd, 'node_modules/kofujs')) then 'kofujs/server' otherwise '@kofu/server'
+    fromServer = createRequire use.resolve(framework)
+    assert.equal fromServer.resolve('mambascript'), use.resolve('mambascript')
 
+# Function · inventory
+# Read the package inventory and check the version and expected artifact count before installation.
+# In the body    files
+# Example    inventory base, 2
 inventory = (folder, count) ->
   {version, packages} = JSON.parse read(path.join(folder, 'release.json'))
   assert.equal version, JSON.parse(read('package.json')).version
   files = make Map()
+  # Function · verify
+  # Use path.join to prepare the filesystem inputs for verify in inventory.
+  # In the body    files.set pkg.name, file
+  # Example    verify pkg
   verify = (pkg) ->
     file = path.join folder, pkg.filename
     digest = createHash('sha512').update(readFileSync(file)).digest 'base64'
@@ -32,12 +70,25 @@ inventory = (folder, count) ->
 
 # Keep the original app sources and scripts. Replace only workspace dependency
 # references in a disposable manifest so npm exercises the actual tarballs.
+# Function · copyApp
+# Keep the original app sources and scripts. Replace only workspace dependency references in a
+# disposable manifest so npm exercises the actual tarballs.
+# In the body    install cwd
+# Example    copyApp src, cwd, files, inputs
 copyApp = (src, cwd, files, inputs) ->
   mkdirSync cwd
   forEvery name in inputs
     cpSync path.join(src, name), path.join(cwd, name), {recursive: yes}
   manifest = JSON.parse read(path.join(src, 'package.json'))
+  # Function · link
+  # Rewrite the fixture dependency set to use the local release artifacts.
+  # In the body    pin id forEvery id in Object.keys(dependencies) when dependencies[id] is 'workspace:*'
+  # Example    link manifest.dependencies
   link = (dependencies) ->
+    # Function · pin
+    # Choose the appropriate local package reference for a unified or split installation.
+    # In the body    dependencies[id] = "file:#{files.get(id)}"
+    # Example    pin id
     pin = (id) ->
       if files.has 'kofujs'
         Reflect.deleteProperty dependencies, id
@@ -53,6 +104,10 @@ copyApp = (src, cwd, files, inputs) ->
   # Direct invocation through mamba uses Node resolution outside the bundler.
   # Switch only the import prefix in the disposable copy of the Todo sources.
   if files.has 'kofujs'
+    # Function · adapt
+    # Use path.join to prepare the filesystem inputs for adapt in link.
+    # In the body    writeFileSync target, source.replaceAll("'@kofu/", "'kofujs/")
+    # Example    adapt file
     adapt = (file) ->
       target = path.join cwd, file
       source = read target
@@ -62,8 +117,16 @@ copyApp = (src, cwd, files, inputs) ->
     adapt file forEvery file in sources when file.endsWith('.mamba')
   install cwd
 
+# Function · checkAPI
+# Resolve modules from the installed project and check the API exposed to application code.
+# In the body    check '@kofu/view/html', ['html']
+# Example    checkAPI cwd, unified
 checkAPI = (cwd, unified) ->
   use = createRequire path.join(cwd, 'package.json')
+  # Function · check
+  # Select the correct import path for the distribution and verify its expected exports.
+  # Condition    if unified
+  # Example    check '@kofu/view', ['komponent', 'main', 'button']
   check = (name, keys) ->
     if unified
       name = name.replace '@kofu/', 'kofujs/'
@@ -78,6 +141,10 @@ checkAPI = (cwd, unified) ->
   check '@kofu/core/render', ['render']
   check '@kofu/view/html', ['html']
 
+# Function · visit
+# Build the installed project before launching it for the browser acceptance check.
+# In the body    waitForIt stop child
+# Example    visit cwd, browser, env, check
 visit = (cwd, browser, env, check, id) ->
   run cwd, ['run', 'build']
   runtime = {PORT: env.PORT, KOFU_ORIGIN: env.KOFU_ORIGIN, KOFU_SESSION_KEY: env.KOFU_SESSION_KEY}
@@ -88,6 +155,9 @@ visit = (cwd, browser, env, check, id) ->
     page = waitForIt browser.newPage()
     page.setDefaultTimeout 5000
     errors = []
+    # Function · record
+    # Retain the failure for the final assertion, even if it occurs before the browser finishes the workflow.
+    # Example    record error
     record = (error) -> errors.push error.message
     page.on 'pageerror', record
     response = waitForIt page.goto env.KOFU_ORIGIN
@@ -103,6 +173,10 @@ visit = (cwd, browser, env, check, id) ->
       waitForIt page.close()
     waitForIt stop child
 
+# Function · starters
+# Generate the starter projects and check their build and runtime workflows from fresh directories.
+# In the body    waitForIt stop child
+# Example    starters base, files, browser, env
 starters = (base, files, browser, env) ->
   unified = files.has 'kofujs'
   tools = path.join base, 'generator'
@@ -110,17 +184,33 @@ starters = (base, files, browser, env) ->
     mkdirSync tools
     install tools, [files.get 'create-kofu-app']
   bin = path.join tools, 'node_modules/.bin/create-kofu-app'
+  # Function · generate
+  # Generate the chosen starter using the package layout under test.
+  # Condition    if unified
+  # Example    generate '../outside', 'basic'
   generate = (name, template) ->
     if unified
       version = JSON.parse(read('package.json')).version
-      args = ['exec', '--yes', "--package=./create-kofujs-app-#{version}.tgz", '--', 'create-kofujs-app']
+      args = ['exec', '--yes', "--package=./create-kofu-app-#{version}.tgz", '--', 'create-kofu-app']
       return execFileSync 'npm', args.concat([name, '--template', template, '--local', '.']), {cwd: base, stdio: 'pipe'}
     execFileSync bin, [name, '--template', template, '--local', folder], {cwd: base, stdio: 'pipe'}
+  # Function · unsafe
+  # In starters, unsafe evaluates generate '../outside', 'basic'.
+  # Example    unsafe()
   unsafe = -> generate '../outside', 'basic'
   assert.throws unsafe, /Usage/
+  # Function · bad
+  # In starters, bad evaluates generate 'invalid-template', 'unknown'.
+  # Example    bad()
+  bad = -> generate 'invalid-template', 'unknown'
+  assert.throws bad, /Usage/
+  assert.equal existsSync(path.join(base, 'invalid-template')), no
   forEvery template in ['basic', 'fullstack']
     cwd = path.join base, template
     generate template, template
+    # Function · collision
+    # In bad, collision evaluates generate template, template.
+    # Example    collision()
     collision = -> generate template, template
     assert.throws collision, /already exists/
     assert.equal existsSync(path.join(cwd, '.env')), no
@@ -128,8 +218,15 @@ starters = (base, files, browser, env) ->
     assert.doesNotMatch read(path.join(cwd, 'package.json')), /mongodb|workspace:/
     assert.equal existsSync(path.join(cwd, 'database')), no
     assert.equal existsSync(path.join(cwd, 'api')), template is 'fullstack'
+    manifest = JSON.parse read(path.join(cwd, 'package.json'))
+    assert.equal Boolean(manifest.dependencies.kofujs), unified
+    assert.equal Boolean(manifest.dependencies['@kofu/core']), not unified
+    assert.equal manifest.dependencies.mambascript, '^2.0.1'
     install cwd
     checkAPI cwd, unified
+    # Function · check
+    # Wait for the expected text to appear after the action, allowing time for asynchronous rendering.
+    # Example    check '@kofu/view', ['komponent', 'main', 'button']
     check = (page) ->
       if template is 'basic'
         waitForIt page.getByText('Count 0').click()
@@ -153,15 +250,29 @@ starters = (base, files, browser, env) ->
       regardless
         waitForIt stop child
 
+# Function · workshops
+# Use path.join to prepare the filesystem inputs for workshops in release.
+# In the body    waitForIt visit cwd, browser, env, check
+# Example    workshops base, files, browser, env
 workshops = (base, files, browser, env) ->
   cwd = path.join base, 'workshops'
   copyApp '../examples/workshops', cwd, files, ['app', 'api', 'client.mamba', 'main.mamba']
+  # Function · check
+  # Wait for the expected text to appear after the action, allowing time for asynchronous rendering.
+  # Example    check '@kofu/view', ['komponent', 'main', 'button']
   check = (page) ->
     other = waitForIt browser.newPage {viewport: {width: 390, height: 844}}
     other.setDefaultTimeout 5000
     waitForIt other.goto env.KOFU_ORIGIN
+    # Function · fits
+    # Compare document width with the viewport to catch horizontal scrolling at narrow screen sizes.
+    # Example    fits()
     fits = -> document.documentElement.scrollWidth <= window.innerWidth
     assert.ok waitForIt other.evaluate fits
+    # Function · reserve
+    # In check, reserve evaluates tab.getByRole('button', {name: 'Reserve seat for
+    # Letterpress'}).click().
+    # Example    reserve page
     reserve = (tab) -> tab.getByRole('button', {name: 'Reserve seat for Letterpress'}).click()
     waitForIt reserve page
     waitForIt page.getByText('Seat reserved').waitFor()
@@ -173,6 +284,10 @@ workshops = (base, files, browser, env) ->
     waitForIt other.getByText('No reservations yet.').waitFor()
     waitForIt other.close()
     track = []
+    # Function · observe
+    # Append the next entry to track in encounter order so check can inspect what happened during the
+    # callback.
+    # Example    observe request
     observe = (request) -> track.push request.url()
     page.on 'request', observe
     waitForIt page.getByText('My seats').click()
@@ -186,12 +301,19 @@ workshops = (base, files, browser, env) ->
 # browser assertions. The two starters always remain minimal.
 catalog = require '../../examples/projects/catalog.json'
 
+# Function · prepare
+# Check the observed result of prepare with assert.ok before release continues.
+# In the body    cwd
+# Example    prepare base, id
 prepare = (base, id) ->
+  # Callback · catalog.some
+  # In prepare, the callback evaluates row[0] is id.
+  # Example    row[0] is id
   assert.ok catalog.some((row) -> row[0] is id)
   src = path.resolve '../examples/projects', id
   version = JSON.parse(read('package.json')).version
   dest = "project-#{id}"
-  args = ['exec', '--yes', "--package=./create-kofujs-app-#{version}.tgz", '--', 'create-kofujs-app', dest, '--template', 'basic', '--local', '.']
+  args = ['exec', '--yes', "--package=./create-kofu-app-#{version}.tgz", '--', 'create-kofu-app', dest, '--template', 'basic', '--local', '.']
   run base, args
   cwd = path.join base, dest
   if id isnt '02'
@@ -203,11 +325,15 @@ prepare = (base, id) ->
   install cwd
   cwd
 
+# Function · projects
+# Run each numbered project through its acceptance workflow and report the individual outcomes.
+# First step    ids = make Set()
+# Example    projects base, browser, env
 projects = (base, browser, env, selected = []) ->
   ids = make Set()
   failures = []
   forEvery [id, name] in catalog
-    assert.match id, /^[0-9]{2}$/
+    assert.match id, /^(?!00)[0-9]{2}$/
     assert.ok not ids.has(id)
     ids.add id
     if selected.length and not selected.includes(id)
@@ -223,9 +349,13 @@ projects = (base, browser, env, selected = []) ->
       failures.push id
       complain "Failed ##{id} #{name}", error
   assert.deepEqual failures, []
-  assert.equal ids.size, 20
+  assert.equal ids.size, 99
   assert.ok ids.has(id) forEvery id in selected
 
+# Function · release
+# Use mkdtempSync to prepare the filesystem inputs for release in release.
+# In the body    rmSync base, {recursive: yes, force: yes}
+# Example    release browser, env, production, unified
 release = (browser, env, production, unified = no) ->
   base = mkdtempSync path.join(tmpdir(), 'kofu-release-')
   attempt
@@ -234,7 +364,7 @@ release = (browser, env, production, unified = no) ->
       archive = path.resolve "../dist/kofujs-#{version}.zip"
       execFileSync 'unzip', ['-q', archive], {cwd: base}
       files = inventory base, 2
-      assert.deepEqual Array.from(files.keys()), ['kofujs', 'create-kofujs-app']
+      assert.deepEqual Array.from(files.keys()), ['kofujs', 'create-kofu-app']
     otherwise
       files = inventory folder, 6
     waitForIt starters base, files, browser, env

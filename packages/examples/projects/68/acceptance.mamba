@@ -1,0 +1,17 @@
+# Kofu · acceptance.mamba
+# Exercise Try-on coordinates in a real browser. The project runner passes an open page to check and
+# awaits its assertions.
+# Entry points and helpers    check
+
+grab {exercise, finish} from '../check-lab'
+
+# Function · check
+# Drive the Try-on coordinates workflow and verify the browser output after each interaction.
+# In the body    waitForIt finish page
+# Example    waitForIt check page
+check = (page) ->
+  waitForIt exercise page, 'Rotate', 'Anchor 150, 50'
+  waitForIt exercise page, 'Double size', 'Anchor 300, 100'
+  waitForIt finish page
+
+share {check}

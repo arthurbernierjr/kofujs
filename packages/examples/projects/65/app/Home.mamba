@@ -1,0 +1,42 @@
+# Kofu · Home.mamba
+# Render the Room turnover project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+
+grab {Lab} from './Lab'
+
+# Blueprint · Home
+# Render the Room turnover project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+# Methods    initial, summary, change
+# Example    make Home
+blueprint Home inheritsFrom Lab
+  number: '65'
+  title: 'Room turnover'
+  controls: ['Admit Ari', 'Admit Bo', 'Discharge', 'Finish cleaning']
+  storage: 'memory'
+  # Method · Home.initial
+  # Create fresh state for this instance so a later mount starts with its own initial values.
+  # Example    @initial()
+  initial: -> {room: "Free"}
+  # Method · Home.summary
+  # In Home, Home.summary evaluates s.room.
+  # Example    @summary s
+  summary: (s) -> s.room
+
+  # Method · Home.change
+  # Check s.room is "Free" then s.room = "Ari" before continuing in Home.
+  # Condition    if s.room is "Free" then s.room = "Ari"
+  # Example    @change s, action
+  change: (s, action :: String) ->
+    consider action
+      when 'Admit Ari'
+        if s.room is "Free" then s.room = "Ari"
+      when 'Admit Bo'
+        if s.room is "Free" then s.room = "Bo"
+      when 'Discharge'
+        unless s.room is "Free" then s.room = "Cleaning"
+      when 'Finish cleaning'
+        if s.room is "Cleaning" then s.room = "Free"
+    s
+
+share {Home}

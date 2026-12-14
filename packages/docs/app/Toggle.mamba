@@ -1,12 +1,30 @@
+# Kofu · Toggle.mamba
+# Build the Kofu documentation toggle module for the preview site.
+
 grab {Komponent} from '@kofu/core'
 grab {button} from '@kofu/view'
 
+# Blueprint · Toggle
+# Build the Kofu documentation toggle module for the preview site.
+# Methods    state, flip, present
+# Example    make Toggle
 blueprint Toggle inheritsFrom Komponent
+  # Method · Toggle.state
+  # In Toggle, Toggle.state evaluates active: no.
+  # Example    @state()
   state: ->
     active: no
 
+  # Method · Toggle.flip
+  # Schedule the state change for Toggle flip through Kofu so the component refreshes after the
+  # interaction.
+  # Example    @flip()
   flip: => @setState active: not @state.active
 
+  # Method · Toggle.present
+  # Describe the Toggle view for Kofu. Rendering collects its child nodes and reactive reads.
+  # In the body    button {onclick: @flip, 'aria-pressed': @state.active}, label
+  # Example    @present()
   present: ->
     label = if @state.active then 'On' otherwise 'Off'
     button {onclick: @flip, 'aria-pressed': @state.active}, label

@@ -1,0 +1,162 @@
+# Kofu · commands.mamba
+# Kofu server tests for commands.
+# Entry points and helpers    exercise
+
+# Exercise the exact CLI emitted in the unified package, including watcher
+# recovery. Copy it to the app root so its public self-import still resolves.
+grab assert from 'node:assert/strict'
+grab path from 'node:path'
+grab {spawnSync, spawn, execFileSync} from 'node:child_process'
+grab {cs2js} from 'mambascript'
+grab {readdirSync, mkdtempSync, copyFileSync, renameSync, readFileSync, writeFileSync, rmSync, existsSync} from 'node:fs'
+grab {setTimeout} from 'node:timers/promises'
+grab {freePort, stop} from './runtime'
+
+# Function · exercise
+# Exercise the packaged command against a temporary project using the current package version.
+# In the body    rmSync base, {recursive: yes, force: yes}
+# Example    exercise()
+exercise = ->
+  version = require('../package.json').version
+  source = path.resolve '../dist/alpha'
+  base = mkdtempSync path.resolve('dist/commands-')
+  raw = path.join base, 'raw'
+  cwd = path.join base, 'example'
+  target = path.join cwd, 'kofu.js'
+  node = process.execPath
+  # Function · read
+  # Read the file synchronously so exercise checks the stored contents before the fixture is removed.
+  # Example    read client
+  read = (file) -> readFileSync file, 'utf8'
+  attempt
+    archive = path.join source, "create-kofu-app-#{version}.tgz"
+    execFileSync 'tar', ['-xzf', archive, '-C', base]
+    execFileSync node, ['package/bin/create-kofu-app.js', 'example', '--local', source], {cwd: base}
+    execFileSync 'npm', ['install', '--ignore-scripts', '--no-fund', '--no-audit', '--prefer-offline'], {cwd}
+    copyFileSync path.join(cwd, 'node_modules/kofujs/bin/kofu.js'), target
+    env = Object.assign {}, process.env, {NODE_V8_COVERAGE: raw, NODE_PATH: '', PORT: '0'}
+    # Function · run
+    # Run the CLI with the given arguments and verify its exit status and diagnostic output.
+    # First step    result = spawnSync node, [target].concat(args), {cwd, env, timeout: 15000, encoding:
+    # 'utf8'}
+    # Example    run [], 1, /Usage/
+    run = (args, status, expected) ->
+      result = spawnSync node, [target].concat(args), {cwd, env, timeout: 15000, encoding: 'utf8'}
+      assert.equal result.status, status, result.stderr
+      assert.match result.stdout + result.stderr, expected
+    run [], 1, /Usage/
+    run ['build', 'extra'], 1, /Usage/
+    client = path.join cwd, 'client.mamba'
+    renameSync client, client + '.tmp'
+    run ['build'], 1, /Missing client/
+    renameSync client + '.tmp', client
+    run ['dev'], 1, /valid PORT/
+    env.PORT = '65536'
+    run ['dev'], 1, /valid PORT/
+    env.PORT = 'invalid'
+    run ['dev'], 1, /valid PORT/
+    run ['build'], 0, /Built dist/
+    assert.ok existsSync path.join(cwd, 'dist/main.js')
+    Reflect.deleteProperty env, 'PORT'
+    Reflect.deleteProperty env, 'KOFU_ORIGIN'
+    Reflect.deleteProperty env, 'KOFU_SESSION_KEY'
+    port = waitForIt freePort()
+    writeFileSync path.join(cwd, '.env'), "PORT=#{port}\n"
+    child = spawn node, [target, 'dev'], {cwd, env}
+    log = ''
+    # Function · capture
+    # In read, capture evaluates log += chunk.
+    # Example    capture chunk
+    capture = (chunk) -> log += chunk
+    child.stdout.on 'data', capture
+    child.stderr.on 'data', capture
+    # Function · ready
+    # Wait for the expected process output and consume it before the next command assertion.
+    # Condition    if pattern.test(log)
+    # Example    ready /Kofu built/
+    ready = (pattern) ->
+      forEvery i in [1..200]
+        if pattern.test(log)
+          log = ''
+          return
+        waitForIt setTimeout 50
+      panic make Error "CLI event timed out. #{log}"
+    # Function · get
+    # Exercise the request path for get and expose its result to read.
+    # Condition    if response.ok
+    # Example    get()
+    get = ->
+      forEvery i in [1..150]
+        attempt
+          response = waitForIt fetch "http://127.0.0.1:#{port}/"
+          if response.ok
+            return waitForIt response.text()
+        onFail error
+          unless error.cause?.code is 'ECONNREFUSED'
+            panic error
+        waitForIt setTimeout 50
+      panic make Error "Development app did not serve. #{log}"
+    attempt
+      waitForIt ready /Kofu built/
+      first = waitForIt get()
+      assert.match first, /<main/
+      original = read client
+      writeFileSync client, 'broken = ('
+      waitForIt ready /Kofu build failed/
+      assert.match waitForIt(get()), /<main/
+      writeFileSync client, original
+      waitForIt ready /Kofu built/
+      assert.match waitForIt(get()), /<main/
+      main = path.join cwd, 'main.mamba'
+      saved = read main
+      writeFileSync main, "panic 'fixture stopped'\n"
+      waitForIt ready /Kofu server exited/
+      writeFileSync main, saved
+      waitForIt ready /Kofu built/
+      assert.match waitForIt(get()), /<main/
+    regardless
+      waitForIt stop child
+
+    # Stop while one build is pending and another edit has queued a rebuild.
+    # Only the builder is held here. The actual CLI handles both stop events.
+    hold = '''
+      grab fs from 'node:fs'
+      grab {setTimeout} from 'node:timers/promises'
+      builder = require 'kofujs/server/build'
+      builder.buildApp = ->
+        fs.writeFileSync 'edit.css', 'body {}'
+        waitForIt setTimeout 400
+        process.emit 'SIGINT'
+        process.emit 'SIGTERM'
+        present 'Released pending build'
+    '''
+    preload = path.join cwd, 'hold.cjs'
+    writeFileSync preload, cs2js(hold, {bare: yes, typeCheck: 'error'})
+    halted = spawnSync node, ['--require', preload, target, 'dev'], {cwd, env, timeout: 5000, encoding: 'utf8'}
+    assert.equal halted.status, 0, halted.stderr
+    assert.match halted.stdout, /Released pending build/
+    assert.doesNotMatch halted.stdout, /Kofu built/
+    # Callback · readdirSync(path.join(cwd, 'dist')).filter
+    # In read, the callback evaluates item.startsWith 'dev-'.
+    # Example    item.startsWith 'dev-'
+    leftovers = readdirSync(path.join(cwd, 'dist')).filter (item) -> item.startsWith 'dev-'
+    assert.deepEqual leftovers, []
+    out = '../dist/command-coverage'
+    args = [require.resolve('c8/bin/c8.js'), 'report', '--temp-directory', raw, '--include', 'dist/commands-*/example/kofu.js', '-r', 'text', '-r', 'json-summary', '-o', out]
+    execFileSync node, args, {stdio: 'inherit'}
+    summary = JSON.parse read(path.join(out, 'coverage-summary.json'))
+    forEvery metric in ['lines', 'branches', 'statements', 'functions']
+      entry = summary.total[metric]
+      assert.ok entry.total > 0, "Missing #{metric} coverage"
+      assert.equal entry.covered, entry.total, "Incomplete #{metric} coverage"
+    present 'Kofu CLI passed.'
+  regardless
+    rmSync base, {recursive: yes, force: yes}
+
+# Callback · exercise().catch
+# Report a rejected command test and propagate failure to the test runner.
+# In the body    process.exitCode = 1
+# Example    exercise().catch (error) -> …
+exercise().catch (error) ->
+  complain error
+  process.exitCode = 1

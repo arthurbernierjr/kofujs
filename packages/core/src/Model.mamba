@@ -1,22 +1,47 @@
+# Kofu · Model.mamba
+# Manage record attributes, changes and persistence. Applications use the same model for local edits
+# and server updates.
+# Entry points and helpers    attributesFrom, merge
+
 grab {sync} from './rest'
 grab {Events} from './Events'
 
+# Function · attributesFrom
+# Extract model data from the incoming value before applying it to local state.
+# Example    attributesFrom before
 attributesFrom = (value) ->
   unless value and typeof value is 'object' and not Array.isArray(value)
     panic make TypeError 'Expected a model attribute object.'
   Object.entries value
 
+# Function · merge
+# Overlay patch entries on the previous values and freeze a new record, leaving the earlier snapshot
+# intact.
+# Example    merge (defaults orElse {}), attrs
 merge = (before, patch) ->
   entries = attributesFrom before
   Object.freeze Object.fromEntries entries.concat attributesFrom patch
 
+# Blueprint · Model
+# Manage record attributes, changes and persistence. Applications use the same model for local edits
+# and server updates.
+# Methods    checked, get, set, isNew, sync, fetch
+# Example    make Model
 blueprint Model inheritsFrom Events
+  # Method · Model.constructor
+  # Prepare a record and its initial revision. Later reads and writes compare revisions to avoid
+  # replacing a newer local edit.
+  # Example    item = make Model {id: 7, title: 'Lunch'}
   constructor: (attrs = {}) ->
     super()
     defaults = if typeof @defaults is 'function' then @defaults() otherwise @defaults
     @revision = 0
     @attributes = @checked merge (defaults orElse {}), attrs
 
+  # Method · Model.checked
+  # Validate a proposed attribute set before changing the live record so failed validation leaves the
+  # old state intact.
+  # Example    candidate = @checked next
   checked: (candidate) ->
     if @validate
       issue = @validate candidate
@@ -24,16 +49,27 @@ blueprint Model inheritsFrom Events
         panic make TypeError issue
     candidate
 
+  # Method · Model.get
+  # Look up one named attribute so callers can read a field without serializing the entire model.
+  # Example    title = item.get 'title'
   get: (key :: String) ->
     if Object.hasOwn @attributes, key
       @attributes[key]
 
+  # Method · Model.set
+  # Validate the merged attributes, then notify listeners of changed fields and the whole record. A
+  # no-op should leave the revision alone.
+  # Example    item.set {title: 'Lunch'}
   set: (changes, value) ->
     patch = if typeof changes is 'string' then Object.fromEntries [[changes, value]] otherwise changes
     previous = @attributes
     candidate = merge previous, patch
     if previous.id? and candidate.id isnt previous.id
       panic make TypeError 'Model identifiers cannot change.'
+    # Function · changed
+    # Use not Object.hasOwn(previous, key) or not Object.is(previous[key], candidate[key]) to compute the
+    # value needed by Model.set.
+    # Example    changed key
     changed = (key) -> not Object.hasOwn(previous, key) or not Object.is(previous[key], candidate[key])
     keys = Object.keys(patch).filter changed
     unless keys.length
@@ -41,14 +77,25 @@ blueprint Model inheritsFrom Events
 
     @attributes = @checked candidate
     @revision += 1
-    notify = (key) => @trigger "change:#{key}", @, candidate[key], previous[key]
-    notify key forEvery key in keys
+    @trigger "change:#{key}", @, candidate[key], previous[key] forEvery key from keys
     @trigger 'change', @, keys, previous
 
+  # Method · Model.isNew
+  # Check whether the record has an identifier. A numeric zero is a saved ID and must select the
+  # update path.
+  # Example    if item.isNew() then present 'Unsaved'
   isNew: -> not @get('id') exists
 
+  # Method · Model.sync
+  # Pass a record request to the REST adapter. Override this method on a model with a different
+  # backend.
+  # Example    @sync 'GET', nothing, options
   sync: (method, body, options) -> sync @, method, body, options
 
+  # Method · Model.fetch
+  # Request the stored record. Ignore a late result if another operation has advanced the revision
+  # since the request began.
+  # Example    waitForIt item.fetch()
   fetch: (options = {}) ->
     if @isNew() or @saving
       panic 'Fetch needs a saved record and no pending write.'
@@ -58,6 +105,10 @@ blueprint Model inheritsFrom Events
       @set item
     @
 
+  # Method · Model.save
+  # Create or replace the record using the configured transport. Require a stable ID and reject
+  # conflicting writes before merging the response.
+  # Example    waitForIt item.save {title: 'Dinner'}
   save: (changes = {}, options = {}) ->
     if @saving
       panic 'A write is already in progress.'
@@ -79,6 +130,9 @@ blueprint Model inheritsFrom Events
     regardless
       @saving = no
 
+  # Method · Model.destroy
+  # Remove a persisted record and notify listening collections so their indexes can drop it.
+  # Example    waitForIt item.destroy()
   destroy: (options = {}) ->
     if @saving or @isNew()
       panic 'Delete needs a saved record and no pending write.'
@@ -90,6 +144,9 @@ blueprint Model inheritsFrom Events
     regardless
       @saving = no
 
+  # Method · Model.toJSON
+  # Expose record attributes in a serializable form without the model's internal listeners.
+  # Example    @toJSON()
   toJSON: -> Object.fromEntries Object.entries @attributes
 
 share {Model}

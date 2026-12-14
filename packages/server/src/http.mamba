@@ -1,12 +1,23 @@
+# Kofu · http.mamba
+# Dispatch action requests after method, origin, payload and session checks. Limit concurrency and
+# return public errors.
+# Entry points and helpers    fail, validValue, validEnvelope, serve
+
 grab {health} from './health'
 grab {capacity} from './runtime'
 grab express from 'express'
 grab {isProblem} from './actions'
 grab {sessions} from './session'
 
+# Function · fail
+# Set the HTTP status and return a single public JSON message. Never serialize the originating error.
+# Example    fail response, 405, 'POST required.'
 fail = (response, status, message) ->
   response.status(status).json {message}
 
+# Function · validValue
+# Bound recursion and reject unsafe keys or nonfinite numbers before user data reaches an action.
+# Example    validValue {count: 2}
 validValue = (value, depth = 0) ->
   if depth > 32
     return no
@@ -14,24 +25,37 @@ validValue = (value, depth = 0) ->
     return Number.isFinite value
   unless value and typeof value is 'object'
     return yes
+  # Function · safe
+  # Reject special property names before merging request values into a record.
+  # Example    safe key
   safe = (key) ->
     if key in ['__proto__', 'constructor', 'prototype']
       return no
     validValue value[key], depth + 1
   Object.keys(value).every safe
 
+# Function · validEnvelope
+# Require a single input field and validate every nested value before dispatch.
+# Example    validEnvelope {input: {title: 'Tea'}}
 validEnvelope = (body) ->
   body and Object.hasOwn(body, 'input') and Object.keys(body).length is 1 and validValue(body.input)
 
+# Function · serve
+# Mount session, action and optional health handlers on a case-sensitive router. Unknown reserved paths
+# terminate here.
+# Example    serve options, session
 serve = (options, session) ->
   {actions, context, origin, secret} = options
   unless actions and typeof actions.lookup is 'function' and typeof context is 'function'
     panic 'Supply an action manifest and a context factory.'
-  session or= sessions origin, secret
+  session or= sessions origin, secret, options.sessionMaxAgeMs
   router = express.Router {caseSensitive: yes, strict: yes}
   enter = capacity options.maxActions
   parse = express.json {limit: '8kb', inflate: no}
 
+  # Function · guard
+  # Check method, origin and content type before parsing a body or spending an action slot.
+  # Example    guard request, response, next
   guard = (request, response, next) ->
     response.set 'Cache-Control', 'no-store'
     response.set 'X-Content-Type-Options', 'nosniff'
@@ -44,10 +68,16 @@ serve = (options, session) ->
       return fail response, 415, 'JSON required.'
     next()
 
+  # Function · open
+  # Issue a token for the current viewer so the browser can authorize subsequent actions.
+  # Example    session.open request, response
   open = (request, response) ->
     token = session.open request, response
     response.json {token}
 
+  # Function · authorize
+  # Reject requests without a matching session token before resolving an action.
+  # Example    authorize request, response, next
   authorize = (request, response, next) ->
     unless session.verify request
       return fail response, 403, 'Session verification failed.'
@@ -55,6 +85,10 @@ serve = (options, session) ->
       return fail response, 404, 'Unknown action.'
     next()
 
+  # Function · dispatch
+  # Validate the payload, acquire capacity, invoke the selected handler and release the slot on either
+  # outcome.
+  # Example    dispatch request, response
   dispatch = (request, response) ->
     unless validEnvelope request.body
       return fail response, 400, 'Expected one JSON input.'
@@ -70,6 +104,9 @@ serve = (options, session) ->
     regardless
       release()
 
+  # Function · errors
+  # Map parser and action failures to public responses. Delegate after headers have already been sent.
+  # Example    errors error, request, response, next
   errors = (error, request, response, next) ->
     if response.headersSent
       return next error
@@ -77,7 +114,8 @@ serve = (options, session) ->
       return fail response, error.status, error.message
     if error areYouA URIError
       return fail response, 400, 'Invalid action path.'
-    consider error?.type
+    # Express only enters this middleware with an error.
+    consider error.type
       when 'entity.too.large' then fail response, 413, 'Request too large.'
       when 'encoding.unsupported', 'charset.unsupported' then fail response, 415, 'Unsupported encoding.'
       when 'entity.parse.failed' then fail response, 400, 'Invalid JSON.'
@@ -88,6 +126,9 @@ serve = (options, session) ->
   router.use '/_kofu', guard
   router.post '/_kofu/session', parse, open
   router.post '/_kofu/actions/:id', authorize, parse, dispatch
+  # Function · unknown
+  # Finish unregistered action requests with a JSON error before they can reach a page route.
+  # Example    unknown request, response
   unknown = (request, response) -> fail response, 404, 'Unknown action.'
   router.use '/_kofu', unknown
   router.use '/_kofu', errors

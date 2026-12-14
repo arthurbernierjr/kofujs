@@ -1,3 +1,7 @@
+# Kofu · page.mamba
+# Kofu core tests for page.
+# Entry points and helpers    find, count, start, typeText, submit, reactivity
+
 grab {test} from 'node:test'
 grab assert from 'node:assert/strict'
 grab {setImmediate: settle} from 'node:timers/promises'
@@ -10,21 +14,43 @@ TodoPage = loadPage()
 dom = make JSDOM '<!doctype html><body></body>'
 global.document = dom.window.document
 host = document.body
+# Function · find
+# In page, find evaluates host.querySelector selector.
+# Example    find('.count')
 find = (selector) -> host.querySelector selector
+# Function · count
+# In page, count evaluates find('.count').textContent.
+# Example    count()
 count = -> find('.count').textContent
+# Function · start
+# Seed one editable task and mount TodoPage against the controlled action fixture.
+# In the body    mount TodoPage, host, {data: snapshot()}
+# Example    start()
 start = ->
   reset [{id: 'one', title: 'Read', done: no, revision: 1}]
   mount TodoPage, host, {data: snapshot()}
 
+# Function · typeText
+# Enter text through the browser input so the component receives the same events as a user edit.
+# In the body    field.dispatchEvent make dom.window.Event 'input', {bubbles: yes}
+# Example    typeText draft, ' Plan '
 typeText = (field, value) ->
   field.value = value
   field.dispatchEvent make dom.window.Event 'input', {bubbles: yes}
 
+# Function · submit
+# Submit the form through the UI and wait for the resulting page change.
+# First step    event = make dom.window.Event 'submit', {bubbles: yes, cancelable: yes}
+# Example    submit draft.form
 submit = (form) ->
   event = make dom.window.Event 'submit', {bubbles: yes, cancelable: yes}
   form.dispatchEvent event
   assert.ok event.defaultPrevented
 
+# Function · reactivity
+# The reactivity step in page coordinates start, tasks.get and assert.ok.
+# In the body    root.unmount()
+# Example    reactivity()
 reactivity = ->
   root = start()
   tasks = root.instance.tasks
@@ -47,6 +73,10 @@ reactivity = ->
   assert.equal count(), '1 of 1 done'
   root.unmount()
 
+# Function · workflow
+# The workflow step in page coordinates start, find and typeText.
+# In the body    root.unmount()
+# Example    workflow()
 workflow = ->
   root = start()
   draft = find '.compose input'
@@ -82,6 +112,10 @@ workflow = ->
   assert.deepEqual requests[3].input, {id: 'new-1', revision: 3}
   root.unmount()
 
+# Function · conflict
+# Simulate an intervening write and verify that the client can recover without overwriting it.
+# In the body    root.unmount()
+# Example    conflict()
 conflict = ->
   root = start()
   original = root.instance.tasks.at 0
@@ -107,6 +141,10 @@ conflict = ->
   assert.equal find('.title').textContent, 'Other tab'
   root.unmount()
 
+# Function · failure
+# Reject a request and check the visible failure state before allowing the next attempt.
+# In the body    root.unmount()
+# Example    failure()
 failure = ->
   root = start()
   rejectNext 'Temporary failure'
@@ -122,8 +160,19 @@ failure = ->
   assert.equal find('.error'), nothing
   root.unmount()
 
+# Function · cleanup
+# Check the observed result of cleanup with assert.equal before page continues.
+# First step    verify = (name) -> assert.equal tasks.listenerCount(name), expected
+# Example    cleanup()
 cleanup = ->
+  # Function · check
+  # Check the observed result of check with assert.equal before cleanup continues.
+  # In the body    verify name forEvery name in ['add', 'remove', 'change', 'reset']
+  # Example    check tasks, 1
   check = (tasks, expected) ->
+    # Function · verify
+    # In check, verify evaluates assert.equal tasks.listenerCount(name), expected.
+    # Example    verify name
     verify = (name) -> assert.equal tasks.listenerCount(name), expected
     verify name forEvery name in ['add', 'remove', 'change', 'reset']
   forEvery iteration in [1..3]
@@ -135,8 +184,28 @@ cleanup = ->
     tasks.get('one').set 'done', yes
     assert.equal host.childNodes.length, 0
 
+# Test · Full TodoPage reacts to model and collection changes without a page state write
+# Register reactivity as the handler for “Full TodoPage reacts to model and collection changes without
+# a page state write” so the runner waits for its result and reports failures under this case.
+# Example    mamba --strict tests/page.mamba
 test 'Full TodoPage reacts to model and collection changes without a page state write', reactivity
+# Test · Create once, toggle, filter, rename and remove with the latest revision
+# Register workflow as the handler for “Create once, toggle, filter, rename and remove with the latest
+# revision” so the runner waits for its result and reports failures under this case.
+# Example    mamba --strict tests/page.mamba
 test 'Create once, toggle, filter, rename and remove with the latest revision', workflow
+# Test · Conflict reload switches models while keeping the open draft and original revision
+# Register conflict as the handler for “Conflict reload switches models while keeping the open draft
+# and original revision” so the runner waits for its result and reports failures under this case.
+# Example    mamba --strict tests/page.mamba
 test 'Conflict reload switches models while keeping the open draft and original revision', conflict
+# Test · Failed write restores the control and allows retry
+# Register failure as the handler for “Failed write restores the control and allows retry” so the
+# runner waits for its result and reports failures under this case.
+# Example    mamba --strict tests/page.mamba
 test 'Failed write restores the control and allows retry', failure
+# Test · Repeated mount and unmount release every TodoPage listener
+# Register cleanup as the handler for “Repeated mount and unmount release every TodoPage listener” so
+# the runner waits for its result and reports failures under this case.
+# Example    mamba --strict tests/page.mamba
 test 'Repeated mount and unmount release every TodoPage listener', cleanup

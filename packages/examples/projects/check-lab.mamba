@@ -1,0 +1,37 @@
+# Kofu · check-lab.mamba
+# Support projects with the check lab module.
+# Entry points and helpers    click, exercise, finish
+
+grab assert from 'node:assert/strict'
+
+# Function · click
+# Activate the control by its accessible role and name so the test also checks how users find it.
+# Example    click page, action
+click = (page, name) -> page.getByRole('button', {name, exact: yes}).click()
+# Function · exercise
+# Find the element through its accessible role so markup changes do not require a new CSS selector.
+# Example    exercise page, action, expected
+exercise = (page, action, expected) ->
+  unless page.initialResult
+    page.initialResult = waitForIt page.getByRole('status').innerText()
+  consider action
+    when 'reload' then waitForIt page.reload()
+    when 'back' then waitForIt page.goBack()
+    otherwise waitForIt click page, action
+  waitForIt page.getByText(expected, {exact: yes}).waitFor()
+  assert.equal waitForIt(page.getByRole('status').innerText()), expected
+
+# Function · finish
+# Wait for the expected text to appear after the action, allowing time for asynchronous rendering.
+# Example    finish page
+finish = (page) ->
+  waitForIt page.setViewportSize {width: 360, height: 800}
+  # Function · fits
+  # Compare document width with the viewport to catch horizontal scrolling at narrow screen sizes.
+  # Example    fits()
+  fits = -> document.documentElement.scrollWidth <= window.innerWidth
+  assert.ok waitForIt page.evaluate fits
+  waitForIt click page, 'Reset exercise'
+  waitForIt page.getByText(page.initialResult, {exact: yes}).waitFor()
+
+share {exercise, finish}

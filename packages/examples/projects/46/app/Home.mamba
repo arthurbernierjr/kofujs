@@ -1,0 +1,40 @@
+# Kofu · Home.mamba
+# Render the Trip planner project. The route provides props to Home and Kofu binds the same view in the
+# browser.
+
+grab {Lab} from './Lab'
+
+# Blueprint · Home
+# Render the Trip planner project. The route provides props to Home and Kofu binds the same view in the
+# browser.
+# Methods    initial, summary, change
+# Example    make Home
+blueprint Home inheritsFrom Lab
+  number: '46'
+  title: 'Trip planner'
+  controls: ['Next day', 'Previous day']
+  storage: 'memory'
+  # Method · Home.initial
+  # Create fresh state for this instance so a later mount starts with its own initial values.
+  # Example    @initial()
+  initial: -> {stops: [{day: 1, note: "Museum", minutes: 45}]}
+  # Method · Home.summary
+  # Use "Day " + s.stops[0].day + " · " + s.stops[0].note + " · " + s.stops[0].minutes + " min" to
+  # compute the value needed by Home.
+  # Example    @summary s
+  summary: (s) -> "Day " + s.stops[0].day + " · " + s.stops[0].note + " · " + s.stops[0].minutes + " min"
+
+  # Method · Home.change
+  # Handle Next day, Previous day against the current stops state before the page renders its next
+  # summary.
+  # First step    consider action
+  # Example    @change s, action
+  change: (s, action :: String) ->
+    consider action
+      when 'Next day'
+        s.stops[0].day++
+      when 'Previous day'
+        s.stops[0].day = Math.max 1, s.stops[0].day - 1
+    s
+
+share {Home}

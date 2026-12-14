@@ -1,3 +1,7 @@
+# Kofu · runtime.mamba
+# Kofu server tests for runtime.
+# Entry points and helpers    freePort, stop, launch, withRuntime
+
 grab assert from 'node:assert/strict'
 grab {once} from 'node:events'
 grab {createServer} from 'node:net'
@@ -7,6 +11,10 @@ grab {setTimeout} from 'node:timers/promises'
 grab {MongoClient} from 'mongodb'
 grab {chromium} from 'playwright'
 
+# Function · freePort
+# Ask the operating system for a free listener address before starting the isolated app.
+# In the body    port
+# Example    freePort()
 freePort = ->
   socket = createServer()
   socket.listen 0, '127.0.0.1'
@@ -17,6 +25,10 @@ freePort = ->
   waitForIt closed
   port
 
+# Function · stop
+# Stop a live test server while allowing an already exited child to remain undisturbed.
+# In the body    waitForIt exited
+# Example    stop child
 stop = (child) ->
   if child and child.exitCode is nothing and child.signalCode is nothing
     exited = once child, 'close'
@@ -28,12 +40,20 @@ stop = (child) ->
 
 # npm starts a shell and a server. Own just this process group so cleanup
 # waits for the whole command, including the development watcher.
+# Function · launch
+# npm starts a shell and a server. Own just this process group so cleanup waits for the whole command,
+# including the development watcher.
+# Condition    if script
+# Example    chromium.launch()
 launch = (cwd, env, script, probe = {path: '', status: 200}) ->
   if script
     settings = Object.assign {}, process.env, env
     child = spawn 'npm', ['run', script], {cwd, env: settings, detached: yes}
     child.group = yes
     child.log = ''
+    # Function · capture
+    # In launch, capture evaluates child.log = (child.log + chunk).slice -4096.
+    # Example    capture chunk
     capture = (chunk) -> child.log = (child.log + chunk).slice -4096
     child.stdout.on 'data', capture
     child.stderr.on 'data', capture
@@ -59,6 +79,10 @@ launch = (cwd, env, script, probe = {path: '', status: 200}) ->
       complain child.log
     panic error
 
+# Function · withRuntime
+# Set up the browser and test database required by an isolated integration scenario.
+# In the body    waitForIt client.close()
+# Example    withRuntime exercise
 withRuntime = (exercise) ->
   unless process.env.TEST_MONGO_URI
     panic 'Set TEST_MONGO_URI to a disposable MongoDB service.'

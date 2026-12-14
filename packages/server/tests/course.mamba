@@ -1,10 +1,14 @@
+# Kofu · course.mamba
+# Kofu server tests for course.
+# Entry points and helpers    read, compile, modulesFor, serve, verify, course
+
 grab assert from 'node:assert/strict'
 grab path from 'node:path'
 grab {readFileSync, readdirSync, mkdirSync, mkdtempSync, writeFileSync, rmSync, symlinkSync} from 'node:fs'
 grab {tmpdir} from 'node:os'
 grab {execFileSync} from 'node:child_process'
 grab {build} from 'esbuild'
-grab {cs2js} from 'mambascript'
+{cs2js} = require (process.env.KOFU_COMPILER or 'mambascript')
 grab {createServer} from 'node:http'
 grab {once} from 'node:events'
 grab {launch, stop, withRuntime} from './runtime'
@@ -12,8 +16,15 @@ grab {launch, stop, withRuntime} from './runtime'
 required = ['4.10', '4.11', '4.12', '4.13', '10.1', '10.2', '10.3', '12.2', '12.4']
 forbidden = /\b(?:React|ReactDOM|useEffect|useState|useRef|createRoot)\b|['"]react(?:-dom|-router-dom)?(?:\/[^'"]*)?['"]/
 directory = process.env.KOFU_COURSE_DIR
+# Function · read
+# Resolve a numbered lesson to the matching Markdown source in the course.
+# In the body    source
+# Example    read(lesson).matchAll /^```mamba\n# file: ([\w/]+\.mamba)\n([\s\S]*?)^```$/gm
 read = (key) ->
   prefix = key.replace('.', '-') + '-'
+  # Callback · readdirSync(directory).filter
+  # In read, the callback evaluates file.startsWith(prefix) and file.endsWith('.md').
+  # Example    file.startsWith(prefix) and file.endsWith('.md')
   files = readdirSync(directory).filter (file) -> file.startsWith(prefix) and file.endsWith('.md')
   assert.equal files.length, 1, key
   source = readFileSync path.join(directory, files[0]), 'utf8'
@@ -21,15 +32,30 @@ read = (key) ->
   assert.doesNotMatch source, /^```(?:js|jsx|ts|tsx|javascript|typescript)\b/im
   source
 
+# Function · compile
+# Run cs2js on the compile input so course can check how the compiler handles it.
+# In the body    result
+# Example    compile(code, name, mode)
 compile = (source, filename, modules = 'esm') ->
+  # Function · parse
+  # Compile the fixture to JavaScript for compile so the test can inspect the emitted program.
+  # Example    parse 'fast'
   parse = (parser) -> cs2js source, {filename, parser, bare: yes, modules, typeCheck: 'error'}
   result = parse 'fast'
   assert.equal result, parse('peg'), filename
   result
 
 # Compile the printed modules themselves. Only the test host provides props.
+# Function · modulesFor
+# Compile the printed modules themselves. Only the test host provides props.
+# In the body    result.outputFiles[0].text
+# Example    modulesFor key, dir, entry
 modulesFor = (key, dir, entry) ->
   sources = make Map()
+  # Function · include
+  # Extract named MambaScript files from lesson fences, optionally selecting only the required ones.
+  # In the body    sources.set file, code
+  # Example    include key
   include = (lesson, only) ->
     blocks = read(lesson).matchAll /^```mamba\n# file: ([\w/]+\.mamba)\n([\s\S]*?)^```$/gm
     forEvery block from blocks
@@ -62,7 +88,15 @@ modulesFor = (key, dir, entry) ->
   assert.doesNotMatch graph, /node_modules\/(?:react|react-dom|react-router|react-router-dom|mongoose|jsonwebtoken|stripe)\//
   result.outputFiles[0].text
 
+# Function · serve
+# Serve the compiled lesson client beside a controlled backend fixture for browser checks.
+# In the body    server
+# Example    serve bundle, fixture
 serve = (bundle, fixture) ->
+  # Function · answer
+  # Deliver the client bundle with the correct content type and route other requests to the fixture.
+  # Condition    if req.url is '/client.js'
+  # Example    answer req, res
   answer = (req, res) ->
     if req.url is '/client.js'
       res.setHeader 'Content-Type', 'text/javascript'
@@ -78,6 +112,10 @@ serve = (bundle, fixture) ->
   waitForIt once server, 'listening'
   server
 
+# Function · verify
+# Build the selected lesson from its documented source and run its browser acceptance scenario.
+# In the body    waitForIt stop child
+# Example    verify key, browser, env, folder
 verify = (key, browser, env, folder) ->
   base = path.resolve '../examples/course', key
   assert.ok readFileSync(path.join(base, 'README.md'), 'utf8').includes key
@@ -91,6 +129,9 @@ verify = (key, browser, env, folder) ->
   page = waitForIt browser.newPage()
   page.setDefaultTimeout 4500
   errors = []
+  # Callback · page.on
+  # Retain the failure for the final assertion, even if it occurs before the browser finishes the workflow.
+  # Example    errors.push error
   page.on 'pageerror', (error) -> errors.push error
   host = waitForIt serve bundle, fixture
   url = "http://127.0.0.1:#{host.address().port}"
@@ -104,6 +145,10 @@ verify = (key, browser, env, folder) ->
       writeFileSync path.join(api, 'main.js'), readFileSync(path.join(dir, 'server.js'))
       config = Object.assign {}, env, {JWT_SECRET: env.KOFU_SESSION_KEY, MONGODB_URI: env.MONGO_URI, PAGE_ORIGIN: url}
       child = waitForIt launch api, config, nothing, {path: '/api/todos', status: 401}
+      # Function · forward
+      # Exercise the request path for forward and expose its result to verify.
+      # In the body    waitForIt route.fulfill {response: result}
+      # Example    forward route
       forward = (route) ->
         address = make URL route.request().url()
         result = waitForIt route.fetch {url: env.KOFU_ORIGIN + address.pathname}
@@ -124,6 +169,10 @@ verify = (key, browser, env, folder) ->
     host.close()
     waitForIt stop child
 
+# Function · course
+# Use mkdtempSync to prepare the filesystem inputs for course in course.
+# In the body    rmSync folder, {recursive: yes, force: yes}
+# Example    course keys
 course = (keys = required) ->
   unless directory
     panic 'Set KOFU_COURSE_DIR to the course sessions directory.'
@@ -133,6 +182,10 @@ course = (keys = required) ->
     archive = path.resolve "../dist/alpha/kofujs-#{version}.tgz"
     writeFileSync path.join(folder, 'package.json'), '{"private":true}'
     execFileSync 'npm', ['install', '--ignore-scripts', '--no-audit', '--no-fund', '--prefer-offline', archive], {cwd: folder}
+    # Function · exercise
+    # Check the observed result of exercise with assert.ok before course continues.
+    # In the body    waitForIt verify key, browser, env, folder
+    # Example    exercise browser, db, env
     exercise = (browser, db, env) ->
       forEvery key in keys
         assert.ok required.includes key

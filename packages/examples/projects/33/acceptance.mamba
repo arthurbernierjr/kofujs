@@ -1,0 +1,17 @@
+# Kofu · acceptance.mamba
+# Exercise Reply thread in a real browser. The project runner passes an open page to check and awaits
+# its assertions.
+# Entry points and helpers    check
+
+grab {exercise, finish} from '../check-lab'
+
+# Function · check
+# Drive the Reply thread workflow and verify the browser output after each interaction.
+# In the body    waitForIt finish page
+# Example    waitForIt check page
+check = (page) ->
+  waitForIt exercise page, 'Remove parent', 'Missing post · Welcome'
+  waitForIt exercise page, 'Focus reply', 'Missing post · → Welcome'
+  waitForIt finish page
+
+share {check}

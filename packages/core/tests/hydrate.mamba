@@ -1,3 +1,7 @@
+# Kofu · hydrate.mamba
+# Kofu core tests for hydrate.
+# Entry points and helpers    isolation, prepare, reconcile, pageRecovery, fallback, bindings
+
 grab {test} from 'node:test'
 grab assert from 'node:assert/strict'
 grab {JSDOM} from 'jsdom'
@@ -12,35 +16,82 @@ bus = make Events()
 mounts = 0
 clicks = 0
 
+# Blueprint · Probe
+# Define Probe for the surrounding test fixture.
+# Methods    komponentGenesis, komponentDidMount, change, present
+# Example    make Probe
 blueprint Probe inheritsFrom Komponent
+  # Method · Probe.komponentGenesis
+  # In Probe, Probe.komponentGenesis evaluates @listenTo bus, 'refresh', @rePresent.
+  # Example    @komponentGenesis()
   komponentGenesis: -> @listenTo bus, 'refresh', @rePresent
+  # Method · Probe.komponentDidMount
+  # In Probe, Probe.komponentDidMount evaluates mounts += 1.
+  # Example    @komponentDidMount()
   komponentDidMount: -> mounts += 1
+  # Method · Probe.change
+  # Apply the Probe change transition through the component's state API so the next presentation sees
+  # the updated values.
+  # In the body    @setState {changed: yes}
+  # Example    @change()
   change: =>
     clicks += 1
     @setState {changed: yes}
+  # Method · Probe.present
+  # Describe the Probe view for Kofu. Rendering collects its child nodes and reactive reads.
+  # In the body    br()
+  # Example    @present()
   present: ->
     if @props.fail
       panic 'Failed presentation'
+    # Callback · div
+    # Build the view around “Save” inside Probe.present and keep its nested content in render order.
+    # In the body    br()
+    # Example    div => …
     div =>
       span @props.data
       input {type: 'checkbox', checked: not @state.changed, onchange: @change}
       button {disabled: yes, 'aria-pressed': no}, 'Save'
       br()
 
+# Blueprint · Outer
+# Define Outer for the surrounding test fixture.
+# Methods    present
+# Example    make Outer
 blueprint Outer inheritsFrom Komponent
+  # Method · Outer.present
+  # Describe the Outer view for Kofu. Rendering collects its child nodes and reactive reads.
+  # In the body    span 'last'
+  # Example    @present()
   present: ->
+    # Callback · div
+    # Group the span, render view calls under Outer.present so Kofu attaches their output to the same
+    # parent.
+    # In the body    span 'last'
+    # Example    div -> …
     div ->
       span 'first'
       render Probe, {data: 'inner'}
       span 'last'
 
+# Function · isolation
+# Check the observed result of isolation with assert.equal before hydrate continues.
+# First step    assert.equal render(Outer), '<div><span>first</span><span>last</span></div>'
+# Example    isolation()
 isolation = ->
   assert.equal render(Outer), '<div><span>first</span><span>last</span></div>'
+  # Function · fail
+  # In isolation, fail evaluates render Probe, {fail: yes}.
+  # Example    fail()
   fail = -> render Probe, {fail: yes}
   assert.throws fail, /Failed presentation/
   assert.equal bus.listenerCount('refresh'), 0
   assert.equal mounts, 0
 
+# Function · prepare
+# Place rendered markup and its data snapshot in a fresh DOM for the hydration test.
+# In the body    host
+# Example    prepare markup, JSON.stringify({path: '/', data})
 prepare = (markup, snapshot) ->
   dom = make JSDOM '<div id="kofu"></div><script id="kofu-data" type="application/json"></script>', {url: 'https://example.org/'}
   global.window = dom.window
@@ -50,6 +101,10 @@ prepare = (markup, snapshot) ->
   document.getElementById('kofu-data').textContent = snapshot
   host
 
+# Function · reconcile
+# The reconcile step in hydrate coordinates render, assert.match and assert.doesNotMatch.
+# First step    data = '.Text < & >'
+# Example    reconcile()
 reconcile = ->
   data = '.Text < & >'
   markup = render Probe, {data}
@@ -80,6 +135,10 @@ reconcile = ->
   root.unmount()
   assert.equal bus.listenerCount('refresh'), 0
 
+# Function · pageRecovery
+# Exercise recovery from a page error and verify that a later render can display the intended page.
+# In the body    root.unmount()
+# Example    pageRecovery()
 pageRecovery = ->
   data = [{id: 'a', title: '#Read', revision: 1, done: no}]
   host = prepare render(TodoPage, {data}), JSON.stringify({path: '/', data})
@@ -93,23 +152,45 @@ pageRecovery = ->
   assert.equal host.querySelector('.title').textContent, '#Read'
   root.unmount()
 
+# Function · fallback
+# The fallback step in hydrate coordinates prepare, hydrate and route.
+# First step    loader = -> panic 'Private error detail'
+# Example    fallback()
 fallback = ->
   host = prepare '<p>Stale</p>', '{'
+  # Function · loader
+  # Raise an internal loader failure so the test can check that the page hides private details.
+  # Example    loader()
   loader = -> panic 'Private error detail'
   waitForIt hydrate {routes: [route '/', Probe, {loader}]}
   assert.match host.querySelector('[role=alert]').textContent, /Could not load/
   assert.doesNotMatch host.textContent, /Private|Stale/
 
+# Blueprint · Toggle
+# Define Toggle for the surrounding test fixture.
+# Methods    present
+# Example    make Toggle
 blueprint Toggle inheritsFrom Komponent
+  # Method · Toggle.present
+  # Describe the Toggle view for Kofu. Rendering collects its child nodes and reactive reads.
+  # In the body    button 'Inactive'
+  # Example    @present()
   present: ->
     if @props.enabled
       button {onclick: @props.record, disabled: @props.disabled}, span('Active')
     otherwise
       button 'Inactive'
 
+# Function · bindings
+# The bindings step in hydrate coordinates prepare, mount and root.update.
+# In the body    root.unmount()
+# Example    bindings()
 bindings = ->
   host = prepare '', '{}'
   calls = 0
+  # Function · record
+  # In bindings, record evaluates calls += 1.
+  # Example    record()
   record = -> calls += 1
   root = mount Toggle, host, {record, enabled: yes, disabled: yes}
   node = host.firstElementChild
@@ -125,8 +206,56 @@ bindings = ->
   assert.equal calls, 1
   root.unmount()
 
+# Test · Switching between bare and interactive nodes clears controls and stale handlers
+# Register bindings as the handler for “Switching between bare and interactive nodes clears controls
+# and stale handlers” so the runner waits for its result and reports failures under this case.
+# Example    mamba --strict tests/hydrate.mamba
 test 'Switching between bare and interactive nodes clears controls and stale handlers', bindings
+# Test · Nested server renders release listeners and never mount
+# Register isolation as the handler for “Nested server renders release listeners and never mount” so
+# the runner waits for its result and reports failures under this case.
+# Example    mamba --strict tests/hydrate.mamba
 test 'Nested server renders release listeners and never mount', isolation
+# Test · Hydration repairs one branch and binds a matching checkbox exactly once
+# Register reconcile as the handler for “Hydration repairs one branch and binds a matching checkbox
+# exactly once” so the runner waits for its result and reports failures under this case.
+# Example    mamba --strict tests/hydrate.mamba
 test 'Hydration repairs one branch and binds a matching checkbox exactly once', reconcile
+# Test · TodoPage repairs missing and extra elements without replacing the list
+# Register pageRecovery as the handler for “TodoPage repairs missing and extra elements without
+# replacing the list” so the runner waits for its result and reports failures under this case.
+# Example    mamba --strict tests/hydrate.mamba
 test 'TodoPage repairs missing and extra elements without replacing the list', pageRecovery
+# Test · Malformed transfer data falls back safely when the loader fails
+# Register fallback as the handler for “Malformed transfer data falls back safely when the loader
+# fails” so the runner waits for its result and reports failures under this case.
+# Example    mamba --strict tests/hydrate.mamba
 test 'Malformed transfer data falls back safely when the loader fails', fallback
+
+# Test · SSR preserves a leading newline and literal characters in textarea values
+# Setup    {html} = require '@kofu/view/html'
+# Example    assert.equal field.value, value
+test 'SSR preserves a leading newline and literal characters in textarea values', ->
+  {html} = require '@kofu/view/html'
+  {textarea} = require '@kofu/view'
+  value = '\n<notes> & more'
+  # Blueprint · Notes
+  # Define Notes for the surrounding test fixture.
+  # Methods    present
+  # Example    make Notes
+  blueprint Notes inheritsFrom Komponent
+    # Method · Notes.present
+    # Describe the Notes view for Kofu. Rendering collects its child nodes and reactive reads.
+    # In the body    textarea {value: @props.value}
+    # Example    @present()
+    present: -> textarea {value: @props.value}
+  markup = render Notes, {value}
+  dom = make JSDOM markup
+  field = dom.window.document.querySelector 'textarea'
+  assert.equal field.value, value
+  assert.equal field.hasAttribute('value'), no
+  # Callback · assert.throws
+  # Handle assert.throws inside hydrate.
+  # Example    assert.throws (-> html {sel: 'unknown'}), /Invalid HTML element/
+  assert.throws (-> html {sel: 'unknown'}), /Invalid HTML element/
+  dom.window.close()

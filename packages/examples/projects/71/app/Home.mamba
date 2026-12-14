@@ -1,0 +1,39 @@
+# Kofu · Home.mamba
+# Render the Delivery receipts project. The route provides props to Home and Kofu binds the same view
+# in the browser.
+
+grab {Lab} from './Lab'
+
+# Blueprint · Home
+# Render the Delivery receipts project. The route provides props to Home and Kofu binds the same view
+# in the browser.
+# Methods    initial, summary, change
+# Example    make Home
+blueprint Home inheritsFrom Lab
+  number: '71'
+  title: 'Delivery receipts'
+  controls: ['Seen', 'Delivery receipt']
+  storage: 'memory'
+  # Method · Home.initial
+  # Create fresh state for this instance so a later mount starts with its own initial values.
+  # Example    @initial()
+  initial: -> {rank: 0}
+  # Method · Home.summary
+  # In Home, Home.summary evaluates ["Sent", "Delivered", "Read"][s.rank].
+  # Example    @summary s
+  summary: (s) -> ["Sent", "Delivered", "Read"][s.rank]
+
+  # Method · Home.change
+  # Handle Seen, Delivery receipt against the current rank state before the page renders its next
+  # summary.
+  # First step    consider action
+  # Example    @change s, action
+  change: (s, action :: String) ->
+    consider action
+      when 'Seen'
+        s.rank = Math.max 2, s.rank
+      when 'Delivery receipt'
+        s.rank = Math.max 1, s.rank
+    s
+
+share {Home}

@@ -1,3 +1,7 @@
+# Kofu · todos.mamba
+# Kofu core tests for todos.
+# Entry points and helpers    rules, persistence
+
 grab {test} from 'node:test'
 grab assert from 'node:assert/strict'
 grab {randomUUID} from 'node:crypto'
@@ -5,6 +9,10 @@ grab {MongoClient} from 'mongodb'
 grab {Todos} from '../database/Todos'
 grab {matchesFilter, validTitle} from '../shared/todos'
 
+# Function · rules
+# Check the observed result of rules with assert.equal before todos continues.
+# First step    assert.equal validTitle('   '), no
+# Example    rules()
 rules = ->
   assert.equal validTitle('   '), no
   assert.equal validTitle(42), no
@@ -15,6 +23,10 @@ rules = ->
   assert.equal matchesFilter(item, 'Done'), yes
   assert.equal matchesFilter(item, 'All'), yes
 
+# Function · persistence
+# Verify the stored task state after the client has changed it and loaded it again.
+# In the body    waitForIt client.close()
+# Example    persistence()
 persistence = ->
   uri = process.env.TEST_MONGO_URI
   unless uri
@@ -42,5 +54,13 @@ persistence = ->
     waitForIt db.dropDatabase()
     waitForIt client.close()
 
+# Test · Title rules and filters
+# Register rules as the handler for “Title rules and filters” so the runner waits for its result and
+# reports failures under this case.
+# Example    mamba --strict tests/todos.mamba
 test 'Title rules and filters', rules
+# Test · MongoDB CRUD, list isolation and stale writes
+# Register persistence as the handler for “MongoDB CRUD, list isolation and stale writes” so the runner
+# waits for its result and reports failures under this case.
+# Example    mamba --strict tests/todos.mamba
 test 'MongoDB CRUD, list isolation and stale writes', persistence

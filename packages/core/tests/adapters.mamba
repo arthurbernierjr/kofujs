@@ -1,0 +1,35 @@
+# Kofu · adapters.mamba
+# Kofu core tests for adapters.
+
+# Third-party adapters can extend the event base before loading the data classes.
+# Exercise that CommonJS initialization order in its own process.
+grab assert from 'node:assert/strict'
+grab {test} from 'node:test'
+grab {Events} from '../dist/Events'
+
+# Test · event subclasses copy own static extensions and leave inherited keys behind
+# Setup    original = Object.getPrototypeOf Events
+# Example    assert.equal Object.hasOwn(Type, 'inherited'), no
+test 'event subclasses copy own static extensions and leave inherited keys behind', ->
+  original = Object.getPrototypeOf Events
+  adapter = Object.create original
+  adapter.inherited = yes
+  Object.setPrototypeOf Events, adapter
+  # Function · Events.fromRecord
+  # In event subclasses copy own static extensions and leave inherited keys behind, Events.fromRecord
+  # evaluates make @ attrs.
+  # Example    Model.fromRecord {id: 'x'}
+  Events.fromRecord = (attrs) -> make @ attrs
+  attempt
+    {Model} = require '../dist/Model'
+    {Collection} = require '../dist/Collection'
+    {Komponent} = require '../dist/Komponent'
+    forEvery Type in [Model, Collection, Komponent]
+      assert.equal Object.hasOwn(Type, 'inherited'), no
+      assert.equal Type.fromRecord, Events.fromRecord
+    model = Model.fromRecord {id: 'x'}
+    assert.equal Collection.fromRecord([model]).get('x'), model
+    assert.equal Komponent.fromRecord({title: 'List'}).props.title, 'List'
+  regardless
+    Reflect.deleteProperty Events, 'fromRecord'
+    Object.setPrototypeOf Events, original

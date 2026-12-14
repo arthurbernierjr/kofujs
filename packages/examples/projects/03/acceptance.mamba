@@ -1,0 +1,18 @@
+# Kofu · acceptance.mamba
+# Exercise Student portal in a real browser. The project runner passes an open page to check and awaits
+# its assertions.
+# Entry points and helpers    check
+
+grab {exercise, finish} from '../check-lab'
+
+# Function · check
+# Drive the Student portal workflow and verify the browser output after each interaction.
+# In the body    waitForIt finish page
+# Example    waitForIt check page
+check = (page) ->
+  waitForIt exercise page, 'Switch learner', 'Jo · 90'
+  waitForIt exercise page, 'Earn five', 'Jo · 95'
+  waitForIt exercise page, 'Switch learner', 'Ari · 70'
+  waitForIt finish page
+
+share {check}

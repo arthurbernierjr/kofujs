@@ -1,6 +1,6 @@
 {
   "name": "@kofu/server",
-  "version": "2.0.0-alpha.1",
+  "version": "2.0.2-candidate-1",
   "private": true,
   "exports": {
     ".": "./dist/index.js",
@@ -12,7 +12,7 @@
   },
   "scripts": {
     "build": "mamba --strict -c --cjs ../router/src/*.mamba -o ../router/dist && mamba --strict -c --cjs src/*.mamba -o dist",
-    "test": "npm run build && mamba --strict tests/actions.mamba && mamba --strict tests/http.mamba && mamba --strict tests/production.mamba && mamba --strict tests/build.mamba && mamba --strict tests/entries.mamba && mamba --strict tests/parity.mamba",
+    "test": "npm run build && mamba --strict tests/actions.mamba && mamba --strict tests/http.mamba && mamba --strict tests/production.mamba && mamba --strict tests/build.mamba && mamba --strict tests/entries.mamba && mamba --strict tests/parity.mamba && mamba --strict tests/pages.mamba && mamba --strict tests/client.mamba && mamba --strict tests/labs.mamba && mamba --strict tests/edges.mamba && mamba --strict tests/bundled.mamba",
     "build:todo": "npm --prefix ../core run build && npm run build && mamba --strict scripts/todo.mamba",
     "test:workspace": "mamba --strict tests/app.mamba workspace",
     "test:app": "npm --prefix ../core run build && npm run build && mamba --strict tests/app.mamba",
@@ -26,7 +26,11 @@
     "test:alpha": "mamba --strict tests/app.mamba alpha",
     "pack:alpha": "mamba --strict scripts/alpha.mamba",
     "pack:local": "mamba --strict scripts/pack.mamba",
-    "test:release": "mamba --strict tests/app.mamba release"
+    "test:release": "mamba --strict tests/app.mamba release",
+    "benchmark:ssr": "mamba --strict bench/next.mamba",
+    "coverage:cli": "mamba --strict tests/commands.mamba",
+    "coverage:starter": "mamba --strict tests/generator.mamba",
+    "test:mobile": "mamba --strict tests/mobile.mamba"
   },
   "dependencies": {
     "@kofu/core": "file:../core",
@@ -37,10 +41,13 @@
     "mambascript": "2.0.1"
   },
   "devDependencies": {
+    "c8": "^11.0.0",
     "lit": "^3.3.3",
     "mongodb": "7.9.1",
     "playwright": "1.65.2",
     "preact": "^10.29.8",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
     "svelte": "^5.61.0"
   },
   "license": "MIT"

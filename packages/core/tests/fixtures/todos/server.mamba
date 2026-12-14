@@ -1,3 +1,7 @@
+# Kofu · server.mamba
+# Kofu core tests for server.
+# Entry points and helpers    start
+
 grab {once} from 'node:events'
 grab express from 'express'
 grab {MongoClient} from 'mongodb'
@@ -5,6 +9,11 @@ grab {serve, anonymousViewer, listen} from '@kofu/server'
 grab {Todos} from './database/Todos'
 grab {routes} from './app/routes'
 
+# Function · start
+# Connect to MongoDB and start serving the Todo application with a per-request viewer and a readiness
+# probe.
+# Condition    unless uri
+# Example    start()
 start = ->
   uri = process.env.MONGO_URI
   unless uri
@@ -19,18 +28,29 @@ start = ->
     todos = make Todos mongo.db()
     waitForIt todos.prepare()
 
+    # Function · context
+    # Pair the request's anonymous viewer with the shared task collection for use by server functions.
+    # In the body    todos: todos
+    # Example    context request
     context = (request) ->
       viewerId: anonymousViewer request
       todos: todos
 
     app = express()
     app.disable 'x-powered-by'
+    # Function · ready
+    # Send a bounded, cancellable database ping so readiness reflects the ability to reach MongoDB.
+    # In the body    result.ok is 1
+    # Example    ready signal
     ready = (signal) ->
       result = waitForIt mongo.db().command {ping: 1}, {signal, maxTimeMS: 750}
       result.ok is 1
     app.use serve {routes, context, ready}
     server = listen app, port, {host: process.env.KOFU_HOST}
     waitForIt once server, 'listening'
+    # Function · close
+    # In start, close evaluates mongo.close().
+    # Example    mongo.close()
     close = -> mongo.close()
     server.once 'close', close
     server

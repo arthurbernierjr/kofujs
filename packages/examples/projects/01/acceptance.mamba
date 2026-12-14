@@ -1,7 +1,22 @@
+# Kofu · acceptance.mamba
+# Exercise Bookstore in a real browser. The project runner passes an open page to check and awaits its
+# assertions.
+# Entry points and helpers    check
+
 grab assert from 'node:assert/strict'
 
+# Function · check
+# Drive the Bookstore workflow and verify the browser output after each interaction.
+# First step    click = (name) -> control(name).click()
+# Example    waitForIt check page
 check = (page) ->
+  # Function · click
+  # Activate the named button and return the browser operation so the next assertion can wait for the click.
+  # Example    click name
   click = (name) -> control(name).click()
+  # Function · see
+  # Wait for the expected text to appear after the action, allowing time for asynchronous rendering.
+  # Example    see '$18.00'
   see = (text) -> page.getByText(text, {exact: yes}).waitFor()
   waitForIt page.goto page.url() + '?genre=Design'
   assert.equal (waitForIt page.locator('section').count()), 2
@@ -14,6 +29,9 @@ check = (page) ->
   assert.equal (make URL page.url()).searchParams.get('genre'), 'Design'
   assert.equal (waitForIt page.getByText('Under Fog').count()), 0
   waitForIt page.setViewportSize {width: 360, height: 800}
+  # Function · fits
+  # Compare document width with the viewport to catch horizontal scrolling at narrow screen sizes.
+  # Example    fits()
   fits = -> document.documentElement.scrollWidth <= window.innerWidth
   assert.ok waitForIt page.evaluate fits
 

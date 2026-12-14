@@ -1,3 +1,7 @@
+# Kofu · Home.mamba
+# Render the Music queue project. The route provides props to Home and Kofu binds the same view in the
+# browser.
+
 grab {main, aside, section, div, p, h1, h2, button} from 'kofujs/view'
 grab {Studio} from './studio'
 
@@ -8,20 +12,44 @@ tracks = [
   {title: 'Skyline', notes: [392, 494, 587, 494, 440, 392]}
 ]
 
+# Blueprint · Home
+# Render the Music queue project. The route provides props to Home and Kofu binds the same view in the
+# browser.
+# Methods    state, stop, komponentWillUnmount, play, shuffle, next
+# Example    make Home
 blueprint Home inheritsFrom Studio
+  # Method · Home.state
+  # In Home, Home.state evaluates {track: tracks[0], queue: tracks.slice(1), history: [], playing: no}.
+  # Example    @state()
   state: -> {track: tracks[0], queue: tracks.slice(1), history: [], playing: no}
+  # Method · Home.stop
+  # Stop the current audio source and clear the reference so a later play action can start cleanly.
+  # In the body    @audio = nothing
+  # Example    @stop()
   stop: =>
     @audio?.close()
     @audio = nothing
 
+  # Method · Home.komponentWillUnmount
+  # Clean up Home's resources before its DOM nodes are removed so no late event reaches a disposed
+  # component.
+  # Example    @komponentWillUnmount()
   komponentWillUnmount: -> @stop()
 
+  # Method · Home.play
+  # Start playback for the selected track and synchronize the visible playing state.
+  # In the body    _.each notes, note
+  # Example    @play()
   play: =>
     @stop()
     ctx = make AudioContext()
     @audio = ctx
     @setState playing: yes
     notes = @state.track.notes
+    # Function · note
+    # Schedule one oscillator note in the current audio context.
+    # In the body    osc.stop time + 0.44
+    # Example    note frequency, i
     note = (frequency, i) =>
       osc = ctx.createOscillator()
       gain = ctx.createGain()
@@ -32,6 +60,10 @@ blueprint Home inheritsFrom Studio
       gain.gain.exponentialRampToValueAtTime 0.001, time + 0.4
       osc.connect(gain).connect ctx.destination
       if i is notes.length - 1
+        # Function · osc.onended
+        # Handle natural completion of a note without leaving a stale playback indicator.
+        # In the body    @setState playing: no
+        # Example    osc.onended()
         osc.onended = =>
           if ctx is @audio
             @stop()
@@ -40,6 +72,10 @@ blueprint Home inheritsFrom Studio
       osc.stop time + 0.44
     _.each notes, note
 
+  # Method · Home.shuffle
+  # Rearrange upcoming tracks while keeping the current item separate from the queue.
+  # In the body    @setState {queue}
+  # Example    @shuffle()
   shuffle: =>
     queue = @state.queue.slice()
     i = queue.length
@@ -51,6 +87,10 @@ blueprint Home inheritsFrom Studio
       queue[j] = temp
     @setState {queue}
 
+  # Method · Home.next
+  # Move the current track to history and select the next queued item without carrying over playback.
+  # In the body    @setState {track: queue.shift(), queue, history, playing: no}
+  # Example    @next()
   next: =>
     queue = @state.queue.slice()
     if queue.length
@@ -58,6 +98,10 @@ blueprint Home inheritsFrom Studio
       history = @state.history.concat([@state.track])
       @setState {track: queue.shift(), queue, history, playing: no}
 
+  # Method · Home.back
+  # Restore the previous track from history and put the displaced track back into the queue.
+  # In the body    @setState {track: history.pop(), history, queue, playing: no}
+  # Example    @back()
   back: =>
     history = @state.history.slice()
     if history.length
@@ -65,19 +109,48 @@ blueprint Home inheritsFrom Studio
       queue = [@state.track].concat @state.queue
       @setState {track: history.pop(), history, queue, playing: no}
 
+  # Method · Home.present
+  # Describe the Home view for Kofu. Rendering collects its child nodes and reactive reads.
+  # In the body    button {onclick: @shuffle}, 'Shuffle remaining'
+  # Example    @present()
   present: ->
+    # Callback · main
+    # Build the view around “Music queue” inside Home.present and keep its nested content in render
+    # order.
+    # In the body    button {onclick: @shuffle}, 'Shuffle remaining'
+    # Example    main => …
     main =>
       @brand "Music queue", "75"
       h1 'Pocket radio'
+      # Callback · div
+      # Build the view around “Now selected” inside Home.present and keep its nested content in render
+      # order.
+      # In the body    button {onclick: @shuffle}, 'Shuffle remaining'
+      # Example    div '.split', => …
       div '.split', =>
+        # Callback · section
+        # Build the view around “Now selected” inside Home.present and keep its nested content in
+        # render order.
+        # In the body    button {onclick: @next, disabled: @state.queue.length is 0}, 'Next'
+        # Example    section => …
         section =>
           div '.disc'
           p '.eyebrow', 'Now selected'
           h2 @state.track.title
+          # Callback · div
+          # Build the view around “Previous” inside Home.present and keep its nested content in render
+          # order.
+          # In the body    button {onclick: @next, disabled: @state.queue.length is 0}, 'Next'
+          # Example    div '.row', => …
           div '.row', =>
             button {onclick: @back, disabled: @state.history.length is 0}, 'Previous'
             button '.primary', {onclick: @play, disabled: @state.playing}, if @state.playing then 'Playing' otherwise 'Play'
             button {onclick: @next, disabled: @state.queue.length is 0}, 'Next'
+        # Callback · aside
+        # Build the view around “Up next” inside Home.present and keep its nested content in render
+        # order.
+        # In the body    button {onclick: @shuffle}, 'Shuffle remaining'
+        # Example    aside => …
         aside =>
           h2 'Up next'
           div '.line', {key: track.title}, track.title forEvery track in @state.queue

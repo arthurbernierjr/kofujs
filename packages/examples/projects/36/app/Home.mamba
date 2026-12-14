@@ -1,0 +1,45 @@
+# Kofu · Home.mamba
+# Render the Hotel calendar project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+
+grab {Lab} from './Lab'
+
+# Blueprint · Home
+# Render the Hotel calendar project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+# Methods    initial, summary, change
+# Example    make Home
+blueprint Home inheritsFrom Lab
+  number: '36'
+  title: 'Hotel calendar'
+  controls: ['Request nights 2–3', 'Request nights 3–4']
+  storage: 'memory'
+  # Method · Home.initial
+  # Create fresh state for this instance so a later mount starts with its own initial values.
+  # Example    @initial()
+  initial: -> {stays: [[1, 3]]}
+  # Method · Home.summary
+  # In Home, Home.summary evaluates s.stays.length + " stays".
+  # Example    @summary s
+  summary: (s) -> s.stays.length + " stays"
+
+  # Method · Home.change
+  # Handle Request nights 2–3, Request nights 3–4 against the current stays state before the page
+  # renders its next summary.
+  # Condition    unless s.stays.some((stay) -> stay[0] < 4 and stay[1] > 2) then s.stays.push [2, 4]
+  # Example    @change s, action
+  change: (s, action :: String) ->
+    consider action
+      when 'Request nights 2–3'
+        # Callback · s.stays.some
+        # In Home.change, the callback evaluates stay[0] < 4 and stay[1] > 2.
+        # Example    stay[0] < 4 and stay[1] > 2
+        unless s.stays.some((stay) -> stay[0] < 4 and stay[1] > 2) then s.stays.push [2, 4]
+      when 'Request nights 3–4'
+        # Callback · s.stays.some
+        # In Home.change, the callback evaluates stay[0] < 5 and stay[1] > 3.
+        # Example    stay[0] < 5 and stay[1] > 3
+        unless s.stays.some((stay) -> stay[0] < 5 and stay[1] > 3) then s.stays.push [3, 5]
+    s
+
+share {Home}

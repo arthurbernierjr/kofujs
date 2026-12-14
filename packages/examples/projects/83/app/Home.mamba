@@ -1,0 +1,40 @@
+# Kofu · Home.mamba
+# Render the Issue dependencies project. The route provides props to Home and Kofu binds the same view
+# in the browser.
+
+grab {Lab} from './Lab'
+
+# Blueprint · Home
+# Render the Issue dependencies project. The route provides props to Home and Kofu binds the same view
+# in the browser.
+# Methods    initial, summary, change
+# Example    make Home
+blueprint Home inheritsFrom Lab
+  number: '83'
+  title: 'Issue dependencies'
+  controls: ['Make A depend on B', 'Resolve A']
+  storage: 'memory'
+  # Method · Home.initial
+  # Create fresh state for this instance so a later mount starts with its own initial values.
+  # Example    @initial()
+  initial: -> {depends: {B: "A"}, done: [], rejected: no}
+  # Method · Home.summary
+  # Work with s in Home.
+  # Example    @summary s
+  summary: (s) -> if s.rejected then "Cycle rejected" otherwise (if s.done.includes(s.depends.B) then "B ready" otherwise "B blocked")
+
+  # Method · Home.change
+  # Handle Make A depend on B, Resolve A against the current rejected, depends, done state before the
+  # page renders its next summary.
+  # First step    consider action
+  # Example    @change s, action
+  change: (s, action :: String) ->
+    consider action
+      when 'Make A depend on B'
+        s.rejected = s.depends.B is "A"
+      when 'Resolve A'
+        s.done.push "A"
+        s.rejected = no
+    s
+
+share {Home}

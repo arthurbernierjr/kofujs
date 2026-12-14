@@ -1,3 +1,8 @@
+# Kofu · serve.mamba
+# Render pages over HTTP and serve the matching browser assets. Keep each request's data and cleanup
+# separate.
+# Entry points and helpers    documentFor, serve, pages
+
 grab {readFileSync} from 'node:fs'
 grab path from 'node:path'
 grab express from 'express'
@@ -16,12 +21,19 @@ head = [
 
 # JSON is a raw text element in HTML. A literal closing script tag must
 # never be allowed to terminate the snapshot.
+# Function · documentFor
+# Serialize only public state, render against the same JSON the browser receives and escape script
+# delimiters.
+# Example    documentFor(navigation, result, assets)
 documentFor = (router, result, assets) ->
   {render} = require '@kofu/core/render'
   transfer = {path: result.page?.address or result.url}
   if result.values
     transfer.data = result.values.at(-1)
     parents = result.values.slice 0, -1
+    # Callback · parents.some
+    # Inspect the parent layout results before choosing how to present a nested response.
+    # Example    value isnt nothing
     if parents.some((value) -> value isnt nothing)
       transfer.parents = parents
     if router.options.publicState
@@ -29,6 +41,9 @@ documentFor = (router, result, assets) ->
     queries = router.queries.dehydrate()
     if queries.length
       transfer.queries = queries
+  # Function · safe
+  # Check key in ['__proto__', 'constructor', 'prototype'] before continuing in documentFor.
+  # Example    safe key, value
   safe = (key, value) ->
     if key in ['__proto__', 'constructor', 'prototype']
       panic 'Unsupported transfer key.'
@@ -46,36 +61,54 @@ documentFor = (router, result, assets) ->
   script = '<script type="module" src="/client.js"></script>'
   "#{head}#{css}#{script}</head><body>#{markup}#{payload}</body></html>"
 
+# Function · serve
+# Choose a standalone action transport or a page server backed by the bundled action registry.
+# Example    serve options
 serve = (options) ->
   unless options.routes
     return transport options
   # Supplied by the server bundle. No source directory is needed at runtime.
   actions = createManifest require('kofu:actions').groups
+  pages options, actions, __dirname, process.env.KOFU_ORIGIN, process.env.KOFU_SESSION_KEY
+
+# Keep the bundled entry point separate from the HTTP page implementation.
+# Function · pages
+# Read the asset manifest once and attach session-aware page handlers to an Express router.
+# Example    router = express.Router {caseSensitive: yes, strict: yes}
+pages = (options, actions, directory, origin, secret) ->
   router = express.Router {caseSensitive: yes, strict: yes}
-  origin = process.env.KOFU_ORIGIN
-  session = sessions origin, process.env.KOFU_SESSION_KEY
+  session = sessions origin, secret, options.sessionMaxAgeMs
   enter = capacity options.maxPages
   {context, maxActions, ready, readyTimeoutMs} = options
   router.use transport {actions, context, origin, maxActions, ready, readyTimeoutMs}, session
 
-  assets = JSON.parse readFileSync(path.join(__dirname, 'manifest.json'), 'utf8')
+  assets = JSON.parse readFileSync(path.join(directory, 'manifest.json'), 'utf8')
   unless assets.script is '/client.js' and (not assets.style or assets.style is '/client.css')
     panic 'Invalid Kofu asset manifest.'
+  # Function · asset
+  # Register the client bundle or stylesheet with explicit cache and MIME handling.
+  # Example    asset 'client.js'
   asset = (name) ->
+    # Function · send
+    # Apply the response headers before sending the selected resource.
+    # Example    send request, response
     send = (request, response) ->
       response.set 'X-Content-Type-Options', 'nosniff'
       response.set 'Cache-Control', 'public, max-age=0, must-revalidate'
-      response.sendFile path.join(__dirname, 'public', name), {cacheControl: no}
+      response.sendFile path.join(directory, 'public', name), {cacheControl: no}
     router.get "/#{name}", send
   asset 'client.js'
   asset 'client.css' if assets.style
 
+  # Function · page
+  # Resolve an HTTP page with request-local context. Cancel pending work on disconnect and release
+  # capacity on every exit.
+  # Example    page request, response, next
   page = (request, response, next) ->
     unless request.method in ['GET', 'HEAD']
       return next()
     target = request.url
-    if /^\/_kofu(?:\/|$)/.test target
-      return next()
+    # The transport above owns the entire /_kofu namespace, including unknown paths.
     response.set 'X-Content-Type-Options', 'nosniff'
     unless response.hasHeader 'Referrer-Policy'
       response.set 'Referrer-Policy', 'strict-origin-when-cross-origin'
@@ -92,12 +125,15 @@ serve = (options) ->
         response.set 'Retry-After', '1'
         return response.status(503).type('text').end 'Server busy. Try again later.'
       session.open request, response
+      # Function · cancel
+      # Stop the request router on socket closure to abort loaders no longer needed by a client.
+      # Example    cancel()
       cancel = -> navigation.stop()
       response.once 'close', cancel
-      context = waitForIt options.context?(request)
+      ctx = waitForIt context request
       if response.destroyed
         return
-      result = waitForIt navigation.resolve target, context
+      result = waitForIt navigation.resolve target, ctx
       if response.destroyed
         return
       response.status(result.status).type('html').end documentFor(navigation, result, assets)
@@ -111,6 +147,9 @@ serve = (options) ->
         onFail invalid
           return response.status(400).type('text').end 'Invalid redirect.'
       status = if error?.status in [400, 403, 404] then error.status otherwise 500
+      # Function · custom
+      # Find a route stage that provides a custom error or missing-page view.
+      # Example    custom stage
       custom = (stage) -> stage.error or stage.notFound
       if options.error or options.notFound or route?.chain.some(custom)
         attempt
@@ -124,7 +163,9 @@ serve = (options) ->
       if cancel
         response.off 'close', cancel
       navigation.stop()
+    # Express owns the response once sent. Do not return its object from the async handler.
+    return
   router.use page
   router
 
-share {serve}
+share {serve, pages}

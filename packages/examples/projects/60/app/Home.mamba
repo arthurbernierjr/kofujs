@@ -1,0 +1,35 @@
+# Kofu · Home.mamba
+# Render the Shelf life project. The route provides props to Home and Kofu binds the same view in the
+# browser.
+
+grab {Lab} from './Lab'
+
+# Blueprint · Home
+# Render the Shelf life project. The route provides props to Home and Kofu binds the same view in the
+# browser.
+# Methods    initial, summary, change
+# Example    make Home
+blueprint Home inheritsFrom Lab
+  number: '60'
+  title: 'Shelf life'
+  controls: ['Next day']
+  storage: 'memory'
+  # Method · Home.initial
+  # Create fresh state for this instance so a later mount starts with its own initial values.
+  # Example    @initial()
+  initial: -> {day: 1, lots: [{expiry: 2, units: 7}, {expiry: 3, units: 5}]}
+  # Method · Home.summary
+  # Work with s in Home.
+  # Example    @summary s
+  summary: (s) -> "Available · " + _.reduce(s.lots, ((n, lot) -> if lot.expiry > s.day then n + lot.units otherwise n), 0)
+
+  # Method · Home.change
+  # Increment the simulated date when the user advances to the next day.
+  # Example    @change s, action
+  change: (s, action :: String) ->
+    consider action
+      when 'Next day'
+        s.day++
+    s
+
+share {Home}

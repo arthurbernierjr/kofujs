@@ -1,0 +1,38 @@
+# Kofu · Home.mamba
+# Render the Ride dispatch project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+
+grab {Lab} from './Lab'
+
+# Blueprint · Home
+# Render the Ride dispatch project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+# Methods    initial, summary, change
+# Example    make Home
+blueprint Home inheritsFrom Lab
+  number: '86'
+  title: 'Ride dispatch'
+  controls: ['Ari accepts', 'Bo accepts']
+  storage: 'memory'
+  # Method · Home.initial
+  # Create fresh state for this instance so a later mount starts with its own initial values.
+  # Example    @initial()
+  initial: -> {driver: ""}
+  # Method · Home.summary
+  # In Home, Home.summary evaluates s.driver or "Looking for a driver".
+  # Example    @summary s
+  summary: (s) -> s.driver or "Looking for a driver"
+
+  # Method · Home.change
+  # Check s.driver then s.driver = "Ari" before continuing in Home.
+  # Condition    unless s.driver then s.driver = "Ari"
+  # Example    @change s, action
+  change: (s, action :: String) ->
+    consider action
+      when 'Ari accepts'
+        unless s.driver then s.driver = "Ari"
+      when 'Bo accepts'
+        unless s.driver then s.driver = "Bo"
+    s
+
+share {Home}

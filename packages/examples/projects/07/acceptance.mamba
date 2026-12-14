@@ -1,10 +1,34 @@
+# Kofu · acceptance.mamba
+# Exercise Expense tracker in a real browser. The project runner passes an open page to check and
+# awaits its assertions.
+# Entry points and helpers    check
+
 grab assert from 'node:assert/strict'
 
+# Function · check
+# Drive the Expense tracker workflow and verify the browser output after each interaction.
+# First step    control = (name) -> page.getByRole 'button', {name, exact: yes}
+# Example    waitForIt check page
 check = (page) ->
+  # Function · control
+  # Find the control by its exact accessible name so a similarly named control cannot satisfy the test.
+  # Example    control(name).click()
   control = (name) -> page.getByRole 'button', {name, exact: yes}
+  # Function · click
+  # Activate the named button and return the browser operation so the next assertion can wait for the click.
+  # Example    click 'Move Rail pass'
   click = (name) -> control(name).click()
+  # Function · see
+  # Wait for the expected text to appear after the action, allowing time for asynchronous rendering.
+  # Example    see '$63.00'
   see = (text) -> page.getByText(text, {exact: yes}).waitFor()
+  # Function · field
+  # Locate a form control through its visible label so the workflow depends on correctly associated fields.
+  # Example    field(name).fill value
   field = (name) -> page.getByLabel name, {exact: yes}
+  # Function · fill
+  # Replace the named field’s current value before submitting the form.
+  # Example    fill 'Description', 'Supplies'
   fill = (name, value) -> field(name).fill value
   waitForIt see '$63.00'
   waitForIt click 'Move Rail pass'
@@ -30,6 +54,9 @@ check = (page) ->
   waitForIt click 'Delete expense'
   waitForIt see '$63.10'
   waitForIt page.setViewportSize {width: 360, height: 800}
+  # Function · fits
+  # Compare document width with the viewport to catch horizontal scrolling at narrow screen sizes.
+  # Example    fits()
   fits = -> document.documentElement.scrollWidth <= window.innerWidth
   assert.ok waitForIt page.evaluate fits
 

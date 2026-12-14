@@ -1,22 +1,41 @@
+# Kofu · bundle.mamba
+# Kofu server tests for bundle.
+# Entry points and helpers    compile, bundle
+
 grab assert from 'node:assert/strict'
 grab {readFileSync} from 'node:fs'
 grab path from 'node:path'
 grab {build} from 'esbuild'
 grab {cs2js} from 'mambascript'
 grab {actionPlugin} from '@kofu/server/build'
+grab {browserAliases} from '../dist/entries'
 grab {root, manifest} from './support'
 
+# Function · compile
+# Use readFileSync to prepare the filesystem inputs for compile in bundle.
+# In the body    cs2js source, {modules: 'esm', bare: yes, typeCheck: 'error'}
+# Example    compile(args.path)
 compile = (file) ->
   source = readFileSync file, 'utf8'
   cs2js source, {modules: 'esm', bare: yes, typeCheck: 'error'}
 
+# Function · bundle
+# Compile MambaScript modules as the bundler loads the browser test entry point.
+# In the body    code
+# Example    bundle()
 bundle = ->
+  # Function · load
+  # In bundle, load evaluates {contents: compile(args.path), loader: 'js'}.
+  # Example    load args
   load = (args) -> {contents: compile(args.path), loader: 'js'}
+  # Function · setup
+  # In bundle, setup evaluates builder.onLoad {filter: /\.mamba$/}, load.
+  # Example    setup builder
   setup = (builder) -> builder.onLoad {filter: /\.mamba$/}, load
   result = waitForIt build
     stdin: {contents: compile('tests/browser-entry.mamba'), resolveDir: root}
     platform: 'browser'
-    plugins: [actionPlugin(manifest), {name: 'mamba', setup}]
+    plugins: [actionPlugin({root, bindingsFor: manifest.bindingsFor}), {name: 'mamba', setup}]
     nodePaths: [path.resolve 'node_modules']
     resolveExtensions: ['.js', '.mamba']
     bundle: yes
@@ -24,18 +43,25 @@ bundle = ->
     metafile: yes
     sourcemap: 'external'
     outfile: 'out/client.js'
-    alias:
-      '@kofu/core': path.resolve '../core/dist/index.js'
-      '@kofu/view': path.resolve '../view/dist/index.js'
+    alias: browserAliases()
 
   inputs = Object.keys result.metafile.inputs
   assert.ok inputs.includes 'dist/client.js'
   forbidden = /MongoClient|findOneAndUpdate|ctx\.viewerId|\.server\.mamba|database\/Todos|node:crypto|requireChange|MONGO_URI|node_modules\/mongodb|dist\/session\.js/
   assert.doesNotMatch JSON.stringify(inputs), forbidden
+  # Function · inspect
+  # In bundle, inspect evaluates assert.doesNotMatch file.text, forbidden.
+  # Example    inspect file
   inspect = (file) -> assert.doesNotMatch file.text, forbidden
   inspect file forEvery file in result.outputFiles
+  # Function · script
+  # In bundle, script evaluates file.path.endsWith '.js'.
+  # Example    script file
   script = (file) -> file.path.endsWith '.js'
   code = result.outputFiles.find(script).text
+  # Function · check
+  # In bundle, check evaluates assert.ok code.includes "todos.#{name}".
+  # Example    check name
   check = (name) -> assert.ok code.includes "todos.#{name}"
   check name forEvery name in ['listTodos', 'addTodo', 'renameTodo', 'setDone', 'removeTodo']
   code

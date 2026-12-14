@@ -1,12 +1,27 @@
+# Kofu · actions.mamba
+# Kofu core tests for actions.
+# Entry points and helpers    copy, replace, reset, rejectNext, record, snapshot
+
 # Test double for the five server calls. Only plain records cross this boundary.
 rows = make Map()
 requests = []
 serial = 0
 failure = nothing
 
+# Function · copy
+# In actions, copy evaluates Object.assign {}, item.
+# Example    copy item
 copy = (item) -> Object.assign {}, item
+# Function · replace
+# In actions, replace evaluates rows.set item.id, copy item.
+# Example    replace item
 replace = (item) -> rows.set item.id, copy item
 
+# Function · reset
+# Replace the task collection and clear pending failures, request history and generated IDs between
+# tests.
+# In the body    replace item forEvery item in items
+# Example    reset items
 reset = (items) ->
   rows.clear()
   requests.length = 0
@@ -14,8 +29,16 @@ reset = (items) ->
   failure = nothing
   replace item forEvery item in items
 
+# Function · rejectNext
+# Reject next.
+# First step    failure = message
+# Example    rejectNext message
 rejectNext = (message) -> failure = message
 
+# Function · record
+# Log an action and consume any queued error once so the next attempt can recover.
+# Condition    if failure
+# Example    record 'list'
 record = (name, input) ->
   requests.push {name, input}
   if failure
@@ -23,12 +46,23 @@ record = (name, input) ->
     failure = nothing
     panic make Error message
 
+# Function · snapshot
+# In actions, snapshot evaluates Array.from rows.values(), copy.
+# Example    snapshot()
 snapshot = -> Array.from rows.values(), copy
 
+# Function · listTodos
+# Record the list request and return a snapshot that callers can edit independently.
+# In the body    snapshot()
+# Example    listTodos()
 listTodos = ->
   record 'list'
   snapshot()
 
+# Function · addTodo
+# Add todo.
+# In the body    item
+# Example    addTodo input
 addTodo = (input) ->
   record 'add', input
   serial += 1
@@ -36,6 +70,10 @@ addTodo = (input) ->
   replace item
   item
 
+# Function · target
+# Look up the recorded action's task and reject stale revisions before changing a row.
+# In the body    item
+# Example    target 'rename', input
 target = (name, input) ->
   record name, input
   item = rows.get input.id
@@ -43,18 +81,30 @@ target = (name, input) ->
     panic 'This task changed. Reload the list before trying again.'
   item
 
+# Function · renameTodo
+# Trim the submitted title and advance the task revision to model a successful rename.
+# In the body    copy item
+# Example    renameTodo input
 renameTodo = (input) ->
   item = target 'rename', input
   item.title = input.title.trim()
   item.revision += 1
   copy item
 
+# Function · setDone
+# Set done.
+# In the body    copy item
+# Example    setDone input
 setDone = (input) ->
   item = target 'toggle', input
   item.done = input.done
   item.revision += 1
   copy item
 
+# Function · removeTodo
+# Remove todo.
+# In the body    rows.delete item.id
+# Example    removeTodo input
 removeTodo = (input) ->
   item = target 'remove', input
   rows.delete item.id

@@ -1,3 +1,7 @@
+# Kofu · production.mamba
+# Kofu server tests for production.
+# Entry points and helpers    overload, drain, pages, probes, container
+
 grab {randomBytes} from 'node:crypto'
 grab {mkdtempSync, rmSync} from 'node:fs'
 grab path from 'node:path'
@@ -9,12 +13,23 @@ grab {listen, serverFn, createManifest} from '@kofu/server'
 grab {listen: harness, session} from './support'
 grab {capacity} from '../dist/runtime'
 
+# Function · overload
+# The overload step in production coordinates assert.throws, capacity and Promise.withResolvers.
+# In the body    waitForIt service.close()
+# Example    overload()
 overload = ->
   forEvery invalid in [0, -1, 1.5, '2']
+    # Callback · assert.throws
+    # Handle assert.throws inside overload.
+    # Example    assert.throws (-> capacity invalid), RangeError
     assert.throws (-> capacity invalid), RangeError
   entered = Promise.withResolvers()
   finish = Promise.withResolvers()
   calls = 0
+  # Callback · serverFn
+  # Count action invocations and hold a selected call open to exercise production request limits.
+  # Condition    if mode is 'hold'
+  # Example    hold = serverFn (mode) -> …
   hold = serverFn (mode) ->
     calls += 1
     if mode is 'hold'
@@ -27,6 +42,9 @@ overload = ->
   service = waitForIt harness actions, {}, 1
   attempt
     viewer = waitForIt session service.origin
+    # Function · run
+    # In overload, run evaluates viewer.call 'test.hold', mode.
+    # Example    run 'hold'
     run = (mode) -> viewer.call 'test.hold', mode
     first = run 'hold'
     waitForIt entered.promise
@@ -44,13 +62,24 @@ overload = ->
     finish.resolve()
     waitForIt service.close()
 
+# Function · drain
+# Stop accepting new work and let outstanding requests finish before closing the server.
+# In the body    server.closeAllConnections()
+# Example    drain()
 drain = ->
   original = process.listenerCount 'SIGTERM'
   pending = Promise.withResolvers()
+  # Function · work
+  # Keep a stream or pending request open to test shutdown with outstanding work.
+  # In the body    pending.resolve res
+  # Example    work req, res
   work = (req, res) ->
     if req.url is '/events'
       return res.write 'connected'
     pending.resolve res
+  # Callback · assert.throws
+  # Handle assert.throws inside drain.
+  # Example    assert.throws (-> listen work, 0, {host: ''}), /bind address/
   assert.throws (-> listen work, 0, {host: ''}), /bind address/
   server = listen work, 0, {graceMs: 150}
   waitForIt once server, 'listening'
@@ -76,6 +105,10 @@ drain = ->
     server.shutdown()
     server.closeAllConnections()
 
+# Function · pages
+# The pages step in production coordinates path.resolve, mkdtempSync and Promise.withResolvers.
+# In the body    rmSync outdir, {recursive: yes, force: yes}
+# Example    pages()
 pages = ->
   root = path.resolve 'tests/page-limit'
   outdir = mkdtempSync path.resolve('dist/limit-')
@@ -84,11 +117,19 @@ pages = ->
   entered = Promise.withResolvers()
   cancelled = Promise.withResolvers()
   calls = 0
+  # Function · loader
+  # Control when loader completes so pages can observe the order of asynchronous work.
+  # In the body    gate.promise
+  # Example    loader input, context, scope
   loader = (input, context, scope) ->
     calls += 1
     if calls > 1
       return 'Recovered'
     gate = Promise.withResolvers()
+    # Function · abort
+    # Signal cancellation and reject the pending read so the caller can observe the failure.
+    # In the body    gate.reject make Error 'Read cancelled.'
+    # Example    controller.abort()
     abort = ->
       cancelled.resolve()
       gate.reject make Error 'Read cancelled.'
@@ -123,13 +164,24 @@ pages = ->
       server.closeAllConnections()
     rmSync outdir, {recursive: yes, force: yes}
 
+# Function · probes
+# Control when probes completes so production can observe the order of asynchronous work.
+# In the body    waitForIt plain.close()
+# Example    probes()
 probes = ->
   calls = 0
   aborted = no
   slow = Promise.withResolvers()
+  # Function · ready
+  # Hold the first readiness probe until cancellation and let later calls demonstrate recovery.
+  # In the body    yes
+  # Example    ready signal
   ready = (signal) ->
     calls += 1
     if calls is 1
+      # Callback · signal.addEventListener
+      # Capture the abort notification for the assertion that checks request teardown.
+      # Example    aborted = yes
       signal.addEventListener 'abort', -> aborted = yes
       return slow.promise
     if calls is 2
@@ -137,6 +189,10 @@ probes = ->
     yes
   actions = createManifest []
   service = waitForIt harness actions, {}, 1, ready, 50
+  # Function · check
+  # Exercise the request path for check and expose its result to probes.
+  # First step    response = waitForIt fetch "#{service.origin}/_kofu/#{name}"
+  # Example    check('ready', 503)
   check = (name, status) ->
     response = waitForIt fetch "#{service.origin}/_kofu/#{name}"
     assert.equal response.status, status
@@ -163,7 +219,14 @@ probes = ->
   regardless
     waitForIt plain.close()
 
+# Function · container
+# The container step in production coordinates res.end, listen and once.
+# In the body    server.shutdown()
+# Example    container()
 container = ->
+  # Function · work
+  # In container, work evaluates res.end 'ok'.
+  # Example    work req, res
   work = (req, res) -> res.end 'ok'
   server = listen work, 0, {host: '0.0.0.0'}
   waitForIt once server, 'listening'
@@ -172,9 +235,30 @@ container = ->
   regardless
     server.shutdown()
 
+# Test · A container can opt in to a wildcard bind address
+# Register container as the handler for “A container can opt in to a wildcard bind address” so the
+# runner waits for its result and reports failures under this case.
+# Example    mamba --strict tests/production.mamba
 test 'A container can opt in to a wildcard bind address', container
+# Test · Probes coalesce, time out, hide details and recover without creating sessions
+# Register probes as the handler for “Probes coalesce, time out, hide details and recover without
+# creating sessions” so the runner waits for its result and reports failures under this case.
+# Example    mamba --strict tests/production.mamba
 test 'Probes coalesce, time out, hide details and recover without creating sessions', {timeout: 5000}, probes
+# Test · A disconnected page aborts its loader and releases capacity for the next render
+# Register pages as the handler for “A disconnected page aborts its loader and releases capacity for
+# the next render” so the runner waits for its result and reports failures under this case.
+# Example    mamba --strict tests/production.mamba
 test 'A disconnected page aborts its loader and releases capacity for the next render', {timeout: 5000}, pages
 
+# Test · Busy actions are rejected before execution and capacity recovers on success and failure
+# Register overload as the handler for “Busy actions are rejected before execution and capacity
+# recovers on success and failure” so the runner waits for its result and reports failures under this
+# case.
+# Example    mamba --strict tests/production.mamba
 test 'Busy actions are rejected before execution and capacity recovers on success and failure', {timeout: 5000}, overload
+# Test · Shutdown drains active replies, bounds long streams and detaches signal handlers
+# Register drain as the handler for “Shutdown drains active replies, bounds long streams and detaches
+# signal handlers” so the runner waits for its result and reports failures under this case.
+# Example    mamba --strict tests/production.mamba
 test 'Shutdown drains active replies, bounds long streams and detaches signal handlers', {timeout: 5000}, drain

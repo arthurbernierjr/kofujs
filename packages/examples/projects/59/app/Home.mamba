@@ -1,0 +1,38 @@
+# Kofu · Home.mamba
+# Render the Food courier project. The route provides props to Home and Kofu binds the same view in the
+# browser.
+
+grab {Lab} from './Lab'
+
+# Blueprint · Home
+# Render the Food courier project. The route provides props to Home and Kofu binds the same view in the
+# browser.
+# Methods    initial, summary, change
+# Example    make Home
+blueprint Home inheritsFrom Lab
+  number: '59'
+  title: 'Food courier'
+  controls: ['Deliver', 'Pick up']
+  storage: 'memory'
+  # Method · Home.initial
+  # Create fresh state for this instance so a later mount starts with its own initial values.
+  # Example    @initial()
+  initial: -> {stage: "Ready"}
+  # Method · Home.summary
+  # In Home, Home.summary evaluates s.stage.
+  # Example    @summary s
+  summary: (s) -> s.stage
+
+  # Method · Home.change
+  # Check s.stage is "Picked up" then s.stage = "Delivered" before continuing in Home.
+  # Condition    if s.stage is "Picked up" then s.stage = "Delivered"
+  # Example    @change s, action
+  change: (s, action :: String) ->
+    consider action
+      when 'Deliver'
+        if s.stage is "Picked up" then s.stage = "Delivered"
+      when 'Pick up'
+        if s.stage is "Ready" then s.stage = "Picked up"
+    s
+
+share {Home}

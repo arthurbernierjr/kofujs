@@ -1,0 +1,39 @@
+# Kofu · Home.mamba
+# Render the Transfer ledger project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+
+grab {Lab} from './Lab'
+
+# Blueprint · Home
+# Render the Transfer ledger project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+# Methods    initial, summary, change
+# Example    make Home
+blueprint Home inheritsFrom Lab
+  number: '41'
+  title: 'Transfer ledger'
+  controls: ['Transfer five', 'Restore service']
+  storage: 'memory'
+  # Method · Home.initial
+  # Create fresh state for this instance so a later mount starts with its own initial values.
+  # Example    @initial()
+  initial: -> {balances: [50, 20], ready: no}
+  # Method · Home.summary
+  # In Home, Home.summary evaluates s.balances.join(" · ").
+  # Example    @summary s
+  summary: (s) -> s.balances.join(" · ")
+
+  # Method · Home.change
+  # Apply a transfer to both balances so the exercise can check the combined total.
+  # Example    @change s, action
+  change: (s, action :: String) ->
+    consider action
+      when 'Transfer five'
+        [a, b] = s.balances
+        nextPair = [a - 5, b + 5]
+        if s.ready and a >= 5 then s.balances = nextPair
+      when 'Restore service'
+        s.ready = yes
+    s
+
+share {Home}

@@ -1,16 +1,40 @@
+# Kofu · parity.mamba
+# Kofu server tests for parity.
+# Entry points and helpers    compare, parity
+
 grab {test} from 'node:test'
 grab assert from 'node:assert/strict'
 grab {readFileSync, readdirSync} from 'node:fs'
-grab {cs2js} from 'mambascript'
+# Release candidates can run the same corpus before publishing the compiler.
+{cs2js} = require (process.env.KOFU_COMPILER or 'mambascript')
 
+# Function · compare
+# Use readFileSync to prepare the filesystem inputs for compare in parity.
+# In the body    check mode forEvery mode in ['cjs', 'esm']
+# Example    compare "#{dir}/#{file}"
 compare = (name) ->
   source = readFileSync name, 'utf8'
+  # Function · compile
+  # Use cs2js source, {parser, modules, typeCheck: 'error', filename: name, bare: yes} to compute the
+  # value needed by compare.
+  # Example    compile('fast', mode)
   compile = (parser, modules) ->
     cs2js source, {parser, modules, typeCheck: 'error', filename: name, bare: yes}
+  # Function · check
+  # In compare, check evaluates assert.equal compile('fast', mode), compile('peg', mode), name.
+  # Example    check mode
   check = (mode) -> assert.equal compile('fast', mode), compile('peg', mode), name
   check mode forEvery mode in ['cjs', 'esm']
 
+# Function · parity
+# Use readdirSync to prepare the filesystem inputs for parity in parity.
+# In the body    folder 'tests'
+# Example    parity()
 parity = ->
+  # Function · folder
+  # Use compare "#{dir}/#{file}" forEvery file in readdirSync(dir) when file.endsWith '.mamba' to compute
+  # the value needed by parity.
+  # Example    folder dir
   folder = (dir) ->
     compare "#{dir}/#{file}" forEvery file in readdirSync(dir) when file.endsWith '.mamba'
   projects = '../examples/projects'
@@ -27,4 +51,8 @@ parity = ->
   folder 'tests/page-limit'
   folder 'tests'
 
+# Test · Strict fast and PEG output matches for server, build, client and tests
+# Register parity as the handler for “Strict fast and PEG output matches for server, build, client and
+# tests” so the runner waits for its result and reports failures under this case.
+# Example    mamba --strict tests/parity.mamba
 test 'Strict fast and PEG output matches for server, build, client and tests', parity

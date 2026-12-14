@@ -1,3 +1,7 @@
+# Kofu · acceptance.mamba
+# Support 4.13 with the acceptance module.
+# Entry points and helpers    check
+
 grab assert from 'node:assert/strict'
 
 entry = """
@@ -6,11 +10,28 @@ grab Spellbook from './Spellbook'
 mount Spellbook, document.getElementById('root'), {apiBase: '', token: 'fixture', logout: -> location.reload()}
 """
 
+# Function · check
+# Drive the application workflow and verify the browser output after each interaction.
+# First step    see = (text) -> page.getByText(text, {exact: yes}).waitFor()
+# Example    waitForIt check page
 check = (page, url, lab) ->
+  # Function · see
+  # Wait for the expected text to appear after the action, allowing time for asynchronous rendering.
+  # Example    see 'Alarm · abjuration · level 1'
   see = (text) -> page.getByText(text, {exact: yes}).waitFor()
+  # Function · click
+  # Activate the control by its accessible role and name so the test also checks how users find it.
+  # Example    click 'Inscribe'
   click = (name) -> page.getByRole('button', {name, exact: yes}).click()
+  # Function · fill
+  # Locate a form control through its visible label so the workflow depends on correctly associated fields.
+  # Example    fill 'Spell name', 'Blur'
   fill = (title, text) -> page.getByLabel(title, {exact: yes}).fill text
   records = [{_id: 'a', name: 'Alarm', school: 'abjuration', level: 1}]
+  # Function · routeSpells
+  # Exercise the request path for route Spells and expose its result to check.
+  # In the body    route.fulfill {status: 201, json: Object.assign({_id: 'b'}, data)}
+  # Example    routeSpells route
   routeSpells = (route) ->
     req = route.request()
     if req.method() is 'GET'

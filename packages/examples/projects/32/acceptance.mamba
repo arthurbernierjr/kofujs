@@ -1,0 +1,17 @@
+# Kofu · acceptance.mamba
+# Exercise Photo carousel in a real browser. The project runner passes an open page to check and awaits
+# its assertions.
+# Entry points and helpers    check
+
+grab {exercise, finish} from '../check-lab'
+
+# Function · check
+# Drive the Photo carousel workflow and verify the browser output after each interaction.
+# In the body    waitForIt finish page
+# Example    waitForIt check page
+check = (page) ->
+  waitForIt exercise page, 'Move cover to end', '2 Sun · 1 Sea'
+  waitForIt exercise page, 'Move cover to end', '1 Sea · 2 Sun'
+  waitForIt finish page
+
+share {check}

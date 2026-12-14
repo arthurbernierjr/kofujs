@@ -1,3 +1,7 @@
+# Kofu · main.mamba
+# Build the Kofu documentation main module for the preview site.
+# Entry points and helpers    read, escapeText, publishPage, build, preview
+
 grab {rmSync, mkdirSync, copyFileSync, readFileSync, writeFileSync} from 'node:fs'
 grab path from 'node:path'
 grab express from 'express'
@@ -5,9 +9,19 @@ grab {render} from '@kofu/core/render'
 grab {pages, Docs} from './app/Site'
 
 output = path.join __dirname, 'site'
+# Function · read
+# Read the file synchronously so main checks the stored contents before the fixture is removed.
+# Example    read("app/#{widget}.mamba").trim().replaceAll '@kofu/', 'kofujs/'
 read = (file) -> readFileSync file, 'utf8'
+# Function · escapeText
+# Escape text.
+# Example    escapeText title
 escapeText = (text) -> text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;')
 
+# Function · publishPage
+# Render the selected documentation page and write its static output for hosting.
+# In the body    writeFileSync path.join(folder, 'index.html'), html
+# Example    publishPage page, index, snippets
 publishPage = (item, index, snippets) ->
   [url, heading, summary] = item
   title = if index then "#{heading} · Kofu" otherwise 'Kofu — Full-stack apps in MambaScript'
@@ -29,9 +43,16 @@ publishPage = (item, index, snippets) ->
   mkdirSync folder, {recursive: yes}
   writeFileSync path.join(folder, 'index.html'), html
 
+# Function · build
+# Assemble the documentation pages and browser assets into a deployable site.
+# In the body    present "Exported #{pages.length} pages to dist/site."
+# Example    build()
 build = ->
   rmSync output, {force: yes, recursive: yes}
   mkdirSync output, {recursive: yes}
+  # Function · copy
+  # In build, copy evaluates copyFileSync source, path.join(output, name).
+  # Example    copy "assets/#{file}", file
   copy = (source, name) -> copyFileSync source, path.join(output, name)
   copy "assets/#{file}", file forEvery file in ['k.svg', 'stack.svg']
   copy "dist/public/#{file}", file forEvery file in ['client.css', 'client.js']
@@ -41,14 +62,27 @@ build = ->
   snippets = {}
   forEvery widget in ['Counter', 'Toggle', 'List']
     snippets[widget] = read("app/#{widget}.mamba").trim().replaceAll '@kofu/', 'kofujs/'
+  # Function · each
+  # In build, each evaluates publishPage page, index, snippets.
+  # Example    each page, index
   each = (page, index) -> publishPage page, index, snippets
   pages.forEach each
   present "Exported #{pages.length} pages to dist/site."
 
+# Function · preview
+# Serve generated files locally and return a real 404 for missing pages during preview.
+# First step    app = express()
+# Example    preview()
 preview = ->
   app = express()
   app.use express.static output
+  # Callback · app.use
+  # In preview, the callback evaluates res.status(404).send 'Page not found'.
+  # Example    res.status(404).send 'Page not found'
   app.use (req, res) -> res.status(404).send 'Page not found'
+  # Function · ready
+  # Work with local state in preview.
+  # Example    ready()
   ready = -> present "http://localhost:#{server.address().port}/"
   server = app.listen Number(process.env.PORT or 0), '127.0.0.1', ready
 

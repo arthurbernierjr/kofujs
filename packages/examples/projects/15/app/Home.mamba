@@ -1,3 +1,8 @@
+# Kofu · Home.mamba
+# Render the Snippet manager project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+# Entry points and helpers    blank
+
 grab {main, section, div, form, p, h1, h2, button, span, pre} from 'kofujs/view'
 grab {Studio, toggle} from './studio'
 
@@ -7,26 +12,54 @@ samples = [
   {id: 'c', title: 'Work queue', tags: ['loops', 'data'], source: "drain = (queue) ->\n  while queue.length\n    present queue.shift()"}
 ]
 
+# Function · blank
+# Use {title: '', tags: '', source: '', editing: '', selected: [], search: '', notice: ''} to compute
+# the value needed by Home.
+# Example    blank()
 blank = -> {title: '', tags: '', source: '', editing: '', selected: [], search: '', notice: ''}
 
+# Blueprint · Home
+# Render the Snippet manager project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+# Methods    state, komponentDidMount, save, copy, card, tag
+# Example    make Home
 blueprint Home inheritsFrom Studio
+  # Method · Home.state
+  # In Home, Home.state evaluates Object.assign blank(), {items: samples}.
+  # Example    @state()
   state: -> Object.assign blank(), {items: samples}
+  # Method · Home.komponentDidMount
+  # Start @komponentDidMount() after the page has mounted so its browser dependencies are available.
+  # Example    @komponentDidMount()
   komponentDidMount: -> @setState items: @restore 'snippets', samples
 
+  # Method · Home.save
+  # Cancel the browser’s default action so the application can handle this interaction without navigating away.
+  # Example    @save event
   save: (event) =>
     event.preventDefault()
     title = @state.title.trim()
     source = @state.source
+    # Function · normalize
+    # In Home.save, normalize evaluates word.trim().toLowerCase().
+    # Example    normalize word
     normalize = (word) -> word.trim().toLowerCase()
     tags = _.uniq _.filter(_.map(@state.tags.split(','), normalize), Boolean)
     unless title and tags.length and source.trim()
       return @setState notice: 'Add a title, a tag and code.'
     id = @state.editing or crypto.randomUUID()
+    # Function · keep
+    # Evaluate row.id isnt id as the selection condition used by Home.save.
+    # Example    keep row
     keep = (row) -> row.id isnt id
     items = [{id, title, tags, source}].concat _.filter(@state.items, keep)
     if @persist 'snippets', items
       @setState Object.assign blank(), {items, notice: 'Snippet saved'}
 
+  # Method · Home.copy
+  # Write the selected snippet's source to the clipboard and handle a rejected copy request.
+  # In the body    @setState notice: 'Clipboard blocked. Select the code and copy it manually.'
+  # Example    @copy item
   copy: (item) =>
     attempt
       waitForIt navigator.clipboard.writeText item.source
@@ -34,52 +67,133 @@ blueprint Home inheritsFrom Studio
     onFail error
       @setState notice: 'Clipboard blocked. Select the code and copy it manually.'
 
+  # Method · Home.card
+  # Apply the Home card transition through the component's state API so the next presentation sees the
+  # updated values.
+  # In the body    button {onclick: remove}, 'Delete'
+  # Example    @card item
   card: (item) =>
+    # Function · edit
+    # Work with local state in Home.card.
+    # Example    edit()
     edit = => @setState {editing: item.id, title: item.title, tags: item.tags.join(', '), source: item.source}
+    # Function · remove
+    # Filter the chosen snippet out of the saved collection by ID.
+    # In the body    @setState Object.assign blank(), {items: rows, notice: 'Removed'}
+    # Example    remove()
     remove = =>
+      # Callback · _.filter
+      # Evaluate row.id isnt item.id as the selection condition used by remove.
+      # Example    row.id isnt item.id
       rows = _.filter @state.items, (row) -> row.id isnt item.id
       if @persist 'snippets', rows
         @setState Object.assign blank(), {items: rows, notice: 'Removed'}
+    # Function · copy
+    # In Home.card, copy evaluates @copy item.
+    # Example    @copy item
     copy = => @copy item
+    # Callback · section
+    # Build the view around “Copy code” inside Home.card and keep its nested content in render order.
+    # In the body    button {onclick: remove}, 'Delete'
+    # Example    section {key: item.id}, -> …
     section {key: item.id}, ->
+      # Callback · div
+      # Group the h2, span, item.tags.join view calls under copy so Kofu attaches their output to the
+      # same parent.
+      # In the body    span '.eyebrow', item.tags.join ' / '
+      # Example    div '.bar', -> …
       div '.bar', ->
         h2 item.title
         span '.eyebrow', item.tags.join ' / '
       pre item.source
+      # Callback · div
+      # Build the view around “Copy code” inside copy and keep its nested content in render order.
+      # In the body    button {onclick: remove}, 'Delete'
+      # Example    div '.row', -> …
       div '.row', ->
         button '.primary', {onclick: copy}, 'Copy code'
         button {onclick: edit}, 'Edit'
         button {onclick: remove}, 'Delete'
 
+  # Method · Home.tag
+  # Apply the Home tag transition through the component's state API so the next presentation sees the
+  # updated values.
+  # In the body    button {key: name, onclick: flip, 'aria-pressed': selected.includes(name)}, name
+  # Example    @tag name
   tag: (name) =>
     selected = @state.selected
+    # Function · flip
+    # Schedule the state change for flip through Kofu so the component refreshes after the interaction.
+    # Example    flip()
     flip = => @setState selected: toggle selected, name
     button {key: name, onclick: flip, 'aria-pressed': selected.includes(name)}, name
 
+  # Method · Home.present
+  # Describe the Home view for Kofu. Rendering collects its child nodes and reactive reads.
+  # In the body    @card item forEvery item in results
+  # Example    @present()
   present: ->
     items = @state.items
     names = _.uniq _.flatten _.pluck(items, 'tags')
     term = @state.search.trim().toLowerCase()
+    # Function · matches
+    # Test the row's tags against the current selection to decide whether the snippet stays visible.
+    # First step    includes = (name) -> row.tags.includes name
+    # Example    matches row
     matches = (row) =>
+      # Function · includes
+      # In matches, includes evaluates row.tags.includes name.
+      # Example    selected.includes(name)
       includes = (name) -> row.tags.includes name
       @state.selected.every(includes) and (row.title + ' ' + row.source).toLowerCase().includes(term)
     results = _.filter items, matches
+    # Function · cancel
+    # Schedule the state change for cancel through Kofu so the component refreshes after the
+    # interaction.
+    # Example    cancel()
     cancel = => @setState blank()
+    # Callback · main
+    # Build the view around “Snippet manager” inside Home.present and keep its nested content in render
+    # order.
+    # In the body    @card item forEvery item in results
+    # Example    main => …
     main =>
       @brand "Snippet manager", "15"
       h1 'Code shelf'
+      # Callback · div
+      # Build the view around “Edit snippet” inside cancel and keep its nested content in render order.
+      # In the body    @card item forEvery item in results
+      # Example    div '.split', => …
       div '.split', =>
+        # Callback · form
+        # Build the view around “Edit snippet” inside cancel and keep its nested content in render
+        # order.
+        # In the body    button {type: 'button', onclick: cancel}, 'Cancel'
+        # Example    form {onsubmit: @save}, => …
         form {onsubmit: @save}, =>
           h2 if @state.editing then 'Edit snippet' otherwise 'New snippet'
           @field 'title', 'Title', {placeholder: 'Name this snippet'}
           @field 'tags', 'Tags', {placeholder: 'mamba, data'}
           @field 'source', 'Code', {rows: 7, spellcheck: 'false'}
+          # Callback · div
+          # Build the view around “Save snippet” inside cancel and keep its nested content in render
+          # order.
+          # In the body    button {type: 'button', onclick: cancel}, 'Cancel'
+          # Example    div '.row', => …
           div '.row', =>
             button '.primary', {type: 'submit'}, 'Save snippet'
             if @state.editing
               button {type: 'button', onclick: cancel}, 'Cancel'
+        # Callback · div
+        # Build the view around “Search library” inside cancel and keep its nested content in render
+        # order.
+        # In the body    @card item forEvery item in results
+        # Example    div => …
         div =>
           @field 'search', 'Search library', {placeholder: 'Search titles and code'}
+          # Callback · div
+          # In cancel, the callback evaluates @tag name forEvery name in names.
+          # Example    @tag name forEvery name in names
           div '.row', => @tag name forEvery name in names
           @notice()
           if results.length is 0

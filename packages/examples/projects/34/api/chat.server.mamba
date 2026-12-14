@@ -1,7 +1,14 @@
+# Kofu · chat.server.mamba
+# Support the Live chat project through its chat.server module.
+
 grab {serverFn, problem} from 'kofujs/server'
 grab {append} from '../shared/channel'
 grab {randomUUID} from 'node:crypto'
 names = make Map()
+# Callback · serverFn
+# Validate the chat text before associating the message with the current guest.
+# In the body    append names.get(context.viewer), text.trim()
+# Example    send = serverFn (text, context) -> …
 send = serverFn (text, context) ->
   unless typeof text is 'string' and text.trim() and text.length <= 300
     panic problem 400, 'Invalid message.'

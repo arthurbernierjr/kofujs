@@ -7,7 +7,7 @@
   "dependencies": {
     "mambascript": "2.0.1"
   },
-  "version": "2.0.0-alpha.1",
+  "version": "2.0.2-candidate-1",
   "license": "MIT",
   "engines": {
     "node": ">=22.15"

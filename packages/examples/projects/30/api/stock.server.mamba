@@ -1,6 +1,16 @@
+# Kofu · stock.server.mamba
+# Support the Inventory project through its stock.server module.
+
 grab {serverFn, problem} from 'kofujs/server'
 stock = {balance: 12, log: []}
+# Callback · serverFn
+# In stock server, the callback evaluates stock.
+# Example    stock
 readStock = serverFn -> stock
+# Callback · serverFn
+# Validate the stock adjustment as a safe integer before updating inventory.
+# Condition    unless Number.isSafeInteger(delta) and delta and Math.abs(delta) <= 99999
+# Example    change = serverFn (delta) -> …
 change = serverFn (delta) ->
   unless Number.isSafeInteger(delta) and delta and Math.abs(delta) <= 99999
     panic problem 400, 'Invalid quantity'

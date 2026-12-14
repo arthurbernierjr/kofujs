@@ -1,0 +1,41 @@
+# Kofu · Home.mamba
+# Render the Quiz buzzer project. The route provides props to Home and Kofu binds the same view in the
+# browser.
+
+grab {Lab} from './Lab'
+
+# Blueprint · Home
+# Render the Quiz buzzer project. The route provides props to Home and Kofu binds the same view in the
+# browser.
+# Methods    initial, summary, change
+# Example    make Home
+blueprint Home inheritsFrom Lab
+  number: '24'
+  title: 'Quiz buzzer'
+  controls: ['Ari answers', 'Close round', 'Jo answers']
+  storage: 'memory'
+  # Method · Home.initial
+  # Create fresh state for this instance so a later mount starts with its own initial values.
+  # Example    @initial()
+  initial: -> {closed: no, players: []}
+  # Method · Home.summary
+  # In Home, Home.summary evaluates s.players.join(", ") or "Waiting".
+  # Example    @summary s
+  summary: (s) -> s.players.join(", ") or "Waiting"
+
+  # Method · Home.change
+  # Handle Ari answers, Close round, Jo answers against the current closed, players state before the
+  # page renders its next summary.
+  # Condition    unless s.closed then s.players = _.uniq s.players.concat(["Ari"])
+  # Example    @change s, action
+  change: (s, action :: String) ->
+    consider action
+      when 'Ari answers'
+        unless s.closed then s.players = _.uniq s.players.concat(["Ari"])
+      when 'Close round'
+        s.closed = yes
+      when 'Jo answers'
+        unless s.closed then s.players = _.uniq s.players.concat(["Jo"])
+    s
+
+share {Home}

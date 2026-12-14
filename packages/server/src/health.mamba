@@ -1,32 +1,61 @@
+# Kofu · health.mamba
+# Report liveness and readiness independently. Share a pending readiness probe and bound the wait for a
+# result.
+# Entry points and helpers    health
+
 # Health is opt-in. Only the probe's boolean result can reach the wire.
 # Keep a single dependency check in flight, even if a slow adapter ignores abort.
+# Function · health
+# Register independent liveness and readiness probes. Reject invalid deadlines at startup.
+# Example    health router, ready, timeout
 health = (router, ready, timeout = 1000) ->
   unless typeof ready is 'function' and Number.isSafeInteger(timeout) and timeout > 0 and timeout <= 30000
     panic make TypeError 'Supply a readiness function and a deadline of 1 to 30000 ms.'
   pending = nothing
+  # Function · check
+  # Start one readiness probe and race it against its deadline. Concurrent callers reuse the pending
+  # promise.
+  # Example    check()
   check = ->
     controller = make AbortController()
     expiry = Promise.withResolvers()
+    # Function · expire
+    # Resolve a timed-out probe as unavailable and signal cancellation to the adapter.
+    # Example    expire()
     expire = ->
       expiry.resolve no
       controller.abort()
     timer = setTimeout expire, timeout
+    # Function · probe
+    # Turn synchronous throws and rejected readiness checks into an unavailable result. Always clear the
+    # timer and pending slot.
+    # Example    probe()
     probe = ->
       attempt
-        (waitForIt ready controller.signal) is yes
+        healthy = (waitForIt ready controller.signal) is yes
       onFail error
-        no
+        healthy = no
       regardless
         clearTimeout timer
         pending = nothing
+      healthy
     # Defer invocation so even synchronous failures clear the assigned promise.
     Promise.race [Promise.resolve().then(probe), expiry.promise]
+  # Function · answer
+  # Write a cache-disabled health response with a boolean body and a 200 or 503 status.
+  # Example    answer response, yes
   answer = (response, ok) ->
     response.set 'Cache-Control', 'no-store'
     response.set 'X-Content-Type-Options', 'nosniff'
     status = if ok then 200 otherwise 503
     response.status(status).json {ok}
+  # Function · live
+  # Answer the liveness check independently of application data loading.
+  # Example    live request, response
   live = (request, response) -> answer response, yes
+  # Function · available
+  # Reuse the active probe so concurrent health requests cannot flood the backing service.
+  # Example    available request, response
   available = (request, response) ->
     pending or= check()
     ok = waitForIt pending

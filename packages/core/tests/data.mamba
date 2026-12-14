@@ -1,11 +1,22 @@
+# Kofu · data.mamba
+# Kofu core tests for data.
+# Entry points and helpers    subscriptions, dispatch, validation, membership, atomic, failedGenesis
+
 grab {test} from 'node:test'
 grab assert from 'node:assert/strict'
 grab {Events, Model, Collection, Komponent, createKomponent} from '@kofu/core'
 
+# Function · subscriptions
+# Collect the values in calls in encounter order so data can inspect the full sequence.
+# First step    source = make Events()
+# Example    subscriptions()
 subscriptions = ->
   source = make Events()
   owner = make Events()
   calls = []
+  # Function · receive
+  # Record the observed value in call order so the test can detect extra or missing calls.
+  # Example    receive value
   receive = (value) -> calls.push [@, value]
   owner.listenTo source, 'add change remove', receive
   owner.listenTo source, 'change', receive
@@ -19,15 +30,33 @@ subscriptions = ->
   assert.equal source.listenerCount('remove'), 0
   assert.equal source.listenerCount('add'), 0
 
+# Function · dispatch
+# Collect the values in calls in encounter order so data can inspect the full sequence.
+# First step    events = make Events()
+# Example    dispatch()
 dispatch = ->
   events = make Events()
   calls = []
+  # Function · late
+  # Record the observed value in call order so the test can detect extra or missing calls.
+  # Example    late()
   late = -> calls.push 'late'
+  # Function · removed
+  # Record the observed value in call order so the test can detect extra or missing calls.
+  # Example    removed()
   removed = -> calls.push 'removed'
+  # Function · first
+  # Collect the values in calls in encounter order so dispatch can inspect the full sequence.
+  # In the body    events.on 'tick', late
+  # Example    first()
   first = ->
     calls.push 'first'
     events.off 'tick', removed
     events.on 'tick', late
+  # Function · repeat
+  # Collect the values in calls in encounter order so dispatch can inspect the full sequence.
+  # In the body    events.trigger 'tick'
+  # Example    repeat()
   repeat = ->
     calls.push 'once'
     events.trigger 'tick'
@@ -39,24 +68,53 @@ dispatch = ->
   events.off()
   assert.equal events.listenerCount('tick'), 0
 
+# Blueprint · Task
+# Define Task for the surrounding test fixture.
+# Methods    defaults, validate
+# Example    make Task
 blueprint Task inheritsFrom Model
+  # Method · Task.defaults
+  # In Task, Task.defaults evaluates {done: no, revision: 1}.
+  # Example    @defaults()
   defaults: -> {done: no, revision: 1}
+  # Method · Task.validate
+  # Check attrs.title and attrs.revision > 0 before continuing in Task.
+  # In the body    'Invalid task.'
+  # Example    @validate attrs
   validate: (attrs) ->
     unless attrs.title and attrs.revision > 0
       'Invalid task.'
 
+# Blueprint · Tasks
+# Define Tasks for the surrounding test fixture.
+# Example    make Tasks
 blueprint Tasks inheritsFrom Collection
   model: Task
 
+# Function · validation
+# Collect the values in history in encounter order so data can inspect the full sequence.
+# First step    entry = make Task {id: 1, title: 'Draft'}
+# Example    validation()
 validation = ->
   entry = make Task {id: 1, title: 'Draft'}
   history = []
+  # Function · record
+  # Append the next entry to history in encounter order so validation can inspect what happened during
+  # the callback.
+  # Example    record item, current, previous
   record = (item, current, previous) -> history.push [previous, current, item.get('revision')]
   entry.on 'change:title', record
   entry.set {title: 'Saved', revision: 2}
   entry.set 'title', 'Saved'
+  # Function · bad
+  # In validation, bad evaluates entry.set {title: '', revision: 3}.
+  # Example    bad()
   bad = -> entry.set {title: '', revision: 3}
   assert.throws bad, /Invalid task/
+  # Function · newId
+  # New id.
+  # In the body    entry.set 'id', 5
+  # Example    newId()
   newId = -> entry.set 'id', 5
   assert.throws newId, /identifiers/
   assert.deepEqual history, [['Draft', 'Saved', 2]]
@@ -64,15 +122,28 @@ validation = ->
   exported.title = 'Different'
   assert.deepEqual entry.attributes, {id: 1, title: 'Saved', revision: 2, done: no}
 
+# Function · membership
+# Check collection membership after models are added and removed, including subsequent notifications.
+# First step    tasks = make Tasks [{id: 1, title: 'One'}]
+# Example    membership()
 membership = ->
   tasks = make Tasks [{id: 1, title: 'One'}]
   first = tasks.get 1
   assert.ok first areYouA Task
   log = []
+  # Function · logChange
+  # Record the observed value in call order so the test can detect extra or missing calls.
+  # Example    logChange item, keys
   logChange = (item, keys) -> log.push keys
   tasks.on 'change', logChange
   second = tasks.add {id: 0, title: 'Two'}, {at: 0}
+  # Callback · tasks.find
+  # Evaluate task is second as the selection condition used by membership.
+  # Example    task is second
   assert.equal tasks.find((task) -> task is second), second
+  # Callback · tasks.find
+  # Supply the fixed value no to isolate the behavior of membership from varying input.
+  # Example    no
   assert.equal tasks.find((task) -> no), nothing
   assert.equal tasks.at(0), second
   assert.equal tasks.length, 2
@@ -95,12 +166,29 @@ membership = ->
   assert.equal log.length, 1
   assert.equal tasks.at(0).get('title'), 'Fresh'
 
+# Function · atomic
+# Reject invalid replacements without changing either the ordered models or their lookup index.
+# First step    tasks = make Tasks [{id: 'a', title: 'Keep'}]
+# Example    atomic()
 atomic = ->
   tasks = make Tasks [{id: 'a', title: 'Keep'}]
   original = tasks.at 0
+  # Function · duplicate
+  # In atomic, duplicate evaluates tasks.reset [original, original].
+  # Example    duplicate()
   duplicate = -> tasks.reset [original, original]
+  # Function · invalid
+  # In atomic, invalid evaluates tasks.reset [{id: 'b', title: 'New'}, {id: 'c', title: ''}].
+  # Example    invalid()
   invalid = -> tasks.reset [{id: 'b', title: 'New'}, {id: 'c', title: ''}]
+  # Function · addAgain
+  # Add again.
+  # In the body    tasks.add original
+  # Example    addAgain()
   addAgain = -> tasks.add original
+  # Function · wrongIndex
+  # In atomic, wrongIndex evaluates tasks.add {id: 'b', title: 'New'}, {at: -1}.
+  # Example    wrongIndex()
   wrongIndex = -> tasks.add {id: 'b', title: 'New'}, {at: -1}
   assert.throws duplicate, /Duplicate/
   assert.throws invalid, /Invalid task/
@@ -110,20 +198,104 @@ atomic = ->
   assert.equal tasks.length, 1
   assert.equal original.listenerCount('change'), 1
 
+# Blueprint · Broken
+# Define Broken for the surrounding test fixture.
+# Methods    komponentGenesis
+# Example    make Broken
 blueprint Broken inheritsFrom Komponent
+  # Method · Broken.komponentGenesis
+  # Raise an error during component creation to exercise cleanup of a partially initialized instance.
+  # First step    @listenTo @props.source, 'change', @rePresent
+  # Example    @komponentGenesis()
   komponentGenesis: ->
     @listenTo @props.source, 'change', @rePresent
     panic 'Genesis failed'
 
+# Function · failedGenesis
+# Check that failed initialization releases the component and any subscriptions it created.
+# First step    source = make Events()
+# Example    failedGenesis()
 failedGenesis = ->
   source = make Events()
+  # Function · construct
+  # In failedGenesis, construct evaluates createKomponent Broken, {source}.
+  # Example    construct()
   construct = -> createKomponent Broken, {source}
   assert.throws construct, /Genesis failed/
   assert.equal source.listenerCount('change'), 0
 
+# Test · Owner binding, duplicate registration, selective removal and cleanup
+# Register subscriptions as the handler for “Owner binding, duplicate registration, selective removal
+# and cleanup” so the runner waits for its result and reports failures under this case.
+# Example    mamba --strict tests/data.mamba
 test 'Owner binding, duplicate registration, selective removal and cleanup', subscriptions
+# Test · One-shot callbacks and changes to listeners during nested dispatch
+# Register dispatch as the handler for “One-shot callbacks and changes to listeners during nested
+# dispatch” so the runner waits for its result and reports failures under this case.
+# Example    mamba --strict tests/data.mamba
 test 'One-shot callbacks and changes to listeners during nested dispatch', dispatch
+# Test · Validated shallow changes commit before notification and reject invalid writes
+# Register validation as the handler for “Validated shallow changes commit before notification and
+# reject invalid writes” so the runner waits for its result and reports failures under this case.
+# Example    mamba --strict tests/data.mamba
 test 'Validated shallow changes commit before notification and reject invalid writes', validation
+# Test · Collection forwards once, honors insertion order and disconnects removed models
+# Register membership as the handler for “Collection forwards once, honors insertion order and
+# disconnects removed models” so the runner waits for its result and reports failures under this case.
+# Example    mamba --strict tests/data.mamba
 test 'Collection forwards once, honors insertion order and disconnects removed models', membership
+# Test · Invalid reset or insertion leaves the existing index and listeners intact
+# Register atomic as the handler for “Invalid reset or insertion leaves the existing index and
+# listeners intact” so the runner waits for its result and reports failures under this case.
+# Example    mamba --strict tests/data.mamba
 test 'Invalid reset or insertion leaves the existing index and listeners intact', atomic
+# Test · Failed Genesis does not leak subscriptions
+# Register failedGenesis as the handler for “Failed Genesis does not leak subscriptions” so the runner
+# waits for its result and reports failures under this case.
+# Example    mamba --strict tests/data.mamba
 test 'Failed Genesis does not leak subscriptions', failedGenesis
+
+# Test · Stable ties, custom sort, lookup and snapshots stay consistent through a stale fetch
+# Setup    records = make Collection()
+# Example    assert.deepEqual ids(), [3, 1, 2]
+test 'Stable ties, custom sort, lookup and snapshots stay consistent through a stale fetch', ->
+  records = make Collection()
+  records.comparator = 'rank'
+  records.reset [{id: 1, rank: 2}, {id: 2, rank: 2}, {id: 3, rank: 1}]
+  # Function · ids
+  # Extract model IDs in collection order for comparison after updates.
+  # Example    ids()
+  ids = -> records.map (entry) -> entry.get 'id'
+  assert.deepEqual ids(), [3, 1, 2]
+  # Function · records.comparator
+  # In Stable ties, custom sort, lookup and snapshots stay consistent through a stale fetch,
+  # records.comparator evaluates right.get('id') - left.get('id').
+  # Example    records.comparator left, right
+  records.comparator = (left, right) -> right.get('id') - left.get('id')
+  records.get(1).set 'rank', 3
+  assert.deepEqual ids(), [3, 2, 1]
+  # Callback · records.find
+  # In Stable ties, custom sort, lookup and snapshots stay consistent through a stale fetch, the
+  # callback evaluates entry.get('rank') is 2.
+  # Example    entry.get('rank') is 2
+  assert.equal records.find((entry) -> entry.get('rank') is 2), records.get(2)
+  # Callback · records.find
+  # Supply the fixed value no to isolate the behavior of Stable ties, custom sort, lookup and snapshots
+  # stay consistent through a stale fetch from varying input.
+  # Example    no
+  assert.equal records.find((entry) -> no), nothing
+  assert.deepEqual records.where({rank: 1, id: 3}), [records.get(3)]
+  snapshot = records.toJSON()
+  snapshot[0].rank = 100
+  assert.equal records.get(3).get('rank'), 1
+  pending = Promise.withResolvers()
+  # Function · records.sync
+  # In Stable ties, custom sort, lookup and snapshots stay consistent through a stale fetch,
+  # records.sync evaluates pending.promise.
+  # Example    records.sync()
+  records.sync = -> pending.promise
+  request = records.fetch()
+  records.add {id: 4, rank: 2}
+  pending.resolve [{id: 5, rank: 1}]
+  assert.equal waitForIt(request), records
+  assert.deepEqual ids(), [4, 3, 2, 1]

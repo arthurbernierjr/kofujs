@@ -1,3 +1,7 @@
+# Kofu · navigation.mamba
+# Kofu core tests for navigation.
+# Entry points and helpers    matching, navigation, races, stores, queries, writes
+
 grab assert from 'node:assert/strict'
 grab {test} from 'node:test'
 grab {setImmediate: settle, setTimeout: sleep} from 'node:timers/promises'
@@ -7,15 +11,39 @@ grab {Komponent, Link, Outlet, QueryClient, createStore, batch, derived, mount, 
 grab {render} from '@kofu/core/render'
 grab {div, span} from '@kofu/view'
 
+# Blueprint · Book
+# Define Book for the surrounding test fixture.
+# Methods    present
+# Example    make Book
 blueprint Book inheritsFrom Komponent
+  # Method · Book.present
+  # Describe the Book view for Kofu. Rendering collects its child nodes and reactive reads.
+  # In the body    span "#{@props.params.id} #{@props.data}"
+  # Example    @present()
   present: -> span "#{@props.params.id} #{@props.data}"
 
+# Blueprint · Frame
+# Define Frame for the surrounding test fixture.
+# Methods    present
+# Example    make Frame
 blueprint Frame inheritsFrom Komponent
+  # Method · Frame.present
+  # Describe the Frame view for Kofu. Rendering collects its child nodes and reactive reads.
+  # In the body    Outlet @props
+  # Example    @present()
   present: ->
+    # Callback · div
+    # Place the navigation link and the matched child outlet in the same parent layout.
+    # In the body    Outlet @props
+    # Example    div => …
     div =>
       Link @props.router, {name: 'book', params: {id: 7}, search: {page: 3}}, 'Read'
       Outlet @props
 
+# Function · matching
+# The matching step in navigation coordinates route, matcher and assert.equal.
+# First step    route 'books/new', Frame
+# Example    matching()
 matching = ->
   routes = [
     route '/', Frame, [
@@ -33,21 +61,46 @@ matching = ->
   assert.deepEqual hit.search, {free: yes, page: 2}
   assert.equal hit.chain.length, 2
   assert.equal lookup.href({name: 'word', params: {word: 'a b'}}), '/words/a%20b'
+  # Function · reject
+  # Require route lookup to throw on the supplied malformed path.
+  # Example    reject value
   reject = (path) -> assert.throws (-> lookup path), /Invalid/
   reject value forEvery value in ['/books/not-an-id', '/books/1?page=1&page=2', '/books/1?free=x', '/words/%2f', '/words/%zz', '//example.org/', '/nested/..//example.org/', '/_kofu/session']
+  # Function · duplicate
+  # In matching, duplicate evaluates matcher [route('/orders/:id', Book), route('/orders/:slug',
+  # Book)].
+  # Example    duplicate()
   duplicate = -> matcher [route('/orders/:id', Book), route('/orders/:slug', Book)]
   assert.throws duplicate, /Duplicate/
+  # Function · shadow
+  # In matching, shadow evaluates lookup.href {name: 'book', params: {id: 'new'}}.
+  # Example    shadow()
   shadow = -> lookup.href {name: 'book', params: {id: 'new'}}
   assert.throws shadow, /Invalid/
 
+# Function · navigation
+# Collect the values in calls in encounter order so navigation can inspect the full sequence.
+# In the body    window.close()
+# Example    navigation()
 navigation = ->
   calls = []
   allow = yes
+  # Function · guard
+  # Collect the values in calls in encounter order so navigation can inspect the full sequence.
+  # In the body    redirect '/login'
+  # Example    guard scope
   guard = (scope) ->
     calls.push 'check'
     unless allow
       redirect '/login'
+  # Function · parent
+  # Supply the fixed value 'Shelf' to isolate the behavior of navigation from varying input.
+  # Example    parent()
   parent = -> 'Shelf'
+  # Function · load
+  # Check the observed result of load with assert.equal before navigation continues.
+  # In the body    "Book #{input.search.page}"
+  # Example    load input, context, scope
   load = (input, context, scope) ->
     assert.equal scope.parent, 'Shelf'
     calls.push input.params.id
@@ -81,13 +134,27 @@ navigation = ->
   root.unmount()
   window.close()
 
+# Function · races
+# Control when races completes so navigation can observe the order of asynchronous work.
+# In the body    router.stop()
+# Example    races()
 races = ->
   hold = Promise.withResolvers()
+  # Function · slow
+  # In races, slow evaluates hold.promise.
+  # Example    slow()
   slow = -> hold.promise
+  # Function · broken
+  # Simulate a private failure to check the public error boundary.
+  # Example    broken()
   broken = -> panic 'Private details'
   routes = [route('/slow', Book, {loader: slow}), route('/fast', Book), route('/error', Book, {loader: broken})]
   router = make Router {routes, pendingDelay: 0}
   seen = []
+  # Function · router.display
+  # Append the next entry to seen in encounter order so races can inspect what happened during the
+  # callback.
+  # Example    router.display result
   router.display = (result) -> seen.push result.status
   pending = router.navigate '/slow'
   waitForIt sleep 10
@@ -103,20 +170,45 @@ races = ->
   assert.equal router.current.status, 404
   router.stop()
 
+# Function · stores
+# The stores step in navigation coordinates createStore, derived and total.subscribe.
+# In the body    dom.window.close()
+# Example    stores()
 stores = ->
   price = createStore 5
   count = createStore 2
+  # Callback · derived
+  # Evaluate the arithmetic expression x * y with the operands supplied by stores.
+  # Example    x * y
   total = derived [price, count], (x, y) -> x * y
   seen = []
+  # Callback · total.subscribe
+  # Append the next entry to seen in encounter order so stores can inspect what happened during the
+  # callback.
+  # Example    seen.push amount
   stop = total.subscribe (amount) -> seen.push amount
+  # Callback · batch
+  # Group writes and check that observers see the settled values after the batch.
+  # Example    batch -> …
   batch ->
     price.set 8
+    # Callback · count.set
+    # Evaluate the arithmetic expression n + 1 with the operands supplied by stores.
+    # Example    n + 1
     count.set (n) -> n + 1
   stop()
   count.set 5
   assert.deepEqual seen, [24]
   runs = 0
+  # Blueprint · Value
+  # Define Value for the surrounding test fixture.
+  # Methods    present
+  # Example    make Value
   blueprint Value inheritsFrom Komponent
+    # Method · Value.present
+    # Describe the Value view for Kofu. Rendering collects its child nodes and reactive reads.
+    # In the body    span if @props.show then total.get() otherwise 'hidden'
+    # Example    @present()
     present: ->
       runs += 1
       span if @props.show then total.get() otherwise 'hidden'
@@ -137,11 +229,22 @@ stores = ->
   root.unmount()
   dom.window.close()
 
+# Function · queries
+# Control when queries completes so navigation can observe the order of asynchronous work.
+# First step    now = 1
+# Example    queries()
 queries = ->
   now = 1
+  # Function · clock
+  # In queries, clock evaluates now.
+  # Example    clock()
   cache = make QueryClient {clock: -> now}
   gate = Promise.withResolvers()
   hits = 0
+  # Function · read
+  # Count pending reads and delay completion so simultaneous requests can be observed.
+  # In the body    gate.promise
+  # Example    read signal
   read = (signal) ->
     hits += 1
     gate.promise
@@ -160,6 +263,9 @@ queries = ->
   assert.equal restored.peek(key), 40
   assert.equal restored.peek('private'), missing
   now = 101
+  # Function · update
+  # Supply the fixed value 50 to isolate the behavior of queries from varying input.
+  # Example    root.update {show: no}
   update = -> 50
   stale = waitForIt cache.fetch key, update, {background: yes, staleTime: 30}
   assert.equal stale, 40
@@ -169,11 +275,21 @@ queries = ->
   assert.equal cache.peek(key), missing
   assert.equal cache.peek('private'), 'hidden'
 
+# Function · writes
+# The writes step in navigation coordinates cache.set, Promise.withResolvers and cache.mutate.
+# First step    cache = make QueryClient()
+# Example    writes()
 writes = ->
   cache = make QueryClient()
   cache.set 'qty', 1
   failure = Promise.withResolvers()
+  # Function · write
+  # In writes, write evaluates failure.promise.
+  # Example    write()
   write = -> failure.promise
+  # Function · optimistic
+  # Evaluate the arithmetic expression qty + 1 with the operands supplied by writes.
+  # Example    optimistic qty
   optimistic = (qty) -> qty + 1
   raising = cache.mutate 'qty', write, {optimistic}
   assert.equal cache.peek('qty'), 2
@@ -182,8 +298,14 @@ writes = ->
   waitForIt assert.rejects raising, /Sold out/
   assert.equal cache.peek('qty'), 1
   late = Promise.withResolvers()
+  # Callback · cache.fetch
+  # In writes, the callback evaluates late.promise.
+  # Example    late.promise
   request = cache.fetch 'qty', -> late.promise
   waitForIt settle()
+  # Function · save
+  # Supply the fixed value 4 to isolate the behavior of writes from varying input.
+  # Example    save()
   save = -> 4
   waitForIt cache.mutate 'qty', save
   late.resolve 2
@@ -192,15 +314,47 @@ writes = ->
   cache.clear()
   assert.equal cache.peek('qty'), missing
 
+# Test · Nested paths validate decoded parameters and typed search before loading
+# Register matching as the handler for “Nested paths validate decoded parameters and typed search
+# before loading” so the runner waits for its result and reports failures under this case.
+# Example    mamba --strict tests/navigation.mamba
 test 'Nested paths validate decoded parameters and typed search before loading', matching
+# Test · Named links preload once, rerun guards and keep the layout mounted
+# Register navigation as the handler for “Named links preload once, rerun guards and keep the layout
+# mounted” so the runner waits for its result and reports failures under this case.
+# Example    mamba --strict tests/navigation.mamba
 test 'Named links preload once, rerun guards and keep the layout mounted', navigation
+# Test · Pending, failed and stale navigation cannot overwrite a newer route
+# Register races as the handler for “Pending, failed and stale navigation cannot overwrite a newer
+# route” so the runner waits for its result and reports failures under this case.
+# Example    mamba --strict tests/navigation.mamba
 test 'Pending, failed and stale navigation cannot overwrite a newer route', races
+# Test · Derived values batch and components release inactive store reads
+# Register stores as the handler for “Derived values batch and components release inactive store reads”
+# so the runner waits for its result and reports failures under this case.
+# Example    mamba --strict tests/navigation.mamba
 test 'Derived values batch and components release inactive store reads', stores
+# Test · Queries coalesce, refresh, transfer explicitly and invalidate by prefix
+# Register queries as the handler for “Queries coalesce, refresh, transfer explicitly and invalidate by
+# prefix” so the runner waits for its result and reports failures under this case.
+# Example    mamba --strict tests/navigation.mamba
 test 'Queries coalesce, refresh, transfer explicitly and invalidate by prefix', queries
+# Test · Optimistic writes roll back and old reads cannot undo a committed write
+# Register writes as the handler for “Optimistic writes roll back and old reads cannot undo a committed
+# write” so the runner waits for its result and reports failures under this case.
+# Example    mamba --strict tests/navigation.mamba
 test 'Optimistic writes roll back and old reads cannot undo a committed write', writes
 
+# Function · transfer
+# The transfer step in navigation coordinates scope.store.set, scope.queries.set and route.
+# First step    calls = 0
+# Example    transfer()
 transfer = ->
   calls = 0
+  # Function · load
+  # Count loader calls and put the current viewer in the request's store to expose cross-request leaks.
+  # In the body    request.title
+  # Example    load input, request, scope
   load = (input, request, scope) ->
     calls += 1
     scope.store.set {viewer: request.viewer}
@@ -227,10 +381,19 @@ transfer = ->
   assert.equal fresh.values[0], 'fresh'
   assert.equal calls, 3
 
+# Function · cancelled
+# Control when cancelled completes so navigation can observe the order of asynchronous work.
+# First step    cache = make QueryClient()
+# Example    cancelled()
 cancelled = ->
   cache = make QueryClient()
   held = Promise.withResolvers()
   received = []
+  # Function · read
+  # Save the cancellation signal while holding the read open so the test can cancel it
+  # deterministically.
+  # In the body    held.promise
+  # Example    read signal
   read = (signal) ->
     received.push signal
     held.promise
@@ -241,8 +404,42 @@ cancelled = ->
   waitForIt assert.rejects pending, {name: 'AbortError'}
   assert.ok received[0].aborted
   assert.equal cache.peek(['book', 3]), missing
+  # Callback · assert.throws
+  # Handle assert.throws inside cancelled.
+  # Example    assert.throws (-> cache.hydrate [[['first'], 1, 0], [[], 2, -1]]), /age/
   assert.throws (-> cache.hydrate [[['first'], 1, 0], [[], 2, -1]]), /age/
   assert.equal cache.peek('first'), missing
 
+# Test · SSR separates request data and restores only explicitly transferred query values
+# Run transfer with the test runner. Use the named test handler to exercise the complete workflow.
+# Example    mamba --strict tests/navigation.mamba
 test 'SSR separates request data and restores only explicitly transferred query values', transfer
+# Test · Invalidation aborts the read and rejects a late response even if the loader ignores cancellation
+# Register cancelled as the handler for “Invalidation aborts the read and rejects a late response even
+# if the loader ignores cancellation” so the runner waits for its result and reports failures under
+# this case.
+# Example    mamba --strict tests/navigation.mamba
 test 'Invalidation aborts the read and rejects a late response even if the loader ignores cancellation', cancelled
+
+# Test · Custom route converters preserve zero and normalize missing or rejected input
+# Setup    if raw is 'none'
+# Example    assert.deepEqual lookup('/id/0').params, {id: 0}
+test 'Custom route converters preserve zero and normalize missing or rejected input', ->
+  # Function · convert
+  # Model missing, malformed and valid route inputs separately to check the router's conversion policy.
+  # In the body    Number raw
+  # Example    convert raw
+  convert = (raw) ->
+    if raw is 'none'
+      return nothing
+    if raw is 'bad'
+      panic 'fixture conversion failed'
+    Number raw
+  lookup = matcher [route('/id/:id', Book, {params: {id: convert}})]
+  assert.deepEqual lookup('/id/0').params, {id: 0}
+  # Function · invalid
+  # Assert that the lookup rejects an invalid route path.
+  # Example    invalid '/id/none'
+  invalid = (path) -> assert.throws (-> lookup path), {status: 400, message: 'Invalid route parameters.'}
+  invalid '/id/none'
+  invalid '/id/bad'

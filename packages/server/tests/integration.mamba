@@ -1,3 +1,7 @@
+# Kofu · integration.mamba
+# Kofu server tests for integration.
+# Entry points and helpers    withDatabase, exerciseHttp, changeElsewhere, exerciseBrowser, httpTest, browserTest
+
 grab {test} from 'node:test'
 grab assert from 'node:assert/strict'
 grab {randomUUID} from 'node:crypto'
@@ -13,6 +17,10 @@ unless uri
 load 'tests/todos.mamba'
 {Todos} = load 'database/Todos.mamba'
 
+# Function · withDatabase
+# Provide the test with a live database connection and release it when the workflow finishes.
+# In the body    waitForIt client.close()
+# Example    withDatabase exerciseHttp
 withDatabase = (exercise) ->
   client = make MongoClient uri, {serverSelectionTimeoutMS: 4000}
   waitForIt client.connect()
@@ -31,6 +39,10 @@ withDatabase = (exercise) ->
     regardless
       waitForIt client.close()
 
+# Function · exerciseHttp
+# Exercise the service in two independent sessions and check the resulting database rows.
+# First step    first = waitForIt session service.origin
+# Example    exerciseHttp service, rows
 exerciseHttp = (service, rows) ->
   first = waitForIt session service.origin
   second = waitForIt session service.origin
@@ -52,8 +64,14 @@ exerciseHttp = (service, rows) ->
   invalid = {id: item.id, revision: 1, done: 'yes'}
   assert.equal (waitForIt first.call 'todos.setDone', invalid).status, 400
 
+  # Function · change
+  # In exerciseHttp, change evaluates first.call 'todos.renameTodo', {id: item.id, revision: 1, title}.
+  # Example    change('One')
   change = (title) -> first.call 'todos.renameTodo', {id: item.id, revision: 1, title}
   race = waitForIt Promise.all [change('One'), change('Two')]
+  # Function · status
+  # In exerciseHttp, status evaluates reply.status.
+  # Example    status reply
   status = (reply) -> reply.status
   assert.deepEqual race.map(status).sort(), [200, 409]
   stale = waitForIt first.call 'todos.removeTodo', item
@@ -67,11 +85,25 @@ exerciseHttp = (service, rows) ->
   assert.equal deleted.data.data, yes
   assert.equal (waitForIt rows.countDocuments()), 0
 
+# Function · changeElsewhere
+# In integration, changeElsewhere evaluates window.changeElsewhere().
+# Example    window.changeElsewhere()
 changeElsewhere = -> window.changeElsewhere()
 
+# Function · exerciseBrowser
+# Serve the bundled client against the test service and verify browser operations in the collection.
+# In the body    waitForIt browser.close()
+# Example    exerciseBrowser service, rows
 exerciseBrowser = (service, rows) ->
   script = waitForIt bundle()
+  # Function · shell
+  # Use res.type('html').send '<!doctype html><body><script src="/client.js"></script></body>' to compute
+  # the value needed by exerciseBrowser.
+  # Example    shell req, res
   shell = (req, res) -> res.type('html').send '<!doctype html><body><script src="/client.js"></script></body>'
+  # Function · clientScript
+  # In exerciseBrowser, clientScript evaluates res.type('js').send script.
+  # Example    clientScript req, res
   clientScript = (req, res) -> res.type('js').send script
   service.app.get '/', shell
   service.app.get '/client.js', clientScript
@@ -80,14 +112,27 @@ exerciseBrowser = (service, rows) ->
     page = waitForIt browser.newPage()
     errors = []
     calls = []
+    # Function · logError
+    # Retain the failure for the final assertion, even if it occurs before the browser finishes the workflow.
+    # Example    logError error
     logError = (error) -> errors.push error.message
+    # Function · record
+    # Track the browser's action requests in order without counting reads of static assets.
+    # In the body    calls.push request.url().split('/').pop()
+    # Example    record request
     record = (request) ->
       if request.method() is 'POST'
         calls.push request.url().split('/').pop()
     page.on 'pageerror', logError
     page.on 'request', record
     page.setDefaultTimeout 5000
+    # Function · see
+    # Wait for the expected text to appear after the action, allowing time for asynchronous rendering.
+    # Example    see '0 of 0 done'
     see = (text) -> page.getByText(text, {exact: yes}).waitFor()
+    # Function · click
+    # Activate the control by its accessible role and name so the test also checks how users find it.
+    # Example    click 'Edit Read'
     click = (name) -> page.getByRole('button', {name, exact: yes}).click()
     waitForIt page.goto service.origin
     waitForIt see '0 of 0 done'
@@ -120,7 +165,21 @@ exerciseBrowser = (service, rows) ->
   regardless
     waitForIt browser.close()
 
+# Function · httpTest
+# In integration, httpTest evaluates withDatabase exerciseHttp.
+# Example    httpTest()
 httpTest = -> withDatabase exerciseHttp
+# Function · browserTest
+# In integration, browserTest evaluates withDatabase exerciseBrowser.
+# Example    browserTest()
 browserTest = -> withDatabase exerciseBrowser
+# Test · Real HTTP and MongoDB isolate viewers and reject concurrent stale writes
+# Register httpTest as the handler for “Real HTTP and MongoDB isolate viewers and reject concurrent
+# stale writes” so the runner waits for its result and reports failures under this case.
+# Example    mamba --strict tests/integration.mamba
 test 'Real HTTP and MongoDB isolate viewers and reject concurrent stale writes', httpTest
+# Test · Generated clients persist TodoPage changes and recover from conflict without replay
+# Register browserTest as the handler for “Generated clients persist TodoPage changes and recover from
+# conflict without replay” so the runner waits for its result and reports failures under this case.
+# Example    mamba --strict tests/integration.mamba
 test 'Generated clients persist TodoPage changes and recover from conflict without replay', browserTest

@@ -1,0 +1,38 @@
+# Kofu · Home.mamba
+# Render the Podcast chapters project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+
+grab {Lab} from './Lab'
+
+# Blueprint · Home
+# Render the Podcast chapters project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+# Methods    initial, summary, change
+# Example    make Home
+blueprint Home inheritsFrom Lab
+  number: '78'
+  title: 'Podcast chapters'
+  controls: ['Jump to interview', 'Advance']
+  storage: 'url'
+  # Method · Home.initial
+  # Create fresh state for this instance so a later mount starts with its own initial values.
+  # Example    @initial()
+  initial: -> {position: 0}
+  # Method · Home.summary
+  # Use (if s.position < 90 then "Intro" otherwise "Interview") + " · " + s.position + " sec" to compute
+  # the value needed by Home.
+  # Example    @summary s
+  summary: (s) -> (if s.position < 90 then "Intro" otherwise "Interview") + " · " + s.position + " sec"
+
+  # Method · Home.change
+  # Move to a named segment of the recording using its time offset.
+  # Example    @change s, action
+  change: (s, action :: String) ->
+    consider action
+      when 'Jump to interview'
+        s.position = 90
+      when 'Advance'
+        s.position += 15
+    s
+
+share {Home}

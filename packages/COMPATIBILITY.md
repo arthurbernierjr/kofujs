@@ -40,7 +40,9 @@ The [course](https://mambascript.org/learn/) uses Kofu in the nine lessons below
 
 The JWT exercise runs the printed server against isolated MongoDB. The spellbook and capstone exercises use controlled HTTP fixtures. The payment fixture starts after verification and uses the printed checkpoint model. Provider authentication, real charges and live AI output are outside these tests. The course retains MambaView for 4.7 and Decision as optional interoperability reading in 3.17.
 
-## Twenty independent applications
+## 99 application checks
+
+The original 20 applications below and 79 [focused interaction labs](examples/projects/README.md#focused-interaction-labs) run in the alpha suite.
 
 Goat Cafe, Todo, the docs and the starters are separate checks. Each numbered application must build from a fresh generator install and pass its own browser test. Use original implementations, fictional data and local adapters. The IDs correspond to the project list, not the recording order.
 

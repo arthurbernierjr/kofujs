@@ -1,0 +1,38 @@
+# Kofu · Home.mamba
+# Render the Photo credits project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+
+grab {Lab} from './Lab'
+
+# Blueprint · Home
+# Render the Photo credits project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+# Methods    initial, summary, change
+# Example    make Home
+blueprint Home inheritsFrom Lab
+  number: '53'
+  title: 'Photo credits'
+  controls: ['Upload PNG', 'Reject oversized image']
+  storage: 'memory'
+  # Method · Home.initial
+  # Create fresh state for this instance so a later mount starts with its own initial values.
+  # Example    @initial()
+  initial: -> {photos: [], errors: 0}
+  # Method · Home.summary
+  # In Home, Home.summary evaluates s.photos.join(", ") + " · rejected " + s.errors.
+  # Example    @summary s
+  summary: (s) -> s.photos.join(", ") + " · rejected " + s.errors
+
+  # Method · Home.change
+  # Model the selected upload scenario so the exercise can distinguish types of image input.
+  # Condition    if photo.size > 1024
+  # Example    @change s, action
+  change: (s, action :: String) ->
+    photo = if action is 'Upload PNG' then {title: 'Sky', author: 'Bo', size: 500} otherwise {title: 'Sun', author: 'Jo', size: 5000}
+    if photo.size > 1024
+      s.errors++
+    otherwise
+      s.photos.push "#{photo.title} by #{photo.author}"
+    s
+
+share {Home}

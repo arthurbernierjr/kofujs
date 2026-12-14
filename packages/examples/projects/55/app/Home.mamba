@@ -1,0 +1,39 @@
+# Kofu · Home.mamba
+# Render the Event analytics project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+
+grab {Lab} from './Lab'
+
+# Blueprint · Home
+# Render the Event analytics project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+# Methods    initial, summary, change
+# Example    make Home
+blueprint Home inheritsFrom Lab
+  number: '55'
+  title: 'Event analytics'
+  controls: ['Record A', 'Record B']
+  storage: 'memory'
+  # Method · Home.initial
+  # Create fresh state for this instance so a later mount starts with its own initial values.
+  # Example    @initial()
+  initial: -> {events: []}
+  # Method · Home.summary
+  # In Home, Home.summary evaluates "Unique visits · " + _.uniq(s.events).length.
+  # Example    @summary s
+  summary: (s) -> "Unique visits · " + _.uniq(s.events).length
+
+  # Method · Home.change
+  # Handle Record A, Record B against the current events state before the page renders its next
+  # summary.
+  # First step    consider action
+  # Example    @change s, action
+  change: (s, action :: String) ->
+    consider action
+      when 'Record A'
+        s.events.push "A"
+      when 'Record B'
+        s.events.push "B"
+    s
+
+share {Home}

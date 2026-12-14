@@ -1,0 +1,41 @@
+# Kofu · Home.mamba
+# Render the Route comparison project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+
+grab {Lab} from './Lab'
+
+# Blueprint · Home
+# Render the Route comparison project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+# Methods    initial, summary, change
+# Example    make Home
+blueprint Home inheritsFrom Lab
+  number: '98'
+  title: 'Route comparison'
+  controls: ['Eastbound', 'Reverse']
+  storage: 'memory'
+  # Method · Home.initial
+  # Create fresh state for this instance so a later mount starts with its own initial values.
+  # Example    @initial()
+  initial: -> {path: [0, 7, 2, 5]}
+  # Method · Home.summary
+  # Work with s in Home.
+  # Example    @summary s
+  summary: (s) -> "Distance " + _.reduce(s.path, ((sum, stop, i) -> if i then sum + Math.abs(stop - s.path[i - 1]) otherwise sum), 0) + " · stops " + _.uniq(s.path).length
+
+  # Method · Home.change
+  # Handle Eastbound, Reverse against the current path state before the page renders its next summary.
+  # First step    consider action
+  # Example    @change s, action
+  change: (s, action :: String) ->
+    consider action
+      when 'Eastbound'
+        # Callback · s.path.sort
+        # Evaluate the arithmetic expression a - b with the operands supplied by Home.change.
+        # Example    a - b
+        s.path.sort (a, b) -> a - b
+      when 'Reverse'
+        s.path.reverse()
+    s
+
+share {Home}

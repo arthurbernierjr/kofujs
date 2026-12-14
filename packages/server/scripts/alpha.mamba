@@ -1,3 +1,7 @@
+# Kofu · alpha.mamba
+# Run the alpha step of Kofu package verification.
+# Entry points and helpers    read, config, pack
+
 grab path from 'node:path'
 grab {execFileSync} from 'node:child_process'
 grab {mkdtempSync, mkdirSync, readFileSync, writeFileSync, readdirSync, rmSync, copyFileSync} from 'node:fs'
@@ -6,14 +10,28 @@ grab {cs2js} from 'mambascript'
 
 base = path.resolve __dirname, '../..'
 out = path.join base, 'dist/alpha'
+# Function · read
+# Read the file synchronously so alpha checks the stored contents before the fixture is removed.
+# Example    read(path.join(base, dir, 'package.json'))
 read = (file) -> readFileSync file, 'utf8'
+# Function · config
+# Decode the serialized data into a record before alpha reads its fields.
+# Example    config('core')
 config = (dir) -> JSON.parse read(path.join(base, dir, 'package.json'))
 version = config('core').version
 mkdirSync out, {recursive: yes}
 
+# Function · pack
+# Use mkdtempSync to prepare the filesystem inputs for pack in alpha.
+# In the body    rmSync work, {recursive: yes, force: yes}
+# Example    pack name
 pack = (name) ->
   work = mkdtempSync path.join(tmpdir(), 'kofu-public-')
   attempt
+    # Function · write
+    # Use path.join to prepare the filesystem inputs for write in pack.
+    # In the body    writeFileSync target, contents, {mode}
+    # Example    write target, "#!/usr/bin/env node\n#{js}\n", 493
     write = (file, contents, mode = 420) ->
       target = path.join work, file
       mkdirSync path.dirname(target), {recursive: yes}
@@ -30,12 +48,24 @@ pack = (name) ->
       bin: {}
     # Public subpaths use Node package self-references. Source aliases in
     # the app builder remain valid for existing workspace applications.
+    # Function · addModule
+    # Public subpaths use Node package self-references. Source aliases in the app builder remain valid for
+    # existing workspace applications.
+    # In the body    compile file forEvery file in names when file.endsWith '.mamba'
+    # Example    addModule dir
     addModule = (dir) ->
       pkg = config dir
       unless pkg.version is version
         panic 'Release versions do not match.'
+      # Function · add
+      # In addModule, add evaluates manifest.dependencies[id] = pkg.dependencies[id].
+      # Example    add id
       add = (id) -> manifest.dependencies[id] = pkg.dependencies[id]
       add id forEvery id in Object.keys(pkg.dependencies or {}) when not id.startsWith '@kofu/'
+      # Function · compile
+      # Compile the package source file to JavaScript for the unified distribution.
+      # In the body    write "dist/#{dir}/browser/#{stem}.js", esm.replaceAll("'@kofu/", "'kofujs/")
+      # Example    compile file
       compile = (file) ->
         src = read path.join(base, dir, 'src', file)
         js = cs2js src, {modules: 'cjs', bare: yes, typeCheck: 'error', filename: file}
@@ -58,11 +88,19 @@ pack = (name) ->
       manifest.description = 'A full-stack MambaScript framework for interactive, server-rendered applications.'
       manifest.main = './dist/core/index.js'
       manifest.exports = {'.': manifest.main}
+      # Function · expose
+      # Register the package and expose its declared entry points in the unified distribution.
+      # In the body    entry key forEvery key in Object.keys(entries)
+      # Example    expose dir
       expose = (dir) ->
         addModule dir
         entries = config(dir).exports
         if typeof entries is 'string'
           entries = {'.': entries}
+        # Function · entry
+        # Translate one package export into its corresponding subpath in the unified package.
+        # In the body    manifest.exports["./#{dir}#{suffix}"] = target
+        # Example    entry key
         entry = (key) ->
           suffix = key.slice 1
           target = entries[key].replace('./dist/', "./dist/#{dir}/")
@@ -75,8 +113,13 @@ pack = (name) ->
       manifest.exports['.'] = manifest.exports['./core']
       addModule 'cli'
     otherwise
+      manifest.kofuDistribution = 'unified'
       manifest.description = 'Create a new Kofu app written in MambaScript.'
       addModule 'create-kofu-app'
+      # Function · template
+      # Read a starter file and adapt its package references for the unified generator.
+      # In the body    write "templates/#{file}", src.replaceAll("'@kofu/", "'kofujs/")
+      # Example    template file
       template = (file) ->
         src = read path.join(base, 'create-kofu-app/templates', file)
         write "templates/#{file}", src.replaceAll("'@kofu/", "'kofujs/")
@@ -95,9 +138,12 @@ pack = (name) ->
   regardless
     rmSync work, {recursive: yes, force: yes}
 
-packages = ['kofujs', 'create-kofujs-app'].map pack
+packages = ['kofujs', 'create-kofu-app'].map pack
 writeFileSync path.join(out, 'release.json'), JSON.stringify({version, packages}, nothing, 2) + '\n'
 copyFileSync path.join(base, 'ALPHA.md'), path.join(out, 'README.md')
 archive = path.join base, "dist/kofujs-#{version}.zip"
+# Callback · packages.map
+# In alpha, the callback evaluates item.filename.
+# Example    item.filename
 inputs = packages.map (item) -> item.filename
 execFileSync 'zip', ['-q', '-X', '-FS', archive, 'README.md', 'release.json'].concat(inputs), {cwd: out}

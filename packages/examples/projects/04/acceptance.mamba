@@ -1,9 +1,30 @@
+# Kofu · acceptance.mamba
+# Exercise Portfolio builder in a real browser. The project runner passes an open page to check and
+# awaits its assertions.
+# Entry points and helpers    check
+
 grab assert from 'node:assert/strict'
 
+# Function · check
+# Drive the Portfolio builder workflow and verify the browser output after each interaction.
+# First step    control = (name) -> page.getByRole 'button', {name, exact: yes}
+# Example    waitForIt check page
 check = (page) ->
+  # Function · control
+  # Find the control by its exact accessible name so a similarly named control cannot satisfy the test.
+  # Example    control(name).click()
   control = (name) -> page.getByRole 'button', {name, exact: yes}
+  # Function · click
+  # Activate the named button and return the browser operation so the next assertion can wait for the click.
+  # Example    click 'Save project'
   click = (name) -> control(name).click()
+  # Function · field
+  # Locate a form control through its visible label so the workflow depends on correctly associated fields.
+  # Example    field(name).fill value
   field = (name) -> page.getByLabel name, {exact: yes}
+  # Function · fill
+  # Replace the named field’s current value before submitting the form.
+  # Example    fill 'Project title', 'Lighthouse'
   fill = (name, value) -> field(name).fill value
   waitForIt fill 'Project title', 'Lighthouse'
   waitForIt fill 'Description', 'Sky & <sea>'
@@ -21,6 +42,9 @@ check = (page) ->
   assert.equal (waitForIt other.locator('#folio').textContent()), preview
   waitForIt other.close()
   waitForIt page.setViewportSize {width: 360, height: 800}
+  # Function · fits
+  # Compare document width with the viewport to catch horizontal scrolling at narrow screen sizes.
+  # Example    fits()
   fits = -> document.documentElement.scrollWidth <= window.innerWidth
   assert.ok waitForIt page.evaluate fits
 

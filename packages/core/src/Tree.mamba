@@ -1,42 +1,99 @@
+# Kofu · Tree.mamba
+# Build a render tree and track component identity. Preserve instances across updates and restore prior
+# props on failure.
+# Entry points and helpers    slotFor
+
 grab {collect} from '@kofu/router'
-grab {h} from 'snabbdom'
 grab {createKomponent, releaseKomponent} from './Komponent'
-grab {domData} from './Dom'
+grab {domData, unchanged, empty} from './Dom'
 
 # Identity belongs to a sibling set. Distinguish explicit keys from positions,
 # including the numeric key 0 and its string counterpart.
+# Function · slotFor
+# Compute the identity of a child from its explicit key or its position. Reordering keyed rows must
+# preserve their state.
+# Example    slotFor child, index
 slotFor = (item, index :: Int) :: String ->
   key = item.key
   unless key exists
     return "position:#{index}"
-  unless typeof key in ['number', 'string']
+  unless typeof key is 'number' or typeof key is 'string'
     panic make TypeError 'A key must be a number or string.'
   "#{typeof key}:#{key}"
 
+# Function · keyedPrefix
+# A sibling map can grow in place only when all old records still occupy
+# the same keyed positions. Text and unkeyed children use the general path.
+# Example    [1, 2] can be reused for [1, 2, 3] but not [2, 1].
+keyedPrefix = (previous, items, nodes) ->
+  return no if previous.size > items.length
+  forEvery record from previous.values()
+    item = items[nodes.length]
+    return no unless item.kind and record.key exists and record.key is item.key
+    # Temporarily store matched records in the destination array. Each
+    # position gets its final virtual node during the build below.
+    nodes.push record
+  yes
+
+# Function · readView
+# Create the read-tracking callback only for a component that will present.
+# Resolving the method inside collect also tracks reads from a getter.
+# Example    readView sources, cart records the stores used by the cart.
+readView = (sources, instance) -> collect sources, -> instance.present()
+
 # One traversal builds a fresh tree. A component's output is another tree
 # record, so nested components never share a global key namespace.
+# Blueprint · Tree
+# Build a render tree and track component identity. Preserve instances across updates and restore prior
+# props on failure.
+# Methods    rollback, component, build
+# Example    make Tree invalidate
 blueprint Tree
-  constructor: (@invalidate, @nextId = 0) ->
+  # Method · Tree.constructor
+  # Initialize Tree with invalidate, nextId.
+  # Example    make Tree invalidate, nextId
+  constructor: (@invalidate, @nextId = 0, @dirty) ->
+    @pending = []
+    @patches = []
+    @controls = 0
     @sources = make Map()
-    @members = make Map()
-    @originalProps = make Map()
+    @members = []
+    @originalProps = []
     @created = []
 
+  # Method · Tree.rollback
+  # Restore prior props and release new instances after an interrupted render.
+  # Example    @rollback()
   rollback: ->
-    restore = (props, instance) -> instance.props = props
-    @originalProps.forEach restore
-    discard = (instance) ->
+    # Only changed prop references need restoring. A retained parent passes
+    # its original references down, so a local edit leaves siblings untouched.
+    # Pairs are appended once per changed component. Pop in reverse order
+    # to undo a failed render without a hash lookup on successful updates.
+    while @originalProps.length
+      props = @originalProps.pop()
+      instance = @originalProps.pop()
+      instance.props = props
+    forEvery instance from @created
       releaseKomponent instance
       if instance.stopListening
         instance.stopListening()
-    discard instance forEvery instance in @created
+    return
 
-  component: (item, before) ->
+  # Method · Tree.component
+  # Reuse a compatible instance at its slot, track reactive reads and build the subtree for the next
+  # commit.
+  # Example    @component item, before
+  component: (item, before, slot) ->
     Type = item.Type
     if before and before.Type is Type and before.key is item.key
       {id, instance} = before
-      @originalProps.set instance, instance.props
-      instance.props = item.props
+      # Only a skipped parent is guaranteed to be replaying its previous output.
+      # Even identical props may contain mutations when a parent presents again.
+      unless @dirty.has instance
+        skip = @retained or (instance.shouldPresent and instance.shouldPresent(item.props) is no)
+      if instance.props isnt item.props
+        @originalProps.push instance, instance.props
+        instance.props = item.props
       previous = before.output
     otherwise
       @nextId += 1
@@ -44,48 +101,107 @@ blueprint Tree
       instance = createKomponent Type, item.props, @invalidate
       @created.push instance
 
-    reads = make Set()
-    description = collect reads, -> instance.present()
-    reads.forEach (source) => @sources.set source, yes
-    unless description and description.kind in ['element', 'komponent']
+    if skip
+      {reads, description} = before
+    otherwise
+      reads = make Set()
+      description = readView reads, instance
+    if reads.size
+      forEvery source from reads
+        readers = @sources.get source
+        unless readers
+          readers = make Set()
+          @sources.set source, readers
+        readers.add instance
+    # A leaf without live form values can bypass reconciliation altogether.
+    # A component returned directly by another owns a shared root key, which
+    # must be rebuilt before its enclosing component prefixes that key again.
+    if skip and before.stable and slot isnt 'root'
+      @members.push before
+      return before
+    unless description and (description.kind is 'element' or description.kind is 'komponent')
       panic make TypeError 'present must return one element or komponent.'
+    size = @members.length
+    controls = @controls
+    outer = @retained
+    @retained = skip
     output = @build description, previous, 'root'
+    @retained = outer
+    stable = size is @members.length and controls is @controls
     node = output.node
     node.key = "component:#{id}:#{node.key}"
-    @members.set instance, node
-    {Type, id, instance, output, node, key: item.key}
+    # Retained leaves returned above already own a live DOM reference. Only
+    # newly built records can require an attachment or lifecycle notification.
+    record = {Type, id, instance, output, node, reads, description, stable, skip, slot, key: item.key}
+    @members.push record
+    @pending.push record
+    record
 
+  # Method · Tree.build
+  # Reconcile a component or element against its previous children so unchanged rows can retain their state.
+  # Example    @build description, previous, 'root'
   build: (item, before, slot) ->
     if item.kind is 'komponent'
-      return @component item, before
+      return @component item, before, slot
     tag = item.tag
-    previous = before.children if before and before.tag is tag
-    children = nothing
+    if before and before.tag is tag
+      # Component roots acquire a new key prefix below component(). Only
+      # sibling slots can pass the last committed node straight to the patcher.
+      if item.key exists and slot isnt 'root' and unchanged(item, before.node)
+        return before
+      previous = before.children
     nodes = []
-    # An alert inserted before the list must not remount every row.
+    items = item.children
+    reuse = previous and keyedPrefix previous, items, nodes
+    children = nothing
     occurrences = nothing
-    append = (child, index) =>
-      unless child.kind
-        nodes.push String child
-        return
-      if child.kind is 'element' and not child.key exists
-        occurrences or= make Map()
-        count = occurrences.get(child.tag) orElse 0
-        occurrences.set child.tag, count + 1
-        key = "tag:#{child.tag}:#{count}"
+    forEvery child, index in items
+      if reuse and index < previous.size
+        # The committed map already proves uniqueness and preserves the
+        # typed slot even when an element and component trade places.
+        oldChild = nodes[index]
+        key = oldChild.slot
+        # A retained parent may replay many inert leaves for one dirty
+        # sibling. Readers, new props and live controls still need a visit.
+        if @retained and oldChild.stable and oldChild.Type is child.Type and not oldChild.reads.size
+          instance = oldChild.instance
+          if instance.props is child.props and not @dirty.has instance
+            @members.push oldChild
+            nodes[index] = oldChild.node
+            keepGoing
       otherwise
-        key = slotFor child, index
-      children or= make Map()
-      if children.has key
-        panic make Error "Duplicate sibling key #{key}"
-      oldChild = previous.get key if previous
+        unless child.kind
+          nodes[index] = {text: String child}
+          keepGoing
+        if child.kind is 'element' and not child.key exists
+          # Keep unkeyed tag ordinals stable when another tag is inserted.
+          count = 0
+          if items.length > 1
+            occurrences or= make Map()
+            count = occurrences.get(child.tag) orElse 0
+            occurrences.set child.tag, count + 1
+          key = "tag:#{child.tag}:#{count}"
+        otherwise
+          key = slotFor child, index
+        oldChild = previous.get key if previous
+        if (children and children.has key) or (reuse and oldChild)
+          panic make Error "Duplicate sibling key #{key}"
       record = @build child, oldChild, key
-      children.set key, record
-      nodes.push record.node
+      unless reuse and record is oldChild
+        children or= make Map()
+        children.set key, record
+      nodes[index] = record.node
 
-    item.children.forEach append
-    data = domData item.attrs, slot
-    node = h tag, data, nodes
-    {tag, children, node}
+    if reuse
+      # Defer all edits until the whole render succeeds, including later siblings.
+      @patches.push [previous, children] if children
+      children = previous
+
+    data = domData item.attrs, slot, tag
+    @controls += 1 unless data.controls is empty
+    # View helpers supply HTML tags and normalized child nodes. Build the
+    # virtual element directly without a second pass over the text children.
+    node = {sel: tag, data, children: nodes, key: slot}
+    {tag, children, node, slot, key: item.key}
 
 share {Tree}

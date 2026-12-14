@@ -1,4 +1,8 @@
 #!/usr/bin/env mamba
+# Kofu · kofu.mamba
+# Implement the Kofu command line, including builds and the development server's rebuild lifecycle.
+# Entry points and helpers    develop, run, fail
+
 grab path from 'node:path'
 grab {existsSync, watch, mkdtempSync, mkdirSync, rmSync} from 'node:fs'
 grab {spawn} from 'node:child_process'
@@ -6,8 +10,10 @@ grab {once} from 'node:events'
 grab {randomBytes} from 'node:crypto'
 grab {buildApp} from '@kofu/server/build'
 
-# Keep the development server alive while compiling the next version.
-# Every build has its own output so a failed edit cannot mix two versions.
+# Function · develop
+# Keep the development server alive while compiling the next version. Every build has its own output so
+# a failed edit cannot mix two versions.
+# Example    develop root, dist
 develop = (root, dist) ->
   if existsSync '.env'
     process.loadEnvFile()
@@ -24,7 +30,13 @@ develop = (root, dist) ->
   timer = nothing
   pending = Promise.resolve()
 
+  # Function · discard
+  # Remove a retired development build only after its process has stopped or its build has failed.
+  # Example    discard outdir
   discard = (outdir) -> rmSync outdir, {recursive: yes, force: yes}
+  # Function · stop
+  # Release the development resources when a preview stops so the next run can bind its own listener.
+  # Example    stop()
   stop = ->
     unless current
       return
@@ -36,6 +48,9 @@ develop = (root, dist) ->
       waitForIt exited
     discard outdir
 
+  # Function · rebuild
+  # Build in a fresh folder before stopping the current server so a compile failure leaves it available.
+  # Example    rebuild()
   rebuild = ->
     if closed
       return
@@ -47,6 +62,9 @@ develop = (root, dist) ->
         return discard outdir
       child = spawn process.execPath, [path.join(outdir, 'main.js')], {env, stdio: 'inherit'}
       current = {child, outdir}
+      # Function · report
+      # Report development failures without losing the original diagnostic.
+      # Example    report()
       report = ->
         if current?.child is child
           complain 'Kofu server exited. Edit a source file to restart.'
@@ -56,11 +74,20 @@ develop = (root, dist) ->
       discard outdir
       complain "Kofu build failed. #{error.message}"
 
+  # Function · queue
+  # Chain the next rebuild after the pending promise to avoid overlapping writes.
+  # Example    queue()
   queue = -> pending = pending.then rebuild
+  # Function · changed
+  # React to a source edit by scheduling the next development build.
+  # Example    changed event, filename
   changed = (event, filename) ->
     if not closed and (not filename or /\.(mamba|css)$/.test(filename))
       clearTimeout timer
       timer = setTimeout queue, 100
+  # Function · shutdown
+  # Close the development watcher and its running server before exiting.
+  # Example    shutdown()
   shutdown = ->
     if closed
       return
@@ -71,12 +98,19 @@ develop = (root, dist) ->
     waitForIt stop()
   process.once 'SIGTERM', shutdown
   process.once 'SIGINT', shutdown
+  # Function · monitor
+  # Append the next entry to watchers in encounter order so develop can inspect what happened during
+  # the callback.
+  # Example    monitor folder
   monitor = (directory) ->
     watchers.push watch directory, {recursive: yes}, changed
   watchers.push watch root, changed
   monitor folder forEvery folder in ['app', 'api', 'database', 'shared'] when existsSync folder
   queue()
 
+# Function · run
+# Dispatch the requested Kofu command in the current app, using its dist directory for build artifacts.
+# Example    run().catch fail
 run = ->
   root = process.cwd()
   dist = path.join root, 'dist'
@@ -91,6 +125,9 @@ run = ->
   waitForIt buildApp {root, outdir: dist}
   present 'Built dist/main.js and browser assets.'
 
+# Function · fail
+# Report the CLI error on stderr and mark the command unsuccessful without cutting off pending output.
+# Example    fail error
 fail = (error) ->
   complain error.message
   process.exitCode = 1

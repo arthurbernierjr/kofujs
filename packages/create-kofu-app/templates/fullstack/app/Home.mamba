@@ -1,10 +1,27 @@
+# Kofu · Home.mamba
+# Starter Home module for the fullstack template. The generator copies this file into the new
+# application.
+
 grab {Komponent} from '@kofu/core'
 grab {main, span, h1, p, button} from '@kofu/view'
 grab {greet} from '../api/greeting.server'
 
+# Blueprint · Home
+# Starter Home module for the fullstack template. The generator copies this file into the new
+# application.
+# Methods    state, ask, present
+# Example    make Home
 blueprint Home inheritsFrom Komponent
+  # Method · Home.state
+  # In Home, Home.state evaluates {message: @props.data, busy: no}.
+  # Example    @state()
   state: -> {message: @props.data, busy: no}
 
+  # Method · Home.ask
+  # Apply the Home ask transition through the component's state API so the next presentation sees the
+  # updated values.
+  # In the body    @setState busy: no
+  # Example    @ask()
   ask: =>
     @setState busy: yes
     attempt
@@ -15,7 +32,15 @@ blueprint Home inheritsFrom Komponent
     regardless
       @setState busy: no
 
+  # Method · Home.present
+  # Describe the Home view for Kofu. Rendering collects its child nodes and reactive reads.
+  # In the body    button {onclick: @ask, disabled: @state.busy}, 'Say hello'
+  # Example    @present()
   present: ->
+    # Callback · main
+    # Build the view around “KOFU” inside Home.present and keep its nested content in render order.
+    # In the body    button {onclick: @ask, disabled: @state.busy}, 'Say hello'
+    # Example    main => …
     main =>
       span 'KOFU'
       h1 {'aria-live': 'polite'}, @state.message

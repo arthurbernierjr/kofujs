@@ -1,10 +1,21 @@
+# Kofu · score.mamba
+# Support the Quiz project through its score module.
+# Entry points and helpers    score
+
 questions = [
   {id: 'display', prompt: 'Which word prints a value?', choices: ['present', 'panic'], correct: 'present'}
   {id: 'guard', prompt: 'Which guard runs when a condition is false?', choices: ['if', 'unless'], correct: 'unless'}
   {id: 'branch', prompt: 'Which word starts the alternative branch?', choices: ['otherwise', 'attempt'], correct: 'otherwise'}
 ]
 
+# Function · score
+# Count correct answers by comparing each response against its question's expected answer.
+# In the body    _.filter(questions, right).length
+# Example    score answers
 score = (answers) :: Int ->
+  # Function · right
+  # In score, right evaluates answers[item.id] is item.correct.
+  # Example    right item
   right = (item) -> answers[item.id] is item.correct
   _.filter(questions, right).length
 

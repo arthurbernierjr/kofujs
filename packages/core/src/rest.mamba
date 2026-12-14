@@ -1,4 +1,12 @@
+# Kofu · rest.mamba
+# Translate model and collection persistence operations into HTTP requests. Keep record identifiers in
+# a single URL segment.
+# Entry points and helpers    sync
+
 # JSON over HTTP by default. Applications may override sync for another wire format.
+# Function · sync
+# JSON over HTTP by default. Applications may override sync for another wire format.
+# Example    sync resource, method, body, options
 sync = (resource, method, body, options = {}) ->
   base = options.url or resource.url
   if typeof base is 'function'

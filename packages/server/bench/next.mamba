@@ -1,0 +1,139 @@
+# Kofu · next.mamba
+# Provide the next portion of the Kofu performance comparison.
+# Entry points and helpers    run
+
+# Matched, dynamic SSR and one hydrated interaction in disposable production builds.
+grab assert from 'node:assert/strict'
+grab {mkdtempSync, mkdirSync, rmSync, writeFileSync} from 'node:fs'
+grab {tmpdir} from 'node:os'
+grab path from 'node:path'
+grab {execFileSync} from 'node:child_process'
+grab {randomBytes} from 'node:crypto'
+grab {gzipSync} from 'node:zlib'
+grab {chromium} from 'playwright'
+grab {launch, stop, freePort} from '../tests/runtime'
+grab {summarize} from './report'
+
+# Function · run
+# Use mkdtempSync to prepare the filesystem inputs for run in next.
+# In the body    rmSync base, {recursive: yes, force: yes}
+# Example    run()
+run = ->
+  base = mkdtempSync path.join(tmpdir(), 'kofu-ssr-')
+  children = []
+  env = Object.assign {}, process.env, {NEXT_TELEMETRY_DISABLED: '1', npm_config_audit: 'false'}
+  # Function · command
+  # In run, command evaluates execFileSync 'npm', args, {cwd, env, stdio: 'inherit'}.
+  # Example    command cwd, ['install', '--ignore-scripts', '--no-fund', '--prefer-offline']
+  command = (cwd, args) -> execFileSync 'npm', args, {cwd, env, stdio: 'inherit'}
+  attempt
+    version = require('../package.json').version
+    execFileSync 'unzip', ['-q', path.resolve("../dist/kofujs-#{version}.zip")], {cwd: base}
+    command base, ['exec', '--yes', "--package=./create-kofu-app-#{version}.tgz", '--', 'create-kofu-app', 'kofu', '--local', '.']
+    kofu = path.join base, 'kofu'
+    next = path.join base, 'next'
+    mkdirSync path.join(next, 'pages'), {recursive: yes}
+    manifest =
+      private: yes
+      scripts: {build: 'next build --webpack', start: 'next start --hostname 127.0.0.1'}
+      dependencies: {next: '16.4.6', react: '19.3.1', 'react-dom': '19.3.1'}
+    writeFileSync path.join(next, 'package.json'), JSON.stringify manifest
+    writeFileSync path.join(next, 'pages/index.js'), '''
+      import {useState} from 'react'
+      export async function getServerSideProps() {
+        return {props: {size: 499}}
+      }
+      export default function Panel({size}) {
+        const [count, setCount] = useState(0)
+        return <main><button onClick={() => setCount(n => n + 1)}>{'Count ' + count}</button>
+          {Array.from({length: size}, (_, i) => <span key={i}>{'Item ' + (i+1)}</span>)}
+        </main>
+      }
+    '''
+    writeFileSync path.join(kofu, 'client.mamba'), "grab {hydrate} from 'kofujs/core'\ngrab {routes} from './app/routes'\nhydrate {routes}\n"
+    writeFileSync path.join(kofu, 'app/routes.mamba'), '''
+      grab {route} from 'kofujs/router'
+      grab {Home} from './Home'
+      loader = -> 499
+      routes = [route '/', Home, {loader}]
+      share {routes}
+    '''
+    writeFileSync path.join(kofu, 'app/Home.mamba'), '''
+      grab {Komponent} from 'kofujs/core'
+      grab {main, span, button} from 'kofujs/view'
+      blueprint Home inheritsFrom Komponent
+        state: -> {count: 0}
+        add: => @setState count: @state.count + 1
+        present: ->
+          main =>
+            button {onclick: @add}, "Count #{@state.count}"
+            span "Item #{i}" forEvery i in [1..@props.data]
+      share {Home}
+    '''
+    browser = waitForIt chromium.launch()
+    endpoints = []
+    forEvery cwd in [kofu, next]
+      command cwd, ['install', '--ignore-scripts', '--no-fund', '--prefer-offline']
+      command cwd, ['run', 'build']
+      port = waitForIt freePort()
+      origin = "http://127.0.0.1:#{port}"
+      config = {PORT: String(port), KOFU_ORIGIN: origin, KOFU_SESSION_KEY: randomBytes(32).toString('hex'), NODE_ENV: 'production', NEXT_TELEMETRY_DISABLED: '1'}
+      child = waitForIt launch cwd, config, 'start'
+      children.push child
+      page = waitForIt browser.newPage()
+      page.setDefaultTimeout 6000
+      scripts = []
+      # Function · track
+      # Collect browser script responses separately so HTML and styles do not inflate the JavaScript
+      # totals.
+      # In the body    scripts.push response.body()
+      # Example    track response
+      track = (response) ->
+        if response.request().resourceType() is 'script'
+          scripts.push response.body()
+      page.on 'response', track
+      waitForIt page.goto origin, {waitUntil: 'networkidle'}
+      assert.equal waitForIt(page.locator('main span').count()), 499
+      waitForIt page.getByText('Count 0').click()
+      waitForIt page.getByText('Count 1').waitFor()
+      bytes = 0
+      forEvery body in (waitForIt Promise.all scripts)
+        bytes += gzipSync(body, {level: 9}).length
+      assert.ok bytes > 0
+      waitForIt page.close()
+      endpoints.push {origin, framework: path.basename(cwd), samples: [], bytes}
+    # Function · request
+    # Start the timer before fetching the benchmark page to include the entire request.
+    # In the body    {ms}
+    # Example    response.request().resourceType()
+    request = (item) ->
+      start = performance.now()
+      response = waitForIt fetch item.origin
+      html = waitForIt response.text()
+      ms = performance.now() - start
+      assert.equal response.status, 200
+      assert.equal html.split('<span').length - 1, 499
+      assert.ok html.includes 'Item 499'
+      {ms}
+    # Function · batch
+    # In command, batch evaluates Promise.all (request(item) forEvery index in [1..8]).
+    # Example    batch item
+    batch = (item) -> Promise.all (request(item) forEvery index in [1..8])
+    forEvery round in [0..11]
+      forEvery item in endpoints
+        rows = waitForIt batch item
+        if round >= 2
+          item.samples.push rows...
+      endpoints.reverse()
+    report = {}
+    forEvery item in endpoints
+      report[item.framework] = {jsGzip: item.bytes, timing: summarize(item.samples).ms, samples: item.samples}
+      present item.framework, item.bytes, report[item.framework].timing
+    writeFileSync '../dist/ssr.json', JSON.stringify(report, nothing, 2)
+  regardless
+    waitForIt stop child forEvery child in children
+    if browser
+      waitForIt browser.close()
+    rmSync base, {recursive: yes, force: yes}
+
+waitForIt run()

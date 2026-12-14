@@ -1,0 +1,38 @@
+# Kofu · Home.mamba
+# Render the Try-on coordinates project. The route provides props to Home and Kofu binds the same view
+# in the browser.
+
+grab {Lab} from './Lab'
+
+# Blueprint · Home
+# Render the Try-on coordinates project. The route provides props to Home and Kofu binds the same view
+# in the browser.
+# Methods    initial, summary, change
+# Example    make Home
+blueprint Home inheritsFrom Lab
+  number: '68'
+  title: 'Try-on coordinates'
+  controls: ['Rotate', 'Double size']
+  storage: 'memory'
+  # Method · Home.initial
+  # Create fresh state for this instance so a later mount starts with its own initial values.
+  # Example    @initial()
+  initial: -> {w: 200, h: 300}
+  # Method · Home.summary
+  # In Home, Home.summary evaluates "Anchor " + s.w / 2 + ", " + s.h / 4.
+  # Example    @summary s
+  summary: (s) -> "Anchor " + s.w / 2 + ", " + s.h / 4
+
+  # Method · Home.change
+  # Swap width and height when rotating the current item.
+  # Example    @change s, action
+  change: (s, action :: String) ->
+    consider action
+      when 'Rotate'
+        [s.w, s.h] = [s.h, s.w]
+      when 'Double size'
+        s.w *= 2
+        s.h *= 2
+    s
+
+share {Home}

@@ -1,0 +1,42 @@
+# Kofu · Home.mamba
+# Render the Table bookings project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+
+grab {Lab} from './Lab'
+
+# Blueprint · Home
+# Render the Table bookings project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+# Methods    initial, summary, change
+# Example    make Home
+blueprint Home inheritsFrom Lab
+  number: '37'
+  title: 'Table bookings'
+  controls: ['Release table 2', 'Reserve table 2']
+  storage: 'memory'
+  # Method · Home.initial
+  # Create fresh state for this instance so a later mount starts with its own initial values.
+  # Example    @initial()
+  initial: -> {booked: [2, 4]}
+  # Method · Home.summary
+  # In Home, Home.summary evaluates "Tables held · " + s.booked.join(", ").
+  # Example    @summary s
+  summary: (s) -> "Tables held · " + s.booked.join(", ")
+
+  # Method · Home.change
+  # Handle Release table 2, Reserve table 2 against the current booked state before the page renders
+  # its next summary.
+  # First step    consider action
+  # Example    @change s, action
+  change: (s, action :: String) ->
+    consider action
+      when 'Release table 2'
+        # Callback · _.filter
+        # Evaluate id isnt 2 as the selection condition used by Home.change.
+        # Example    id isnt 2
+        s.booked = _.filter s.booked, (id) -> id isnt 2
+      when 'Reserve table 2'
+        s.booked = _.uniq s.booked.concat([2])
+    s
+
+share {Home}

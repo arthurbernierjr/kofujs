@@ -1,3 +1,7 @@
+# Kofu · browser-entry.mamba
+# Kofu core tests for browser entry.
+# Entry points and helpers    window.changeList
+
 grab {mount} from '@kofu/core'
 grab {TodoRow} from 'todo-row'
 grab {makeList, task} from './list'
@@ -6,6 +10,10 @@ List = makeList TodoRow
 first = task 'a', 'Walk'
 second = task 'b', 'Read'
 window.root = mount List, document.body, {tasks: [second]}
+# Function · window.changeList
+# Arrange tasks for each browser test stage so keyed rows can be tracked across moves and insertions.
+# In the body    window.root.update {tasks, error: stage is 'move'}
+# Example    window.changeList stage
 window.changeList = (stage) ->
   tasks = consider stage
     when 'prepend' then [first, second]

@@ -1,3 +1,6 @@
+# Kofu · Todo.mamba
+# Kofu core tests for todo.
+
 grab {Model} from '@kofu/core'
 grab {renameTodo, setDone} from '../../api/todos.server'
 grab {validTitle} from '../../shared/todos'
@@ -8,22 +11,42 @@ struct TodoAttributes
   done :: Boolean
   revision :: Int
 
+# Blueprint · Todo
+# Kofu core tests for todo.
+# Methods    validate, target, rename, toggle
+# Example    make Todo
 blueprint Todo inheritsFrom Model
   attributes :: TodoAttributes
 
+  # Method · Todo.validate
+  # Check the task fields before accepting a model update.
+  # In the body    'Enter a valid task title.'
+  # Example    @validate attrs
   validate: (attrs :: TodoAttributes) ->
     unless validTitle attrs.title
       'Enter a valid task title.'
 
+  # Method · Todo.target
+  # Collect the stable identifier and revision needed to address this task on the server.
+  # In the body    revision: @get 'revision'
+  # Example    @target()
   target: ->
     id: @get 'id'
     revision: @get 'revision'
 
+  # Method · Todo.rename
+  # Send the new title with the task's current revision so stale edits can be detected.
+  # In the body    @set saved
+  # Example    @rename title, revision
   rename: (title :: String, revision :: Int) ->
     id = @get 'id'
     saved = waitForIt renameTodo {id, revision, title}
     @set saved
 
+  # Method · Todo.toggle
+  # Change the completion flag without losing the model's identity.
+  # In the body    @set saved
+  # Example    @toggle()
   toggle: ->
     change = @target()
     change.done = not @get 'done'

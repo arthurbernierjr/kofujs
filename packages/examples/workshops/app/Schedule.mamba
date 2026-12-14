@@ -1,11 +1,26 @@
+# Kofu · Schedule.mamba
+# Support app with the schedule module.
+
 grab {Komponent, Link} from '@kofu/core'
 grab {main, header, nav, a, section, div, h1, h2, span, button, p, footer} from '@kofu/view'
 grab {listSessions, reserve} from '../api/seats.server'
 
+# Blueprint · Schedule
+# Support app with the schedule module.
+# Methods    state, run, refresh, card, present
+# Example    make Schedule
 blueprint Schedule inheritsFrom Komponent
   mine: no
+  # Method · Schedule.state
+  # In Schedule, Schedule.state evaluates {rows: @props.data, busy: no, error: ''}.
+  # Example    @state()
   state: -> {rows: @props.data, busy: no, error: ''}
 
+  # Method · Schedule.run
+  # Apply the Schedule run transition through the component's state API so the next presentation sees
+  # the updated values.
+  # In the body    @setState busy: no
+  # Example    @run listSessions
   run: (request) =>
     if @state.busy
       return
@@ -20,16 +35,39 @@ blueprint Schedule inheritsFrom Komponent
     regardless
       @setState busy: no
 
+  # Method · Schedule.refresh
+  # In Schedule, Schedule.refresh evaluates @run listSessions.
+  # Example    @refresh()
   refresh: => @run listSessions
 
+  # Method · Schedule.card
+  # Display session details and bind the reservation action to this session's identifier.
+  # In the body    button {onclick: change, disabled, 'aria-label': "#{label} for #{title}"}, caption
+  # Example    @card row
   card: (row) =>
     {id, title, time, seats, reserved} = row
+    # Function · send
+    # In Schedule.card, send evaluates reserve {id, reserve: not reserved}.
+    # Example    send()
     send = -> reserve {id, reserve: not reserved}
+    # Function · change
+    # In Schedule.card, change evaluates @run send.
+    # Example    change()
     change = => @run send
     available = if seats is 1 then '1 seat left' otherwise "#{seats} seats left"
     label = if reserved then 'Release seat' otherwise 'Reserve seat'
+    # Callback · section
+    # Build the view around “Seat reserved” inside Schedule.card and keep its nested content in render
+    # order.
+    # In the body    button {onclick: change, disabled, 'aria-label': "#{label} for #{title}"}, caption
+    # Example    section ".card.#{id}", {key: id}, => …
     section ".card.#{id}", {key: id}, =>
       div '.art', {'aria-hidden': yes}
+      # Callback · div
+      # Build the view around “Seat reserved” inside change and keep its nested content in render
+      # order.
+      # In the body    button {onclick: change, disabled, 'aria-label': "#{label} for #{title}"}, caption
+      # Example    div '.details', => …
       div '.details', =>
         span '.time', time
         h2 title
@@ -39,12 +77,33 @@ blueprint Schedule inheritsFrom Komponent
         caption = if seats or reserved then label otherwise 'Full'
         button {onclick: change, disabled, 'aria-label': "#{label} for #{title}"}, caption
 
+  # Method · Schedule.present
+  # Describe the Schedule view for Kofu. Rendering collects its child nodes and reactive reads.
+  # In the body    footer 'Reservations belong to this browser and reset when the studio server
+  # restarts.'
+  # Example    @present()
   present: ->
+    # Function · held
+    # In Schedule.present, held evaluates row.reserved.
+    # Example    held row
     held = (row) -> row.reserved
     rows = if @mine then _.filter(@state.rows, held) otherwise @state.rows
+    # Callback · main
+    # Build the view around “Open Bench” inside Schedule.present and keep its nested content in render
+    # order.
+    # In the body    footer 'Reservations belong to this browser and reset when the studio server
+    # restarts.'
+    # Example    main => …
     main =>
+      # Callback · header
+      # Build the view around “Open Bench” inside held and keep its nested content in render order.
+      # Example    header => …
       header =>
         span '.brand', 'Open Bench'
+        # Callback · nav
+        # Link the full schedule and personal reservations, identifying the current page for assistive
+        # technology.
+        # Example    nav => …
         nav =>
           Link @props.router, '/', 'Schedule', {'aria-current': if @mine then 'false' otherwise 'page'}
           Link @props.router, '/mine', 'My seats', {'aria-current': if @mine then 'page' otherwise 'false'}
@@ -52,16 +111,27 @@ blueprint Schedule inheritsFrom Komponent
       heading = if @mine then 'My seats' otherwise 'Studio sessions'
       h1 heading
       if @state.error
+        # Callback · div
+        # Build the view around “Refresh schedule” inside held and keep its nested content in render
+        # order.
+        # In the body    button {onclick: @refresh}, 'Refresh schedule'
+        # Example    div '.notice', {role: 'alert'}, => …
         div '.notice', {role: 'alert'}, =>
           span @state.error
           button {onclick: @refresh}, 'Refresh schedule'
       unless rows.length
         p 'No reservations yet.'
         a {href: '/'}, 'Browse workshops'
+      # Callback · div
+      # In held, the callback evaluates @card row forEvery row in rows.
+      # Example    div '.grid', => …
       div '.grid', =>
         @card row forEvery row in rows
       footer 'Reservations belong to this browser and reset when the studio server restarts.'
 
+# Blueprint · MySessions
+# Define MySessions for schedule.
+# Example    make MySessions
 blueprint MySessions inheritsFrom Schedule
   mine: yes
 

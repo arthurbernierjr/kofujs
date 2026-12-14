@@ -1,10 +1,19 @@
-# Describe the existing DOM as the previous tree for the normal patcher.
-# Keys come from the page rendering the transferred data, never from HTML.
+# Kofu · hydrate.mamba
+# Match live server DOM to the first client tree. Reuse compatible elements and remove stale children.
+# Entry points and helpers    matches, adopt, adoptRoot
+
+# Function · matches
+# Describe the existing DOM as the previous tree for the normal patcher. Keys come from the page
+# rendering the transferred data, never from HTML.
+# Example    matches element, node
 matches = (element, node) ->
   if element.nodeType is 3
     return node and not node.sel exists
   element.nodeType is 1 and element.localName is node?.sel
 
+# Function · adopt
+# Adopt compatible server-rendered DOM and reject mismatches before wiring client behavior.
+# Example    adopt dom, expected[index + offset]
 adopt = (element, node) ->
   unless matches element, node
     return {sel: 'kofu-mismatch', elm: element, data: {}}
@@ -12,10 +21,8 @@ adopt = (element, node) ->
     return {elm: element, text: element.nodeValue}
 
   attrs = Object.create nothing
-  copy = (attr) ->
-    unless Object.hasOwn node.data.controls, attr.name
-      attrs[attr.name] = attr.value
-  copy attr forEvery attr in Array.from(element.attributes)
+  forEvery attr from element.attributes when not Object.hasOwn(node.data.controls, attr.name)
+    attrs[attr.name] = attr.value
 
   # Align both ends so an extra or missing element only affects its own
   # branch. Snabbdom patches changed text and attributes on the original node.
@@ -28,6 +35,9 @@ adopt = (element, node) ->
   offset = expected.length - actual.length
   while right > left and right + offset > left and matches(actual[right - 1], expected[right + offset - 1])
     right -= 1
+  # Function · child
+  # Pair a server-rendered child with the corresponding virtual child while checking the list boundary.
+  # Example    child dom, index
   child = (dom, index) ->
     if index >= right
       return adopt dom, expected[index + offset]
@@ -37,10 +47,13 @@ adopt = (element, node) ->
   children = actual.map child
   {elm: element, key: node.key, sel: node.sel, data: {attrs}, children}
 
+# Function · adoptRoot
+# Check the host's initial contents before hydrating the root node.
+# Example    adoptRoot host, node
 adoptRoot = (host, node) ->
   element = host.firstElementChild
-  remove = (child) -> host.removeChild child
-  remove child forEvery child in Array.from(host.childNodes) when child isnt element
+  # Snapshot the live collection before detaching surplus nodes.
+  host.removeChild child forEvery child from Array.from(host.childNodes) when child isnt element
   adopt element, node
 
 share {adoptRoot}

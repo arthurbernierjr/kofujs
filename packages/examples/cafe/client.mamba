@@ -1,3 +1,7 @@
+# Kofu · client.mamba
+# Goat Cafe uses this client module in the Kofu comparison with the reference client.
+# Entry points and helpers    account, loadMenu, loadHistory, signedIn, guest
+
 grab {Komponent, hydrate, Link, Outlet, createStore} from 'kofujs/core'
 grab {route, redirect} from 'kofujs/router'
 grab {main, header, aside, div, h1, p, button, ul, li, span} from 'kofujs/view'
@@ -14,20 +18,44 @@ grab userBox from '../components/UserLogOut/UserLogOut.module.scss'
 grab {Auth, logo} from './Auth'
 grab {detail, receipts, message} from './Order'
 
+# Function · account
+# Show the signed-in customer and clear cached queries when the session ends.
+# In the body    button '.btn-sm', {onclick: logout}, 'LOG OUT'
+# Example    account @props
 account = (props) ->
   user = props.store.get().user
+  # Function · logout
+  # End the current session before returning the cafe interface to its guest state.
+  # In the body    location.replace '/'
+  # Example    logout()
   logout = ->
     logOut()
     props.queries.clear()
     location.replace '/'
+  # Callback · div
+  # Build the view around “LOG OUT” inside account and keep its nested content in render order.
+  # In the body    button '.btn-sm', {onclick: logout}, 'LOG OUT'
+  # Example    div {className: userBox.UserLogOut}, -> …
   div {className: userBox.UserLogOut}, ->
     div user.name
     div {className: userBox.email}, user.email
     button '.btn-sm', {onclick: logout}, 'LOG OUT'
 
+# Blueprint · NewOrder
+# Define NewOrder for client.
+# Methods    state, update, change, checkout, category, item
+# Example    make NewOrder
 blueprint NewOrder inheritsFrom Komponent
+  # Method · NewOrder.state
+  # In NewOrder, NewOrder.state evaluates {busy: no, error: ''}.
+  # Example    @state()
   state: -> {busy: no, error: ''}
 
+  # Method · NewOrder.update
+  # Apply the New Order update transition through the component's state API so the next presentation
+  # sees the updated values.
+  # In the body    @setState {busy: no}
+  # Example    @update task
   update: (task) =>
     if @state.busy or @state.error
       return
@@ -40,9 +68,22 @@ blueprint NewOrder inheritsFrom Komponent
     regardless
       @setState {busy: no}
 
+  # Method · NewOrder.change
+  # Route a requested cart quantity through the shared update handler for consistent pending and error
+  # states.
+  # First step    @update -> orders.setItemQtyInCart id, qty
+  # Example    @change id, qty
   change: (id, qty :: Int) =>
+    # Callback · @update
+    # In NewOrder.change, the callback evaluates orders.setItemQtyInCart id, qty.
+    # Example    orders.setItemQtyInCart id, qty
     @update -> orders.setItemQtyInCart id, qty
 
+  # Method · NewOrder.checkout
+  # Apply the New Order checkout transition through the component's state API so the next presentation
+  # sees the updated values.
+  # In the body    @setState {busy: no, error: 'Check your previous orders before trying again.'}
+  # Example    orders.checkout()
   checkout: =>
     if @state.busy or @state.error
       return
@@ -56,51 +97,131 @@ blueprint NewOrder inheritsFrom Komponent
     onFail error
       @setState {busy: no, error: 'Check your previous orders before trying again.'}
 
+  # Method · NewOrder.category
+  # Highlight the selected category, defaulting to the first available category on initial load.
+  # In the body    button {type: 'button', 'aria-pressed': active, onclick: choose}, name
+  # Example    @category name
   category: (name) =>
     active = name is (@props.store.get().selected or @props.data.names[0])
+    # Function · choose
+    # Update the selected cafe category without replacing unrelated fields in the shared store.
+    # Example    choose()
     choose = => @props.store.set (previous) -> Object.assign {}, previous, {selected: name}
+    # Callback · li
+    # In NewOrder.category, the callback evaluates button {type: 'button', 'aria-pressed': active,
+    # onclick: choose}, name.
+    # Example    li {key: name, className: if active then categories.active otherwise ''}, -> …
     li {key: name, className: if active then categories.active otherwise ''}, ->
       button {type: 'button', 'aria-pressed': active, onclick: choose}, name
 
+  # Method · NewOrder.item
+  # Display one menu item and add it by identifier through the shared cart update handler.
+  # In the body    button '.btn-sm', {onclick: add, disabled: @state.busy}, 'ADD'
+  # Example    @item food
   item: (food) =>
+    # Function · add
+    # Send the chosen food ID through the cart update handler so the menu reflects the saved order.
+    # Example    add()
     add = => @update -> orders.addItemToCart food._id
+    # Callback · div
+    # Build the view around “ADD” inside NewOrder.item and keep its nested content in render order.
+    # In the body    button '.btn-sm', {onclick: add, disabled: @state.busy}, 'ADD'
+    # Example    div {key: food._id, className: dish.MenuListItem}, => …
     div {key: food._id, className: dish.MenuListItem}, =>
       div {className: dish.emoji + ' flex-ctr-ctr'}, food.emoji
       div {className: dish.name}, food.name
+      # Callback · div
+      # Build the view around “ADD” inside add and keep its nested content in render order.
+      # In the body    button '.btn-sm', {onclick: add, disabled: @state.busy}, 'ADD'
+      # Example    div {className: dish.buy}, => …
       div {className: dish.buy}, =>
         span "$#{food.price.toFixed 2}"
         button '.btn-sm', {onclick: add, disabled: @state.busy}, 'ADD'
 
+  # Method · NewOrder.present
+  # Describe the NewOrder view for Kofu. Rendering collects its child nodes and reactive reads.
+  # In the body    detail @props.queries.peek(['cart']), @change, @checkout, @state.busy
+  # Example    @present()
   present: ->
     {names, items} = @props.data
     selected = @props.store.get().selected or names[0]
+    # Callback · main
+    # Build the view around “PREVIOUS ORDERS” inside NewOrder.present and keep its nested content in
+    # render order.
+    # In the body    detail @props.queries.peek(['cart']), @change, @checkout, @state.busy
+    # Example    main {className: newPage.NewOrderPage}, => …
     main {className: newPage.NewOrderPage}, =>
+      # Callback · header
+      # Group the h1, p view calls under NewOrder.present so Kofu attaches their output to the same
+      # parent.
+      # In the body    p 'Good food. Great company.'
+      # Example    header '.page-heading', -> …
       header '.page-heading', ->
         h1 'Made to order.'
         p 'Good food. Great company.'
+      # Callback · aside
+      # Put the cafe identity and category list together beside the menu.
+      # In the body    account @props
+      # Example    aside => …
       aside =>
         logo()
+        # Callback · ul
+        # In NewOrder.present, the callback evaluates @category name forEvery name in names.
+        # Example    ul {className: categories.CategoryList}, => …
         ul {className: categories.CategoryList}, =>
           @category name forEvery name in names
         Link @props.router, {name: 'history'}, 'PREVIOUS ORDERS', {className: 'button btn-sm'}
         account @props
+      # Callback · div
+      # Surface order errors above the items filtered to the active menu category.
+      # In the body    @item food forEvery food in items when food.category.name is selected
+      # Example    div {className: menu.MenuList}, => …
       div {className: menu.MenuList}, =>
         message @state.error
         @item food forEvery food in items when food.category.name is selected
       detail @props.queries.peek(['cart']), @change, @checkout, @state.busy
 
+# Blueprint · History
+# Define History for client.
+# Methods    select, present
+# Example    make History
 blueprint History inheritsFrom Komponent
+  # Method · History.select
+  # In History, History.select evaluates @props.router.navigate {name: 'receipt', params: {id:
+  # order._id}}.
+  # Example    @select order
   select: (order) =>
     @props.router.navigate {name: 'receipt', params: {id: order._id}}
 
+  # Method · History.present
+  # Describe the History view for Kofu. Rendering collects its child nodes and reactive reads.
+  # In the body    detail selected
+  # Example    @present()
   present: ->
     all = @props.data
+    # Function · current
+    # Evaluate item._id is @props.params.id as the selection condition used by History.present.
+    # Example    current item
     current = (item) => item._id is @props.params.id
     selected = if @props.params.id then _.find(all, current) otherwise all[0]
+    # Callback · main
+    # Build the view around “The order archive” inside History.present and keep its nested content in
+    # render order.
+    # In the body    detail selected
+    # Example    main {className: historyPage.OrderHistoryPage}, => …
     main {className: historyPage.OrderHistoryPage}, =>
+      # Callback · header
+      # Build the view around “The order archive” inside current and keep its nested content in render
+      # order.
+      # In the body    p 'The order archive'
+      # Example    header '.page-heading', -> …
       header '.page-heading', ->
         h1 'Your usual. And more.'
         p 'The order archive'
+      # Callback · aside
+      # Give customers viewing receipts a way to start another order.
+      # In the body    account @props
+      # Example    aside {className: historyPage.aside}, => …
       aside {className: historyPage.aside}, =>
         logo()
         Link @props.router, {name: 'order'}, 'NEW ORDER', {className: 'button btn-sm'}
@@ -108,31 +229,68 @@ blueprint History inheritsFrom Komponent
       receipts all, selected, @select
       detail selected
 
+# Blueprint · Shell
+# Define Shell for client.
+# Methods    sessionChanged, komponentDidMount, komponentWillUnmount, present
+# Example    make Shell
 blueprint Shell inheritsFrom Komponent
+  # Method · Shell.sessionChanged
+  # Refresh the application shell when a session change alters the current viewer.
+  # In the body    location.replace '/'
+  # Example    @sessionChanged event
   sessionChanged: (event) =>
     if event.key is 'token' or event.key is nothing
       @props.queries.clear()
       location.replace '/'
 
+  # Method · Shell.komponentDidMount
+  # In Shell, Shell.komponentDidMount evaluates window.addEventListener 'storage', @sessionChanged.
+  # Example    @komponentDidMount()
   komponentDidMount: -> window.addEventListener 'storage', @sessionChanged
 
+  # Method · Shell.komponentWillUnmount
+  # Clean up Shell's resources before its DOM nodes are removed so no late event reaches a disposed
+  # component.
+  # Example    @komponentWillUnmount()
   komponentWillUnmount: -> window.removeEventListener 'storage', @sessionChanged
 
+  # Method · Shell.present
+  # Describe the Shell view for Kofu. Rendering collects its child nodes and reactive reads.
+  # First step    main {className: shell.App}, => Outlet @props
+  # Example    @present()
   present: ->
+    # Callback · main
+    # In Shell.present, the callback evaluates Outlet @props.
+    # Example    Outlet @props
     main {className: shell.App}, => Outlet @props
 
 # The services speak the original Express REST contract.
+# Function · loadMenu
+# The services speak the original Express REST contract.
+# In the body    {items, names}
+# Example    loadMenu input, context, scope
 loadMenu = (input, context, scope) ->
   {queries} = scope
   items = waitForIt queries.fetch ['menu'], getAll, {staleTime: 60000}
   waitForIt queries.fetch ['cart'], orders.getCart, {staleTime: 5000}
+  # Function · nameOf
+  # In loadMenu, nameOf evaluates item.category.name.
+  # Example    nameOf item
   nameOf = (item) -> item.category.name
   names = _.uniq _.map items, nameOf
   {items, names}
 
+# Function · loadHistory
+# Load history.
+# In the body    scope.queries.fetch ['history'], orders.getOrderHistory, {staleTime: 10000}
+# Example    loadHistory input, context, scope
 loadHistory = (input, context, scope) ->
   scope.queries.fetch ['history'], orders.getOrderHistory, {staleTime: 10000}
 
+# Function · signedIn
+# Clear data belonging to the previous viewer before installing the authenticated account.
+# In the body    yes
+# Example    signedIn scope
 signedIn = (scope) ->
   unless getUser()
     scope.queries.clear()
@@ -140,6 +298,10 @@ signedIn = (scope) ->
     redirect '/'
   yes
 
+# Function · guest
+# Restore the guest view after clearing user-specific data.
+# In the body    yes
+# Example    guest()
 guest = ->
   if getUser()
     redirect '/orders/new'

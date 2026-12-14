@@ -1,0 +1,42 @@
+# Kofu · Home.mamba
+# Render the Sign-in redirect simulator project. The route provides props to Home and Kofu binds the
+# same view in the browser.
+
+grab {Lab} from './Lab'
+
+# Blueprint · Home
+# Render the Sign-in redirect simulator project. The route provides props to Home and Kofu binds the
+# same view in the browser.
+# Methods    initial, summary, change
+# Example    make Home
+blueprint Home inheritsFrom Lab
+  number: '12'
+  title: 'Sign-in redirect simulator'
+  controls: ['Request lesson', 'Cancel', 'Approve']
+  storage: 'memory'
+  # Method · Home.initial
+  # Create fresh state for this instance so a later mount starts with its own initial values.
+  # Example    @initial()
+  initial: -> {target: "Lesson 4", pending: no, page: "Guest"}
+  # Method · Home.summary
+  # In Home, Home.summary evaluates s.page.
+  # Example    @summary s
+  summary: (s) -> s.page
+
+  # Method · Home.change
+  # Record a pending lesson request before processing later delivery actions.
+  # Example    @change s, action
+  change: (s, action :: String) ->
+    consider action
+      when 'Request lesson'
+        s.pending = yes
+        s.page = "Confirm sign-in"
+      when 'Cancel'
+        s.pending = no
+        s.page = "Guest"
+      when 'Approve'
+        if s.pending then s.page = s.target
+        s.pending = no
+    s
+
+share {Home}

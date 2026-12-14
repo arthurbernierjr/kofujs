@@ -1,0 +1,42 @@
+# Kofu · Home.mamba
+# Render the Newsletter outbox project. The route provides props to Home and Kofu binds the same view
+# in the browser.
+
+grab {Lab} from './Lab'
+
+# Blueprint · Home
+# Render the Newsletter outbox project. The route provides props to Home and Kofu binds the same view
+# in the browser.
+# Methods    initial, summary, change
+# Example    make Home
+blueprint Home inheritsFrom Lab
+  number: '19'
+  title: 'Newsletter outbox'
+  controls: ['Unsubscribe', 'Send issue', 'Subscribe']
+  storage: 'memory'
+  # Method · Home.initial
+  # Create fresh state for this instance so a later mount starts with its own initial values.
+  # Example    @initial()
+  initial: -> {active: yes, sent: []}
+  # Method · Home.summary
+  # Use (if s.active then "Subscribed" otherwise "Opted out") + " · sent " + s.sent.length to compute the
+  # value needed by Home.
+  # Example    @summary s
+  summary: (s) -> (if s.active then "Subscribed" otherwise "Opted out") + " · sent " + s.sent.length
+
+  # Method · Home.change
+  # Handle Unsubscribe, Send issue, Subscribe against the current active, sent state before the page
+  # renders its next summary.
+  # First step    consider action
+  # Example    @change s, action
+  change: (s, action :: String) ->
+    consider action
+      when 'Unsubscribe'
+        s.active = no
+      when 'Send issue'
+        if s.active then s.sent = _.uniq s.sent.concat([1])
+      when 'Subscribe'
+        s.active = yes
+    s
+
+share {Home}

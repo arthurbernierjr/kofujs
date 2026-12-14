@@ -1,13 +1,38 @@
+# Kofu · acceptance.mamba
+# Exercise Weather in a real browser. The project runner passes an open page to check and awaits its
+# assertions.
+# Entry points and helpers    check
+
 grab assert from 'node:assert/strict'
 
+# Function · check
+# Drive the Weather workflow and verify the browser output after each interaction.
+# First step    control = (name) -> page.getByRole 'button', {name, exact: yes}
+# Example    waitForIt check page
 check = (page) ->
+  # Function · control
+  # Find the control by its exact accessible name so a similarly named control cannot satisfy the test.
+  # Example    control(name).click()
   control = (name) -> page.getByRole 'button', {name, exact: yes}
+  # Function · click
+  # Activate the named button and return the browser operation so the next assertion can wait for the click.
+  # Example    click 'Seabrook'
   click = (name) -> control(name).click()
+  # Function · see
+  # Wait for the expected text to appear after the action, allowing time for asynchronous rendering.
+  # Example    see '22°C'
   see = (text) -> page.getByText(text, {exact: yes}).waitFor()
   responses = []
+  # Callback · page.on
+  # Count forecast replies independently of rendering so a stale response cannot escape the test.
+  # Condition    if res.url().endsWith 'weather.forecast'
+  # Example    page.on 'response', (res) -> …
   page.on 'response', (res) ->
     if res.url().endsWith 'weather.forecast'
       responses.push res
+  # Callback · page.waitForResponse
+  # Register the wait before triggering the slower forecast so the test sees its completion.
+  # Example    slow = page.waitForResponse (response) -> …
   slow = page.waitForResponse (response) ->
     response.url().endsWith('weather.forecast') and response.request().postDataJSON().input is 'Seabrook'
   waitForIt click 'Seabrook'
@@ -23,6 +48,9 @@ check = (page) ->
   waitForIt see '13°C'
   assert.equal responses.length, 2
   waitForIt page.setViewportSize {width: 360, height: 800}
+  # Function · fits
+  # Compare document width with the viewport to catch horizontal scrolling at narrow screen sizes.
+  # Example    fits()
   fits = -> document.documentElement.scrollWidth <= window.innerWidth
   assert.ok waitForIt page.evaluate fits
 

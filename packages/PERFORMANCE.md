@@ -13,7 +13,7 @@ One local Linux run used Node v24.13.0, Chromium 159.0.8154.6, MambaScript 2.0.1
 | Check | Limit | Result |
 | --- | ---: | ---: |
 | Complete browser core, minified and gzipped | ≤ 15,000 bytes | 14,680 bytes |
-| Hydrate 500 server-rendered elements | < 50 ms | 0.60 ms median, 0.80 ms p95 |
+| Hydrate 500 server-rendered elements | < 50 ms | 0.70 ms median, 1.10 ms p95 |
 
 The size check bundles the entire browser core with its dependencies and all public exports, using gzip level 9. The previous CommonJS graph measured 19,725 bytes. A separate installation of the preview package measured 14,678 bytes with all 16 exports. The browser graph now uses ES modules. Internal operations on known arrays use array methods so an app includes the MambaScript standard library only when needed.
 
@@ -23,24 +23,37 @@ The [fixture](server/bench/view.mamba) contains a main element and 499 spans wit
 
 Each cell is **median / p95 in milliseconds**. The [MambaScript harness](server/bench/rows.mamba) runs three warmups and 20 measured iterations per implementation. It sorts the samples, averages the two middle values and uses nearest-rank p95. Measurements use a single headless browser in a fixed order with fresh containers. Small differences can be timing noise.
 
-| Operation | Kofu | Preact 10.29.8 | Lit 3.3.3 | Svelte 5.61.0 |
-| --- | ---: | ---: | ---: | ---: |
-| Create 1,000 | 6.95 / 9.10 | 6.50 / 6.80 | 7.00 / 7.30 | 8.20 / 8.80 |
-| Update every tenth | 1.30 / 1.60 | 0.70 / 0.70 | 0.50 / 0.60 | 2.05 / 2.30 |
-| Select one | 0.70 / 0.80 | 0.20 / 0.30 | 0.10 / 0.10 | 1.50 / 1.70 |
-| Swap two | 0.90 / 1.00 | 0.45 / 0.50 | 0.30 / 0.40 | 1.70 / 1.90 |
-| Remove first | 2.60 / 3.20 | 0.40 / 0.50 | 0.20 / 0.30 | 1.70 / 1.70 |
-| Replace with 10,000 | 76.45 / 94.80 | 87.05 / 101.60 | 84.70 / 93.50 | 99.55 / 106.70 |
-| Append 1,000 | 22.85 / 29.30 | 13.50 / 15.70 | 13.10 / 15.00 | 31.70 / 34.20 |
-| Clear 11,000 | 11.10 / 13.60 | 9.90 / 11.20 | 11.60 / 12.20 | 15.50 / 16.50 |
+| Operation | Kofu | React 19.3.1 | Preact 10.29.8 | Lit 3.3.3 | Svelte 5.61.0 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Create 1,000 | 7.50 / 9.30 | 7.40 / 8.20 | 6.95 / 7.40 | 7.40 / 9.60 | 8.40 / 9.40 |
+| Update every tenth | 1.55 / 2.70 | 0.90 / 1.20 | 0.80 / 1.00 | 0.60 / 1.00 | 2.20 / 2.50 |
+| Select one | 0.80 / 1.00 | 0.20 / 0.30 | 0.25 / 0.30 | 0.10 / 0.20 | 1.60 / 1.90 |
+| Swap two | 1.10 / 1.60 | 8.25 / 8.90 | 0.50 / 0.80 | 0.30 / 0.60 | 1.90 / 2.00 |
+| Remove first | 3.10 / 4.10 | 0.55 / 0.80 | 0.40 / 0.50 | 0.30 / 0.40 | 1.70 / 1.90 |
+| Replace with 10,000 | 83.10 / 110.90 | 165.35 / 191.50 | 104.20 / 111.50 | 99.25 / 103.70 | 107.80 / 115.10 |
+| Append 1,000 | 26.95 / 31.30 | 17.50 / 21.50 | 15.70 / 19.30 | 16.55 / 20.20 | 35.00 / 37.80 |
+| Clear 11,000 | 12.20 / 16.10 | 15.30 / 18.10 | 11.80 / 13.30 | 13.60 / 16.50 | 16.55 / 18.60 |
 
-All four implementations use keyed list items with a label, an ID and a selection class. The Svelte fixture uses the component compatibility API. Timing includes the update through synchronous layout, with data preparation and DOM checks outside the timer. Each step checks all rendered IDs, text and selection. The swap must move the original elements. This is a local workload inspired by the framework benchmark operations. Official benchmark scores require the upstream harness.
+All five implementations use keyed list items with a label, an ID and a selection class. React uses a production root with synchronous commits. The Svelte fixture uses the component compatibility API. Timing includes the update through synchronous layout, with data preparation and DOM checks outside the timer. Each step checks all rendered IDs, text and selection. The swap must move the original elements. This is a local workload inspired by the framework benchmark operations. Official benchmark scores require the upstream harness.
 
-Kofu had the lowest median for replacing 10,000 rows in this run. Preact and Lit were quicker for changing a subset of rows, particularly removal and selection. The next optimization to investigate is the work done on unchanged siblings. Keep the identity, focus and rollback tests in place.
+Kofu had the lowest median for replacing 10,000 rows in this run. React, Preact and Lit were quicker for changing a subset of rows, particularly removal and selection. The next optimization to investigate is the work done on unchanged siblings. Keep the identity, focus and rollback tests in place.
+
+## Dynamic server rendering
+
+Run `npm --prefix packages run benchmark:ssr` from the repository root. The [SSR comparison](server/bench/next.mamba) installs isolated production builds from the local preview and the npm registry. Next.js 16.4.6 uses the Pages Router with React 19.3.1 and a request-time loader. Both pages return 499 spans and a counter. Chromium checks the first click. Each response must contain all 499 spans and the final item.
+
+After two warm-up batches the test alternates order over ten batches of eight concurrent local requests per server. The results from one run are in milliseconds, measured through reading the response body. The runner saves samples in `packages/dist/ssr.json`. External JavaScript bytes sum individual scripts gzipped at level 9. They exclude inline data, CSS and HTML.
+
+| Implementation | Median | p95 | External JS gzip |
+| --- | ---: | ---: | ---: |
+| Kofu | 2.83 | 5.34 | 14,764 bytes |
+| Next.js | 10.52 | 11.52 | 111,037 bytes |
+
+These measurements describe the initial route on a single machine. They do not cover the App Router, streaming, caching, framework features outside this fixture, cold starts, mobile networks or hosting services. Repeat on an idle host before making a performance claim.
 
 ## Installed applications
 
-The [HTTP runner](server/bench/report.mamba) warms each server with eight concurrent reads and measures ten more batches of eight. Times are milliseconds from starting the local HTTP request through reading the entire HTML body. Each response must succeed and include the Kofu snapshot. Todo uses the signed session of a viewer with an existing task in MongoDB, including after restart. The [20 examples](examples/projects/README.md) use fresh anonymous requests. Their persistence and service limits still apply.
+The [HTTP runner](server/bench/report.mamba) warms each server with eight concurrent reads and measures ten more batches of eight. Times are milliseconds from starting the local HTTP request through reading the entire HTML body. Each response must succeed and include the Kofu snapshot. Todo uses the signed session of a viewer with an existing task in MongoDB, including after restart. The [catalog](examples/projects/README.md) uses fresh anonymous requests. The historical sample below covers the original 20 applications. The current acceptance run checks all 99 IDs. Their persistence and service limits still apply.
 
 | App | Median ms | p95 ms | Client JS gzip bytes |
 | --- | ---: | ---: | ---: |
@@ -66,6 +79,6 @@ The [HTTP runner](server/bench/report.mamba) warms each server with eight concur
 | Map explorer | 1.28 | 3.21 | 19436 |
 | Music queue | 1.12 | 2.25 | 19753 |
 
-Goat Cafe serves a separate webpack client. Both variants used the same backend source with isolated MongoDB databases and passed the browser workflows. The sum of independently gzipped production JavaScript assets was **28,559 bytes for Kofu** and **65,957 bytes for the React reference**, a 56.7% reduction for this particular app. These byte counts exclude styles, fonts, images, source maps and protocol overhead.
+Goat Cafe serves a separate webpack client. Both variants used the same backend source with isolated MongoDB databases and passed the browser workflows. The sum of independently gzipped production JavaScript assets was **28,565 bytes for Kofu** and **65,960 bytes for the React reference**, a 56.7% reduction for this particular app. These byte counts exclude styles, fonts, images, source maps and protocol overhead.
 
 The measurements describe a local run with short bursts of reads. They do not predict throughput, failure rates or sustained load behind a proxy. Validate with a representative read/write mix, multiple workers, a durable data store and target devices before sizing an installation. See [HTTP serving limits](API.md#serving-requests) and [overload tests](server/tests/production.mamba).

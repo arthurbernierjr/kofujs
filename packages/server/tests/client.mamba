@@ -1,0 +1,68 @@
+# Kofu · client.mamba
+# Kofu server tests for client.
+
+grab {test} from 'node:test'
+grab assert from 'node:assert/strict'
+grab {bind} from '../dist/client'
+
+# Test · Action client shares a session, drops stale sessions and never retries a write
+# Setup    calls = []
+# Example    waitForIt assert.rejects save(), /session/i
+test 'Action client shares a session, drops stale sessions and never retries a write', (t) ->
+  calls = []
+  queue = []
+  # Function · reply
+  # Provide a controlled status and JSON body so the client can exercise response handling.
+  # Example    reply 200, body
+  reply = (status, body) -> {status, ok: status is 200, json: -> body}
+  # Function · send
+  # Collect the values in calls in encounter order so Action client shares a session, drops stale
+  # sessions and never retries a write can inspect the full sequence.
+  # In the body    next
+  # Example    send url, options
+  send = (url, options) ->
+    calls.push {url, options}
+    next = queue.shift()
+    panic next if next instanceof Error
+    next
+  t.mock.method globalThis, 'fetch', send
+  save = bind 'save'
+  remove = bind 'remove'
+
+  forEvery body in [nothing, {token: '  '}]
+    queue.push reply 200, body
+    waitForIt assert.rejects save(), /session/i
+  calls.length = 0
+  queue.push reply(503, {message: 'Unavailable'}), reply(200, {})
+  waitForIt assert.rejects save(), /Unavailable/
+  waitForIt assert.rejects save(), /session/i
+  assert.deepEqual (item.url forEvery item in calls), ['/_kofu/session', '/_kofu/session']
+
+  queue.push reply(200, {token: 'first'}), reply(200, {data: 1}), reply(200, {data: 2})
+  answers = waitForIt Promise.all [save(no), remove()]
+  assert.deepEqual answers, [1, 2]
+  assert.deepEqual (item.url forEvery item in calls.slice(2)), ['/_kofu/session', '/_kofu/actions/save', '/_kofu/actions/remove']
+  assert.equal calls[2].options.headers['X-Kofu-CSRF'], missing
+  assert.deepEqual JSON.parse(calls[3].options.body), {input: no}
+  assert.deepEqual JSON.parse(calls[4].options.body), {input: nothing}
+  forEvery {options} in calls.slice(3)
+    assert.equal options.headers['X-Kofu-CSRF'], 'first'
+    assert.equal options.method, 'POST'
+    assert.equal options.credentials, 'same-origin'
+    assert.equal options.mode, 'same-origin'
+    assert.equal options.redirect, 'error'
+
+  queue.push make Error('disconnected'), reply(422, {}), reply(403, {}), reply(403, {})
+  waitForIt assert.rejects save(1), /Reload before trying again/
+  assert.equal calls.length, 6
+  waitForIt assert.rejects save(2), /Action failed/
+  failures = waitForIt Promise.allSettled [save(3), remove(4)]
+  assert.deepEqual (failure.reason.status forEvery failure in failures), [403, 403]
+  assert.equal calls.length, 9
+  queue.push reply(200, {token: 'second'}), reply(200, {data: 'saved'})
+  assert.equal waitForIt(save(5)), 'saved'
+  assert.equal calls[9].url, '/_kofu/session'
+  assert.equal calls[10].options.headers['X-Kofu-CSRF'], 'second'
+  assert.equal calls.length, 11
+  assert.equal queue.length, 0
+  return

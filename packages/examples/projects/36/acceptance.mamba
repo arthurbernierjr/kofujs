@@ -1,0 +1,18 @@
+# Kofu · acceptance.mamba
+# Exercise Hotel calendar in a real browser. The project runner passes an open page to check and awaits
+# its assertions.
+# Entry points and helpers    check
+
+grab {exercise, finish} from '../check-lab'
+
+# Function · check
+# Drive the Hotel calendar workflow and verify the browser output after each interaction.
+# In the body    waitForIt finish page
+# Example    waitForIt check page
+check = (page) ->
+  waitForIt exercise page, 'Request nights 2–3', '1 stays'
+  waitForIt exercise page, 'Request nights 3–4', '2 stays'
+  waitForIt exercise page, 'Request nights 3–4', '2 stays'
+  waitForIt finish page
+
+share {check}

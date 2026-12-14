@@ -1,0 +1,232 @@
+# Kofu · edges.mamba
+# Kofu server tests for edges.
+
+grab {test} from 'node:test'
+grab assert from 'node:assert/strict'
+grab {randomBytes} from 'node:crypto'
+grab {serverFn, problem, actionBindings, createManifest} from '../dist/actions'
+grab {sessions, anonymousViewer} from '../dist/session'
+grab {listen} from '../dist/runtime'
+grab {health} from '../dist/health'
+grab {serve} from '../dist/http'
+grab {file} from './support'
+
+# Test · invalid and duplicate action declarations fail before serving
+# Require the failure path so invalid input cannot succeed silently.
+# Example    assert.throws (-> problem 500, 'internal'), /public 4xx/
+test 'invalid and duplicate action declarations fail before serving', ->
+  # Callback · assert.throws
+  # A private server failure must never become a deliberately public client error.
+  # Example    assert.throws (-> problem 500, 'internal'), /public 4xx/
+  assert.throws (-> problem 500, 'internal'), /public 4xx/
+  # Callback · assert.throws
+  # Require a callable handler before registering an action.
+  # Example    assert.throws (-> serverFn nothing), /action handler/
+  assert.throws (-> serverFn nothing), /action handler/
+  # Callback · assert.throws
+  # A missing module name cannot produce a stable action identifier.
+  # Example    assert.throws (-> actionBindings '', ['save']), /module name/
+  assert.throws (-> actionBindings '', ['save']), /module name/
+  # Callback · assert.throws
+  # An empty action module should fail registration before the first request.
+  # Example    assert.throws (-> actionBindings 'tasks', []), /at least one/
+  assert.throws (-> actionBindings 'tasks', []), /at least one/
+  # Callback · assert.throws
+  # Require a named export that the generated client can address.
+  # Example    assert.throws (-> actionBindings 'tasks', ['1']), /named action/
+  assert.throws (-> actionBindings 'tasks', ['1']), /named action/
+  # Callback · serverFn
+  # Pass item through unchanged to isolate the surrounding behavior of invalid and duplicate action
+  # declarations fail before serving.
+  # Example    item
+  save = serverFn (item) -> item
+  group = {name: 'tasks', functions: {save}}
+  # Callback · assert.throws
+  # Catch duplicate action identities while assembling the manifest.
+  # Example    assert.throws (-> createManifest [group, group]), /Duplicate action/
+  assert.throws (-> createManifest [group, group]), /Duplicate action/
+  group.file = __filename
+  # Callback · assert.throws
+  # Reject files outside the server module naming convention before creating browser bindings.
+  # Example    assert.throws (-> createManifest [group]), /server.mamba/
+  assert.throws (-> createManifest [group]), /server.mamba/
+  group.file = file
+  # Callback · assert.throws
+  # A physical module cannot be registered twice under separate entries.
+  # Example    assert.throws (-> createManifest [group, group]), /already registered/
+  assert.throws (-> createManifest [group, group]), /already registered/
+
+# Test · session identity survives a verified request and rotates on malformed cookies
+# Require the failure path so invalid input cannot succeed silently.
+# Example    assert.throws (-> sessions origin, randomBytes(4)), /32 bytes/
+test 'session identity survives a verified request and rotates on malformed cookies', ->
+  secret = randomBytes 32
+  origin = 'https://example.org'
+  # Callback · assert.throws
+  # Require a canonical browser origin before using the session middleware.
+  # Example    assert.throws()
+  assert.throws (-> sessions 'http://example.org', secret), /canonical/
+  # Callback · assert.throws
+  # Refuse an undersized signing key when the session service starts.
+  # Example    assert.throws (-> sessions origin, randomBytes(4)), /32 bytes/
+  assert.throws (-> sessions origin, randomBytes(4)), /32 bytes/
+  session = sessions origin, secret
+  jar = []
+  # Function · cookie
+  # Check the observed result of cookie with assert.equal before session identity survives a verified
+  # request and rotates on malformed cookies continues.
+  # In the body    jar.push "#{name}=#{value}"
+  # Example    assert.equal name, '__Host-kofu'
+  cookie = (name, value, options) ->
+    assert.equal name, '__Host-kofu'
+    assert.equal options.secure, yes
+    assert.equal options.httpOnly, yes
+    jar.push "#{name}=#{value}"
+  first = {headers: {}}
+  # Callback · assert.throws
+  # An anonymous viewer ID is available only after the request has a verified session.
+  # Example    assert.throws (-> anonymousViewer first), /verified/
+  assert.throws (-> anonymousViewer first), /verified/
+  token = session.open first, {cookie}
+  # Function · get
+  # Supply the fixed value missing to isolate the behavior of session identity survives a verified
+  # request and rotates on malformed cookies from varying input.
+  # Example    handlers.get '/_kofu/ready'
+  second = {headers: {cookie: jar[0]}, get: -> missing}
+  assert.equal session.verify(second), no
+  # Function · second.get
+  # In session identity survives a verified request and rotates on malformed cookies, second.get
+  # evaluates token.
+  # Example    handlers.get '/_kofu/ready'
+  second.get = -> token
+  assert.equal session.verify(second), yes
+  assert.equal anonymousViewer(first), anonymousViewer(second)
+  wrong = sessions origin, randomBytes(32)
+  assert.equal wrong.verify(second), no
+  second.headers.cookie = '__Host-kofu=invalid'
+  session.open second, {cookie}
+  assert.equal jar.length, 2
+  assert.notEqual anonymousViewer(first), anonymousViewer(second)
+
+# Test · enforce a fixed session deadline, including when the server restarts
+# A captured cookie and CSRF token cannot extend their lifetime by being reused.
+# Example    mamba --strict tests/edges.mamba
+test 'anonymous sessions expire on the server and bind to one origin', ->
+  secret = randomBytes 32
+  origin = 'https://example.org'
+  now = 1700000000000
+  # Function · clock
+  # Advance time without sleeps so the exact last valid millisecond is observable.
+  # Example    clock()
+  clock = -> now
+  forEvery duration in [0, -1, 1.5, '60000', 2592000001]
+    # Callback · configure
+    # Exercise the same duration validation used by the standalone transport.
+    # Example    configure()
+    configure = -> sessions origin, secret, duration
+    assert.throws configure, /sessionMaxAgeMs/
+  session = sessions origin, secret, 60000, clock
+  jar = []
+  # Function · cookie
+  # Capture the actual signed value and check that browser and server share a deadline.
+  # Example    session.open request, {cookie}
+  cookie = (name, value, options) ->
+    assert.equal options.maxAge, 60000
+    assert.equal options.sameSite, 'strict'
+    assert.equal options.path, '/'
+    jar.push "#{name}=#{value}"
+  first = {headers: {}}
+  csrf = session.open first, {cookie}
+  # Function · get
+  # Reuse the original token to distinguish session expiry from a missing header.
+  # Example    get 'x-kofu-csrf'
+  get = -> csrf
+  next = {headers: {cookie: jar[0]}, get}
+  now -= 1
+  assert.equal session.verify(next), no
+  now += 60000
+  assert.equal session.open(next, {cookie}), csrf
+  assert.equal jar.length, 1
+  assert.equal sessions(origin, secret, 60000, clock).verify(next), yes
+  assert.equal anonymousViewer(first), anonymousViewer(next)
+  assert.equal sessions(origin, secret, 1000, clock).verify(next), no
+  assert.equal sessions('https://other.example.org', secret, 60000, clock).verify(next), no
+  now += 1
+  assert.equal session.verify(next), no
+  assert.equal sessions(origin, secret, 120000, clock).verify(next), no
+  assert.equal jar.length, 1
+  next.headers.cookie = jar[0].replace '1700000060000', '1700000060001'
+  assert.equal sessions(origin, secret, 120000, clock).verify(next), no
+  next.headers.cookie = jar[0]
+  assert.notEqual session.open(next, {cookie}), csrf
+  assert.notEqual anonymousViewer(first), anonymousViewer(next)
+  assert.equal jar.length, 2
+  next.headers.cookie = jar[1]
+  assert.equal session.verify(next), no
+  next.headers.cookie = jar[0].replace /\.\d+\.\d+\./, '.'
+  assert.equal session.verify(next), no
+
+# Test · startup rejects invalid deadlines and incomplete configuration
+# Require the failure path so invalid input cannot succeed silently.
+# Example    assert.throws (-> listen nothing, 0, {graceMs: -1}), /grace/
+test 'startup rejects invalid deadlines and incomplete configuration', ->
+  # Callback · assert.throws
+  # A negative grace period cannot represent a valid shutdown deadline.
+  # Example    assert.throws (-> listen nothing, 0, {graceMs: -1}), /grace/
+  assert.throws (-> listen nothing, 0, {graceMs: -1}), /grace/
+  # Callback · assert.throws
+  # Serving an application requires a manifest that can resolve its actions.
+  # Example    assert.throws (-> serve {}), /manifest/
+  assert.throws (-> serve {}), /manifest/
+  # Callback · assert.throws
+  # The readiness probe must be callable so the server can obtain a current result.
+  # Example    assert.throws (-> health {}, nothing), /readiness/
+  assert.throws (-> health {}, nothing), /readiness/
+  # Callback · assert.throws
+  # Reject a deadline above the supported maximum before registering readiness checks.
+  # Example    assert.throws (-> health {}, (-> yes), 30001), /deadline/
+  assert.throws (-> health {}, (-> yes), 30001), /deadline/
+
+# Test · a failed readiness probe can recover on the very next request
+# Setup    handlers = make Map()
+# Example    assert.deepEqual replies, [503, {ok: no}, 200, {ok: yes}]
+test 'a failed readiness probe can recover on the very next request', ->
+  handlers = make Map()
+  # Function · get
+  # In a failed readiness probe can recover on the very next request, get evaluates handlers.set path,
+  # handler.
+  # Example    handlers.get '/_kofu/ready'
+  get = (path, handler) -> handlers.set path, handler
+  ready = no
+  # Function · probe
+  # Check ready before continuing in edges.
+  # In the body    yes
+  # Example    probe()
+  probe = ->
+    unless ready
+      panic make Error 'unavailable'
+    yes
+  health {get}, probe
+  read = handlers.get '/_kofu/ready'
+  replies = []
+  # Function · json
+  # Append the next entry to replies in encounter order so a failed readiness probe can recover on the
+  # very next request can inspect what happened during the callback.
+  # Example    json body
+  json = (body) -> replies.push body
+  # Function · status
+  # Capture the response status and return a chainable JSON responder for the handler test.
+  # In the body    {json}
+  # Example    status code
+  status = (code) ->
+    replies.push code
+    {json}
+  # Function · set
+  # Supply the fixed value nothing to isolate the behavior of a failed readiness probe can recover on
+  # the very next request from varying input.
+  # Example    handlers.set path, handler
+  response = {set: -> nothing, status}
+  waitForIt read {}, response
+  ready = yes
+  waitForIt read {}, response
+  assert.deepEqual replies, [503, {ok: no}, 200, {ok: yes}]

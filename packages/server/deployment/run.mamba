@@ -1,3 +1,7 @@
+# Kofu · run.mamba
+# Check run behavior during Kofu deployment validation.
+# Entry points and helpers    waitUntil, terminate, browserCheck, exercise, run, fail
+
 grab assert from 'node:assert/strict'
 grab path from 'node:path'
 grab {tmpdir} from 'node:os'
@@ -13,6 +17,10 @@ grab {stage} from './artifact'
 grab {proxy} from './proxy'
 grab {viewer, traffic} from './traffic'
 
+# Function · waitUntil
+# Poll a readiness condition until it succeeds or the allowed waiting period expires.
+# Condition    if waitForIt check()
+# Example    waitUntil 'MongoDB', listening
 waitUntil = (description, check) ->
   deadline = Date.now() + 20000
   while Date.now() < deadline
@@ -21,11 +29,18 @@ waitUntil = (description, check) ->
     waitForIt sleep 100
   panic make Error "Timed out waiting for #{description}"
 
+# Function · terminate
+# Signal a still-running child and wait for termination so the test can release its resources.
+# In the body    clearTimeout timeout
+# Example    terminate first
 terminate = (child, signal = 'SIGTERM') ->
   unless child?.pid and not child.exitCode? and not child.signalCode?
     return
   exited = once child, 'exit'
   child.kill signal
+  # Function · force
+  # In terminate, force evaluates child.kill 'SIGKILL'.
+  # Example    force()
   force = -> child.kill 'SIGKILL'
   timeout = setTimeout force, 15000
   attempt
@@ -33,6 +48,10 @@ terminate = (child, signal = 'SIGTERM') ->
   regardless
     clearTimeout timeout
 
+# Function · browserCheck
+# Drive a real Chromium session through the proxy to verify the user-facing deployment.
+# In the body    waitForIt browser.close()
+# Example    browserCheck edge
 browserCheck = (edge) ->
   # Trust only the disposable certificate's public key in this fresh browser.
   browser = waitForIt chromium.launch {args: ["--ignore-certificate-errors-spki-list=#{edge.pin}"]}
@@ -40,6 +59,9 @@ browserCheck = (edge) ->
     page = waitForIt browser.newPage()
     page.setDefaultTimeout 5000
     errors = []
+    # Callback · page.on
+    # Retain the failure for the final assertion, even if it occurs before the browser finishes the workflow.
+    # Example    errors.push error.message
     page.on 'pageerror', (error) -> errors.push error.message
     response = waitForIt page.goto edge.origin
     assert.equal response.status(), 200
@@ -54,6 +76,10 @@ browserCheck = (edge) ->
   regardless
     waitForIt browser.close()
 
+# Function · exercise
+# Stage the runtime and isolate the database before running load and recovery checks.
+# In the body    waitForIt terminate child
+# Example    exercise base, seconds
 exercise = (base, seconds) ->
   runtime = stage base
   db = path.join base, 'data'
@@ -64,12 +90,20 @@ exercise = (base, seconds) ->
   [database, external, a, b] = Array.from ports
   workers = [a, b]
   processes = []
+  # Function · startDatabase
+  # Use path.join to prepare the filesystem inputs for start Database in exercise.
+  # In the body    child
+  # Example    startDatabase()
   startDatabase = ->
     log = path.join base, "database-#{processes.length}.log"
     args = ['--dbpath', db, '--bind_ip', '127.0.0.1', '--port', String(database), '--nounixsocket', '--quiet', '--logpath', log]
     child = spawn (process.env.KOFU_MONGOD or 'mongod'), args, {cwd: base, stdio: 'ignore'}
     processes.push child
     waitForIt once child, 'spawn'
+    # Function · listening
+    # Detect early database exit while waiting for the test database to accept connections.
+    # In the body    existsSync(log) and readFileSync(log, 'utf8').includes 'Waiting for connections'
+    # Example    listening()
     listening = ->
       if child.exitCode?
         panic 'Isolated MongoDB failed to start.'
@@ -81,6 +115,10 @@ exercise = (base, seconds) ->
     KOFU_SESSION_KEY: randomBytes(32).toString 'hex'
     KOFU_ORIGIN: "https://127.0.0.1:#{external}"
     MONGO_URI: "mongodb://127.0.0.1:#{database}/rehearsal?directConnection=true"
+  # Function · start
+  # Launch a runtime instance with an isolated port setting while sharing the test environment.
+  # In the body    child
+  # Example    start a
   start = (port) ->
     settings = Object.assign {}, env, {PORT: String(port)}
     args = ['main.js']
@@ -92,6 +130,10 @@ exercise = (base, seconds) ->
     child = spawn process.execPath, args, {env: settings, cwd: runtime, stdio: 'inherit'}
     processes.push child
     waitForIt once child, 'spawn'
+    # Function · probe
+    # Exercise the request path for probe and expose its result to start.
+    # In the body    no
+    # Example    probe()
     probe = ->
       if child.exitCode?
         panic 'Worker failed to start.'
@@ -108,7 +150,15 @@ exercise = (base, seconds) ->
     second = waitForIt start b
     edge = proxy base, external, workers
     processes.push edge.child
+    # Function · healthy
+    # Poll the proxy for readiness before directing test traffic at the application.
+    # In the body    waitUntil 'healthy proxy', current
+    # Example    healthy()
     healthy = ->
+      # Function · current
+      # Distinguish a stopped proxy from a running instance that has yet to become healthy.
+      # In the body    no
+      # Example    current()
       current = ->
         if edge.child.exitCode?
           panic 'NGINX failed to start.'
@@ -123,13 +173,28 @@ exercise = (base, seconds) ->
       assert.equal (waitForIt edge.send target).status, 404
     waitForIt browserCheck edge
     viewers = waitForIt Promise.all (viewer(edge, i) forEvery i in [1..8])
+    # Function · rotate
+    # Replace a running instance while keeping the other instance available to handle requests.
+    # In the body    present 'Both workers restored.'
+    # Example    rotate duration, signal
     rotate = (duration, signal) ->
+      # Function · pause
+      # In rotate, pause evaluates sleep ms, nothing, {signal}.
+      # Example    pause duration * 300
       pause = (ms) -> sleep ms, nothing, {signal}
       waitForIt pause duration * 300
       waitForIt terminate first
       assert.equal first.exitCode, 0
       present 'Worker drained. Serving traffic through the other worker.'
+      # Function · logText
+      # Read the file synchronously so rotate checks the stored contents before the fixture is removed.
+      # Example    logText().includes ", 127.0.0.1:#{b} 200"
       logText = -> readFileSync path.join(base, 'traffic.log'), 'utf8'
+      # Function · failover
+      # Exercise a backend interruption and check that the remaining instance can keep serving
+      # requests.
+      # In the body    logText().includes ", 127.0.0.1:#{b} 200"
+      # Example    failover()
       failover = ->
         signal.throwIfAborted()
         logText().includes ", 127.0.0.1:#{b} 200"
@@ -137,15 +202,26 @@ exercise = (base, seconds) ->
       waitForIt pause 1500
       first = waitForIt start a
       offset = logText().length
+      # Function · both
+      # Check fresh log entries for requests handled by both instances and honor cancellation.
+      # In the body    workers.every seen
+      # Example    both()
       both = ->
         signal.throwIfAborted()
         after = logText().slice offset
+        # Function · seen
+        # In both, seen evaluates after.includes "127.0.0.1:#{port} 200".
+        # Example    seen port
         seen = (port) -> after.includes "127.0.0.1:#{port} 200"
         workers.every seen
       waitForIt waitUntil 'successful requests on both workers', both
       present 'Both workers restored.'
     present "Starting #{seconds}s HTTPS workload"
     samples = []
+    # Function · observe
+    # Use readFileSync to prepare the filesystem inputs for observe in start.
+    # In the body    nothing
+    # Example    observe()
     observe = ->
       if process.platform is 'linux' and second.exitCode is nothing
         attempt
@@ -183,8 +259,15 @@ exercise = (base, seconds) ->
     recovery = performance.now()
     mongo = waitForIt startDatabase()
     waitForIt healthy()
+    # Function · recovered
+    # Check that responses return to normal after the interrupted instance is restored.
+    # First step    answers = waitForIt Promise.all [edge.send('/_kofu/ready'), edge.send('/_kofu/ready')]
+    # Example    recovered()
     recovered = ->
       answers = waitForIt Promise.all [edge.send('/_kofu/ready'), edge.send('/_kofu/ready')]
+      # Callback · answers.every
+      # Evaluate answer.status is 200 as the selection condition used by recovered.
+      # Example    answer.status is 200
       answers.every (answer) -> answer.status is 200
     waitForIt waitUntil 'both database clients', recovered
     forEvery account in viewers
@@ -201,6 +284,10 @@ exercise = (base, seconds) ->
     forEvery child in processes.reverse()
       waitForIt terminate child
 
+# Function · run
+# Validate the requested load duration before starting the deployment test.
+# In the body    rmSync base, {recursive: yes, force: yes}
+# Example    run().catch fail
 run = ->
   seconds = Number (process.env.KOFU_LOAD_SECONDS or 120)
   unless Number.isInteger(seconds) and seconds >= 10 and seconds <= 3600
@@ -211,6 +298,10 @@ run = ->
   regardless
     rmSync base, {recursive: yes, force: yes}
 
+# Function · fail
+# Surface a deployment failure to the calling process with a concise message and failing status.
+# In the body    process.exitCode = 1
+# Example    fail error
 fail = (error) ->
   complain error.message
   process.exitCode = 1

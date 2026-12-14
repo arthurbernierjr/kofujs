@@ -1,14 +1,33 @@
+# Kofu · main.mamba
+# Kofu server tests for main.
+# Entry points and helpers    create
+
 grab express from 'express'
 grab {serve} from '@kofu/server'
 grab {route} from '@kofu/router'
 grab {Komponent} from '@kofu/core'
 grab {p} from '@kofu/view'
 
+# Blueprint · Page
+# Define Page for the surrounding test fixture.
+# Methods    present
+# Example    make Page
 blueprint Page inheritsFrom Komponent
+  # Method · Page.present
+  # Describe the Page view for Kofu. Rendering collects its child nodes and reactive reads.
+  # In the body    p @props.data
+  # Example    @present()
   present: -> p @props.data
 
+# Function · create
+# Create a single-route application with an injectable loader for page limit tests.
+# First step    app = express()
+# Example    create loader
 create = (loader) ->
   app = express()
+  # Function · context
+  # In create, context evaluates {}.
+  # Example    context()
   context = -> {}
   routes = [route '/', Page, {loader}]
   app.use serve {routes, context, maxPages: 1}

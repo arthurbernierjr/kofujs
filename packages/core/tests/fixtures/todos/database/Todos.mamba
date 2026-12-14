@@ -1,25 +1,52 @@
+# Kofu · Todos.mamba
+# Kofu core tests for todos.
+# Entry points and helpers    publicTodo
+
 grab {randomUUID} from 'node:crypto'
 
 # Never return a database document directly to the browser.
+# Function · publicTodo
+# Never return a database document directly to the browser.
+# In the body    revision: doc.revision
+# Example    publicTodo doc
 publicTodo = (doc) ->
   id: doc._id
   title: doc.title
   done: doc.done
   revision: doc.revision
 
+# Blueprint · Todos
+# Kofu core tests for todos.
+# Methods    prepare, list, add, change, remove
+# Example    make Todos db
 blueprint Todos
+  # Method · Todos.constructor
+  # Initialize Todos with db.
+  # In the body    @rows = db.collection 'todos'
+  # Example    make Todos db
   constructor: (db) ->
     @rows = db.collection 'todos'
 
+  # Method · Todos.prepare
+  # In Todos, Todos.prepare evaluates @rows.createIndex {owner: 1, createdAt: -1, _id: -1}.
+  # Example    @prepare()
   prepare: ->
     @rows.createIndex {owner: 1, createdAt: -1, _id: -1}
 
+  # Method · Todos.list
+  # Fetch the viewer's tasks in a deterministic order and materialize the query cursor.
+  # In the body    _.map docs, publicTodo
+  # Example    @list owner
   list: (owner :: String) ->
     cursor = @rows.find {owner}
     cursor.sort {createdAt: -1, _id: -1}
     docs = waitForIt cursor.toArray()
     _.map docs, publicTodo
 
+  # Method · Todos.add
+  # Insert a new task for the current viewer and return the fields the client needs.
+  # In the body    publicTodo doc
+  # Example    @add owner, title
   add: (owner :: String, title :: String) ->
     doc =
       _id: randomUUID()
@@ -31,12 +58,23 @@ blueprint Todos
     waitForIt @rows.insertOne doc
     publicTodo doc
 
+  # Method · Todos.change
+  # @reference mongo
+  # Change a Todo only if its ID, owner and revision all match the stored row. The database applies
+  # the fields and increments the revision in a single update. Return the public projection of the
+  # updated row or nothing when no row matched. A caller can ask the user to refresh instead of
+  # overwriting a newer edit.
+  # Example    saved = waitForIt @change owner, item, {done: yes}
   change: (owner :: String, item, fields) ->
     match = {_id: item.id, owner, revision: item.revision}
     update = {$set: fields, $inc: {revision: 1}}
     doc = waitForIt @rows.findOneAndUpdate match, update, {returnDocument: 'after'}
     if doc then publicTodo doc otherwise nothing
 
+  # Method · Todos.remove
+  # Remove the targeted record only when the viewer and task version match the request.
+  # In the body    result.deletedCount is 1
+  # Example    @remove owner, item
   remove: (owner :: String, item) ->
     match = {_id: item.id, owner, revision: item.revision}
     result = waitForIt @rows.deleteOne match

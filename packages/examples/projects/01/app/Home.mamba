@@ -1,3 +1,7 @@
+# Kofu · Home.mamba
+# Render the Bookstore project. The route provides props to Home and Kofu binds the same view in the
+# browser.
+
 grab {main, section, div, p, h1, h2, span} from 'kofujs/view'
 grab {Studio, money} from './studio'
 grab {Link} from 'kofujs/core'
@@ -7,17 +11,44 @@ books = [
   {id: 'type', title: 'A Life in Type', genre: 'Design', price: 2500}
   {id: 'fog', title: 'Under Fog', genre: 'Fiction', price: 1200}
 ]
+# Blueprint · Home
+# Render the Bookstore project. The route provides props to Home and Kofu binds the same view in the
+# browser.
+# Methods    present
+# Example    make Home
 blueprint Home inheritsFrom Studio
+  # Method · Home.present
+  # Describe the Home view for Kofu. Rendering collects its child nodes and reactive reads.
+  # In the body    card book forEvery book in books when choice is 'All' or choice is book.genre
+  # Example    @present()
   present: ->
     {params, search, router} = @props
     choice = search.genre or 'All'
+    # Callback · books.find
+    # Evaluate book.id is params.id as the selection condition used by Home.present.
+    # Example    book.id is params.id
     selected = books.find (book) -> book.id is params.id
+    # Function · filter
+    # In Home.present, filter evaluates router.navigate {name: 'shelf', search: {genre}}.
+    # Example    filter genre
     filter = (genre) -> router.navigate {name: 'shelf', search: {genre}}
+    # Function · card
+    # Build the view around “View ” inside Home.present and keep its nested content in render order.
+    # First step    span '.eyebrow', book.genre
+    # Example    card book
     card = (book) ->
+      # Callback · section
+      # Build the view around “View ” inside card and keep its nested content in render order.
+      # Example    section {key: book.id}, -> …
       section {key: book.id}, ->
         span '.eyebrow', book.genre
         h2 book.title
         Link router, {name: 'book', params: {id: book.id}, search: {genre: choice}}, 'View ' + book.title
+    # Callback · main
+    # Build the view around “Bookstore” inside Home.present and keep its nested content in render
+    # order.
+    # In the body    card book forEvery book in books when choice is 'All' or choice is book.genre
+    # Example    main => …
     main =>
       @brand "Bookstore", "01"
       h1 'Paper & ink'
@@ -30,6 +61,10 @@ blueprint Home inheritsFrom Studio
         Link router, {name: 'shelf', search: {genre: choice}}, 'Back to shelf'
       otherwise
         @choices ['All', 'Design', 'Fiction'], choice, filter
+        # Callback · div
+        # Use card book forEvery book in books when choice is 'All' or choice is book.genre to compute the
+        # value needed by Home.present.
+        # Example    div '.grid', -> …
         div '.grid', ->
           card book forEvery book in books when choice is 'All' or choice is book.genre
 

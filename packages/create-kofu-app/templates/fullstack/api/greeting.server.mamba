@@ -1,5 +1,14 @@
+# Kofu · greeting.server.mamba
+# Starter greeting.server module for the fullstack template. The generator copies this file into the
+# new application.
+
 grab {serverFn} from '@kofu/server'
 
+# Callback · serverFn
+# Check input is 'again' then 'Hello again.' otherwise 'Hello from Kofu.' before continuing in
+# greeting.server.
+# Condition    if input is 'again' then 'Hello again.' otherwise 'Hello from Kofu.'
+# Example    greet = serverFn (input) -> …
 greet = serverFn (input) ->
   if input is 'again' then 'Hello again.' otherwise 'Hello from Kofu.'
 

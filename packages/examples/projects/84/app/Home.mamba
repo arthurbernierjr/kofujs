@@ -1,11 +1,29 @@
+# Kofu · Home.mamba
+# Render the Kanban board project. The route provides props to Home and Kofu binds the same view in the
+# browser.
+
 grab {main, section, div, form, p, h1, h2, input, button} from 'kofujs/view'
 grab {Studio} from './studio'
 
 stages = ['Backlog', 'Working', 'Done']
 seed = [{id: 'a', title: 'Test signup', stage: 0}, {id: 'b', title: 'Design forms', stage: 1}]
+# Blueprint · Home
+# Render the Kanban board project. The route provides props to Home and Kofu binds the same view in the
+# browser.
+# Methods    state, komponentDidMount, add, update, card, present
+# Example    make Home
 blueprint Home inheritsFrom Studio
+  # Method · Home.state
+  # In Home, Home.state evaluates {cards: seed, title: ''}.
+  # Example    @state()
   state: -> {cards: seed, title: ''}
+  # Method · Home.komponentDidMount
+  # Start @komponentDidMount() after the page has mounted so its browser dependencies are available.
+  # Example    @komponentDidMount()
   komponentDidMount: -> @setState cards: @restore 'board', seed
+  # Method · Home.add
+  # Cancel the browser’s default action so the application can handle this interaction without navigating away.
+  # Example    @add event
   add: (event) =>
     event.preventDefault()
     title = @state.title.trim()
@@ -14,36 +32,91 @@ blueprint Home inheritsFrom Studio
       if @persist 'board', cards
         @setState {cards, title: ''}
 
+  # Method · Home.update
+  # Merge the patch into the matching card while keeping the other cards unchanged.
+  # In the body    @setState {cards}
+  # Example    @update card, {title: event.target.value}
   update: (card, patch) =>
+    # Function · replace
+    # Check row.id is card.id then Object.assign({}, row, patch) otherwise row before continuing in
+    # Home.update.
+    # Condition    if row.id is card.id then Object.assign({}, row, patch) otherwise row
+    # Example    replace row
     replace = (row) -> if row.id is card.id then Object.assign({}, row, patch) otherwise row
     cards = _.map @state.cards, replace
     if @persist 'board', cards
       @setState {cards}
 
+  # Method · Home.card
+  # Bind title edits and stage changes to this card's stable identifier.
+  # In the body    p stages[card.stage]
+  # Example    @card card
   card: (card) =>
+    # Function · edit
+    # In Home.card, edit evaluates @update card, {title: event.target.value}.
+    # Example    edit event
     edit = (event) => @update card, {title: event.target.value}
+    # Function · move
+    # Move the card by a relative step only when the destination stage is on the board.
+    # In the body    @update card, {stage}
+    # Example    move (if event.key is 'ArrowRight' then 1 otherwise -1)
     move = (step) =>
       stage = card.stage + step
       if stage >= 0 and stage < stages.length
         @update card, {stage}
+    # Function · stroke
+    # Cancel the browser’s default action so the application can handle this interaction without navigating away.
+    # Example    stroke event
     stroke = (event) ->
       if event.altKey and event.key in ['ArrowRight', 'ArrowLeft']
         event.preventDefault()
         move (if event.key is 'ArrowRight' then 1 otherwise -1)
+    # Callback · section
+    # Position the keyed card in the grid column corresponding to its zero-based stage.
+    # In the body    p stages[card.stage]
+    # Example    section {key: card.id, style: "grid-column:#{card.stage + 1}"}, -> …
     section {key: card.id, style: "grid-column:#{card.stage + 1}"}, ->
       input {value: card.title, oninput: edit, onkeydown: stroke, 'aria-label': 'Task ' + card.id}
+      # Callback · div
+      # Build the view around “Left” inside stroke and keep its nested content in render order.
+      # Example    div '.row', -> …
       div '.row', ->
+        # Function · onclick
+        # Work with local state in Home.card.
+        # Example    onclick()
         button {onclick: (-> move -1), disabled: card.stage is 0}, 'Left'
+        # Function · onclick
+        # Work with local state in Home.card.
+        # Example    onclick()
         button {onclick: (-> move 1), disabled: card.stage is 2}, 'Right'
       p stages[card.stage]
+  # Method · Home.present
+  # Describe the Home view for Kofu. Rendering collects its child nodes and reactive reads.
+  # In the body    @notice()
+  # Example    @present()
   present: ->
+    # Callback · main
+    # Build the view around “Kanban board” inside Home.present and keep its nested content in render
+    # order.
+    # In the body    @notice()
+    # Example    main => …
     main =>
       @brand "Kanban board", "84"
       h1 'Project board'
       p 'Edit a title in place. Use Alt and the arrow keys to move the card.'
+      # Callback · form
+      # Build the view around “New task” inside Home.present and keep its nested content in render
+      # order.
+      # In the body    button '.primary', 'Add task'
+      # Example    form {onsubmit: @add}, => …
       form {onsubmit: @add}, =>
         @field 'title', 'New task'
         button '.primary', 'Add task'
+      # Callback · div
+      # Group the h2, @card view calls under Home.present so Kofu attaches their output to the same
+      # parent.
+      # In the body    @card card forEvery card in @state.cards
+      # Example    div '.board', => …
       div '.board', =>
         h2 title forEvery title in stages
         @card card forEvery card in @state.cards

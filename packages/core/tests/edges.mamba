@@ -1,0 +1,643 @@
+# Kofu · edges.mamba
+# Kofu core tests for edges.
+
+grab {test} from 'node:test'
+grab assert from 'node:assert/strict'
+grab {JSDOM} from 'jsdom'
+grab {Collection, Model, Events, Komponent, mount, hydrate, Routed, Router, QueryClient, derived, createStore} from '@kofu/core'
+grab {render} from '@kofu/core/render'
+grab {route, matcher} from '@kofu/router'
+grab {html} from '@kofu/view/html'
+grab {div, input, komponent, a, img} from '@kofu/view'
+grab {sync} from '../dist/rest'
+
+# Test · invalid event and model inputs fail before changing the collection
+# Setup    bus = make Events()
+# Example    assert.throws (-> bus.on '  ', (-> yes)), /event name/
+test 'invalid event and model inputs fail before changing the collection', ->
+  bus = make Events()
+  # Callback · assert.throws
+  # Whitespace alone must not create a subscription that no named event can reach.
+  # Example    assert.throws (-> bus.on '  ', (-> yes)), /event name/
+  assert.throws (-> bus.on '  ', (-> yes)), /event name/
+  # Callback · assert.throws
+  # Reject a missing callback during subscription rather than failing on the first event.
+  # Example    assert.throws (-> bus.on 'save', nothing), /handler/
+  assert.throws (-> bus.on 'save', nothing), /handler/
+  # Callback · assert.throws
+  # Listening requires a source that can register and release the owned subscription.
+  # Example    assert.throws (-> bus.listenTo {}, 'save', (-> yes)), /source/
+  assert.throws (-> bus.listenTo {}, 'save', (-> yes)), /source/
+  list = make Collection()
+  # Callback · assert.throws
+  # Reject a non-list replacement before discarding any current collection members.
+  # Example    assert.throws (-> list.replaceAll {}), /array/
+  assert.throws (-> list.replaceAll {}), /array/
+  # Callback · assert.throws
+  # Boolean IDs cannot be indexed as string or numeric record identities.
+  # Example    assert.throws (-> list.add {id: no}), /numeric id/
+  assert.throws (-> list.add {id: no}), /numeric id/
+  # Callback · assert.throws
+  # An array must not become an attribute record with numeric field names.
+  # Example    assert.throws (-> make Model []), /attribute object/
+  assert.throws (-> make Model []), /attribute object/
+  assert.deepEqual list.toJSON(), []
+
+# Test · writes serialize and preserve changes made while waiting for the server
+# Setup    row = make Model()
+# Example    waitForIt assert.rejects row.fetch(), /saved record/
+test 'writes serialize and preserve changes made while waiting for the server', ->
+  row = make Model()
+  waitForIt assert.rejects row.fetch(), /saved record/
+  waitForIt assert.rejects row.destroy(), /saved record/
+  waitForIt assert.rejects row.save({id: 1}), /identifiers/
+  # Function · row.sync
+  # Supply the fixed value nothing to isolate the behavior of writes serialize and preserve changes
+  # made while waiting for the server from varying input.
+  # Example    sync({}, 'GET')
+  row.sync = -> nothing
+  waitForIt assert.rejects row.save(), /return a record/
+  row.set 'id', 1
+  gate = Promise.withResolvers()
+  # Function · row.sync
+  # In writes serialize and preserve changes made while waiting for the server, row.sync evaluates
+  # gate.promise.
+  # Example    sync({}, 'GET')
+  row.sync = -> gate.promise
+  saving = row.save {title: 'before'}
+  waitForIt assert.rejects row.save(), /already/
+  waitForIt assert.rejects row.fetch(), /pending/
+  waitForIt assert.rejects row.destroy(), /pending/
+  row.set 'title', 'after'
+  gate.resolve {title: 'old'}
+  waitForIt assert.rejects saving, /Local changes/
+  assert.equal row.get('title'), 'after'
+  # Function · row.sync
+  # Supply the fixed value nothing to isolate the behavior of writes serialize and preserve changes
+  # made while waiting for the server from varying input.
+  # Example    sync({}, 'GET')
+  row.sync = -> nothing
+  waitForIt row.save {title: 'final'}
+  assert.equal row.get('title'), 'final'
+
+# Test · REST resolves a resource URL in context and encodes the record segment
+# Require the failure path so invalid input cannot succeed silently.
+# Example    waitForIt assert.rejects sync({}, 'GET'), /collection URL/
+test 'REST resolves a resource URL in context and encodes the record segment', ->
+  waitForIt assert.rejects sync({}, 'GET'), /collection URL/
+  row = make Model {id: '..'}
+  # Function · row.url
+  # Read base from the current receiver so REST resolves a resource URL in context and encodes the
+  # record segment can distinguish instance data from a local binding.
+  # Example    row.url()
+  row.url = -> @base
+  row.base = '/items/'
+  waitForIt assert.rejects row.fetch(), /record ID/
+  valid = make Model {id: 'a/b'}
+  valid.url = row.url
+  valid.base = row.base
+  # Function · send
+  # Check the observed result of send with assert.equal before REST resolves a resource URL in context
+  # and encodes the record segment continues.
+  # In the body    {ok: yes, status: 204}
+  # Example    send url
+  send = (url) ->
+    assert.equal url, '/items/a%2Fb'
+    {ok: yes, status: 204}
+  assert.equal (waitForIt valid.sync 'DELETE', nothing, {fetch: send}), nothing
+
+# Test · query readers see one optimistic write and failed background reads preserve data
+# Setup    cache = make QueryClient()
+# Example    assert.throws (-> cache.peek [NaN]), /JSON/
+test 'query readers see one optimistic write and failed background reads preserve data', ->
+  cache = make QueryClient()
+  # Callback · assert.throws
+  # Reject NaN before serialization can turn it into the same cache key as null.
+  # Example    assert.throws (-> cache.peek [NaN]), /JSON/
+  assert.throws (-> cache.peek [NaN]), /JSON/
+  # Function · failed
+  # Simulate an offline read to exercise recovery after the request fails.
+  # Example    failed()
+  failed = -> panic make Error 'offline'
+  waitForIt assert.rejects cache.mutate('new', failed), /offline/
+  assert.equal cache.peek('new'), missing
+  cache.set 'count', 1
+  gate = Promise.withResolvers()
+  # Function · write
+  # In query readers see one optimistic write and failed background reads preserve data, write
+  # evaluates gate.promise.
+  # Example    write()
+  write = -> gate.promise
+  # Function · optimistic
+  # Evaluate the arithmetic expression n + 1 with the operands supplied by query readers see one
+  # optimistic write and failed background reads preserve data.
+  # Example    optimistic n
+  optimistic = (n) -> n + 1
+  saving = cache.mutate 'count', write, {optimistic}
+  waitForIt assert.rejects cache.mutate('count', write), /progress/
+  assert.equal (waitForIt cache.fetch 'count', failed), 2
+  gate.resolve 3
+  assert.equal (waitForIt saving), 3
+  observed = Promise.withResolvers()
+  opts = {background: yes, onError: observed.resolve}
+  first = cache.fetch 'count', failed, opts
+  second = cache.fetch 'count', failed, opts
+  assert.equal (waitForIt first), 3
+  assert.equal (waitForIt second), 3
+  assert.match (waitForIt observed.promise).message, /offline/
+  assert.equal cache.peek('count'), 3
+  value = createStore 4
+  # Callback · derived
+  # Evaluate the arithmetic expression n * 2 with the operands supplied by query readers see one
+  # optimistic write and failed background reads preserve data.
+  # Example    n * 2
+  doubled = derived value, (n) -> n * 2
+  assert.equal doubled.get(), 8
+
+# Blueprint · Note
+# Define Note for the surrounding test fixture.
+# Methods    present
+# Example    make Note
+blueprint Note inheritsFrom Komponent
+  # Method · Note.present
+  # Describe the Note view for Kofu. Rendering collects its child nodes and reactive reads.
+  # In the body    div '#note.title', {className: 'small'}, 'Hello'
+  # Example    @present()
+  present: -> div '#note.title', {className: 'small'}, 'Hello'
+
+# Test · route declaration errors, typed links, and wildcard priority
+# Require the failure path so invalid input cannot succeed silently.
+# Example    assert.throws (-> route '/bad?', Note), /pattern/
+test 'route declaration errors, typed links, and wildcard priority', ->
+  # Callback · assert.throws
+  # Keep the query portion separate from the declared path pattern.
+  # Example    assert.throws (-> route '/bad?', Note), /pattern/
+  assert.throws (-> route '/bad?', Note), /pattern/
+  # Callback · assert.throws
+  # Require an absolute path for a top-level route so it has an unambiguous root.
+  # Example    assert.throws (-> matcher [route('relative', Note)]), /slash/
+  assert.throws (-> matcher [route('relative', Note)]), /slash/
+  # Callback · assert.throws
+  # A child path must extend its parent instead of starting a second absolute path.
+  # Example    assert.throws (-> matcher [route('/', Note, [route('/bad', Note)])]), /relative/
+  assert.throws (-> matcher [route('/', Note, [route('/bad', Note)])]), /relative/
+  # Callback · assert.throws
+  # Two path segments cannot safely supply the same parameter name.
+  # Example    assert.throws (-> matcher [route('/:id/:id', Note)]), /Duplicate parameter/
+  assert.throws (-> matcher [route('/:id/:id', Note)]), /Duplicate parameter/
+  # Callback · assert.throws
+  # A route name must resolve to exactly one pattern when building a URL.
+  # Example    assert.throws()
+  assert.throws (-> matcher [route('/a', Note, {name: 'a'}), route('/b', Note, {name: 'a'})]), /Duplicate route name/
+  # Callback · assert.throws
+  # Do not allow a parameter to shadow the built-in constructor property.
+  # Example    assert.throws (-> matcher([route('/:constructor', Note)])('/x')), /Invalid route/
+  assert.throws (-> matcher([route('/:constructor', Note)])('/x')), /Invalid route/
+  item = route '/item/:id', Note, {name: 'item', params: {id: Number}}
+  onlyItem = matcher [item]
+  # Callback · assert.throws
+  # An empty dynamic segment cannot round-trip through a required numeric parameter.
+  # Example    assert.throws (-> onlyItem.href {name: 'item', params: {id: ''}}), /Invalid route/
+  assert.throws (-> onlyItem.href {name: 'item', params: {id: ''}}), /Invalid route/
+  fallback = route '*', Note
+  fixed = route '/item/1', Note
+  forEvery routes in [[fallback, item, fixed], [item, fallback, fixed]]
+    find = matcher routes
+    assert.equal find('/item/1.5').params.id, 1.5
+    assert.equal find('/other').unmatched, yes
+    # Callback · assert.throws
+    # Reject a nonnumeric parameter before an invalid value reaches the page loader.
+    # Example    assert.throws (-> find '/item/NaN'), /Invalid route/
+    assert.throws (-> find '/item/NaN'), /Invalid route/
+    # Callback · assert.throws
+    # An unknown route name must fail before navigation changes browser history.
+    # Example    assert.throws (-> find.href {name: 'bad'}), /Unknown/
+    assert.throws (-> find.href {name: 'bad'}), /Unknown/
+    # Callback · assert.throws
+    # A named link needs every required path parameter before it can be constructed.
+    # Example    assert.throws (-> find.href {name: 'item'}), /Invalid route/
+    assert.throws (-> find.href {name: 'item'}), /Invalid route/
+    forEvery id in ['', '.', '..']
+      # Callback · assert.throws
+      # Reject segments that a URL parser would erase or normalize into a different path.
+      # Example    assert.throws (-> find.href {name: 'item', params: {id}}), /Invalid route/
+      assert.throws (-> find.href {name: 'item', params: {id}}), /Invalid route/
+    # Callback · assert.throws
+    # A generated URL must resolve back to the named route even when a static sibling takes priority.
+    # Example    assert.throws (-> find.href {name: 'item', params: {id: 1}}), /Invalid route/
+    assert.throws (-> find.href {name: 'item', params: {id: 1}}), /Invalid route/
+
+# Test · render boundaries choose the innermost handler and honor reuse
+# Setup    router = {options: {}, scope: -> {}}
+# Example    assert.match view(102), /Loading/
+test 'render boundaries choose the innermost handler and honor reuse', ->
+  # Function · scope
+  # In render boundaries choose the innermost handler and honor reuse, scope evaluates {}.
+  # Example    scope()
+  router = {options: {}, scope: -> {}}
+  # Function · view
+  # Render a synthetic route result to test how the outlet chooses layouts and status pages.
+  # In the body    render Routed, {router, result}
+  # Example    view(102)
+  view = (status, chain = []) ->
+    result = {status, page: {chain}}
+    render Routed, {router, result}
+  assert.match view(102), /Loading/
+  assert.match view(404), /not found/
+  assert.match view(500), /refresh/
+  assert.match view(500, [{error: Note}]), /Hello/
+  page = {chain: [{Page: Note, reuse: yes}]}
+  assert.match render(Routed, {router, result: {page, values: [nothing]}}), /class="title small"/
+
+# Blueprint · Panel
+# Define Panel for the surrounding test fixture.
+# Methods    present
+# Example    make Panel
+blueprint Panel inheritsFrom Komponent
+  # Method · Panel.present
+  # Describe the Panel view for Kofu. Rendering collects its child nodes and reactive reads.
+  # In the body    @props.draw()
+  # Example    @present()
+  present: -> @props.draw()
+
+# Test · destinations are checked before HTML serialization, adoption and every DOM patch
+# Compare the raw serializer with the component path so neither entry can bypass the policy.
+# Example    mamba --strict tests/edges.mamba
+test 'URL attributes have one policy across the server and live DOM', ->
+  dom = make JSDOM '<main></main>'
+  global.document = dom.window.document
+  host = document.querySelector 'main'
+  png = 'data:image/png;base64,iVBORw0KGgo='
+  # Function · link
+  # Supply fresh props for each render so a rejected update can be followed by a valid one.
+  # Example    link '/catalog'
+  link = (href) ->
+    # Callback · draw
+    # Build the anchor only when the component is rendering inside a root.
+    # Example    draw()
+    draw: -> a {href}, 'Browse'
+  # Function · raw
+  # Exercise the public HTML serializer directly, without the component attribute adapter.
+  # Example    raw 'form', {action: '/orders'}
+  raw = (sel, attrs) -> html {sel, data: {attrs, controls: {}}, children: []}
+  # Function · reject
+  # Require each unsupported destination to fail even if the attribute has mixed case.
+  # Example    reject 'button', {formAction: 'custom:next'}
+  reject = (tag, attrs) ->
+    # Callback · serialize
+    # Defer serialization until the assertion is observing it.
+    # Example    serialize()
+    serialize = -> raw tag, attrs
+    assert.throws serialize, /URL/
+  attempt
+    reject 'form', {action: 'custom:next'}
+    reject 'button', {formAction: 'file:example'}
+    reject 'img', {SRC: 'data:text/plain,hello'}
+    reject 'img', {srcset: '/small 1x, /large 2x'}
+    reject 'a', {ping: '/log'}
+    reject 'a', {href: png}
+    reject 'a', {HREF: 'custom:next'}
+    reject 'input', {src: png}
+    assert.equal raw('a', {href: no}), '<a></a>'
+    assert.match raw('img', {src: png}), /image\/png/
+    assert.match raw('form', {action: '/save'}), /action="\/save"/
+    forEvery href in ['#items', '?q=books', './a b', '../read', '/path?a=b&c=d', 'https://example.org', 'HTTP://example.org/path']
+      host.innerHTML = render Panel, link(href)
+      root = mount Panel, host, link(href), yes
+      assert.equal host.firstChild.getAttribute('href'), href
+      root.unmount()
+    invalid = ['javascript:ignored', 'DATA:,text', ' //example.org', '//example.org', 'https://', 'custom:next', 'java\nscript:ignored', '/\\example.org', yes, {}]
+    forEvery href in invalid
+      # Callback · server
+      # Render the same destination on the server and on an empty browser host.
+      # Example    server()
+      server = -> render Panel, link(href)
+      # Callback · browser
+      # Mount should reject invalid props before creating a live link.
+      # Example    browser()
+      browser = -> mount Panel, host, link(href)
+      assert.throws server, /URL/
+      assert.throws browser, /URL/
+    host.innerHTML = '<a href="/safe">Browse</a>'
+    # Callback · adopt
+    # The rendered props must pass validation even if the existing anchor is safe.
+    # Example    adopt()
+    adopt = -> mount Panel, host, link('custom:next'), yes
+    assert.throws adopt, /URL/
+    root = mount Panel, host, link('/safe')
+    root.update link 'custom:next'
+    assert.throws root.flush, /URL/
+    assert.equal host.firstChild.getAttribute('href'), '/safe'
+    root.update link '/next'
+    root.flush()
+    assert.equal host.firstChild.getAttribute('href'), '/next'
+    root.unmount()
+  regardless
+    delete global.document
+    dom.window.close()
+
+# Test · failed mounts release the host and bad attributes never render
+# Setup    dom = make JSDOM '<main></main>'
+# Example    assert.throws (-> mount Panel, host, {draw: -> 1}), /present must/
+test 'failed mounts release the host and bad attributes never render', ->
+  dom = make JSDOM '<main></main>'
+  global.document = dom.window.document
+  host = document.querySelector 'main'
+  attempt
+    # Callback · assert.throws
+    # Fail at the component boundary when presentation returns a number instead of a view node.
+    # Example    assert.throws (-> mount Panel, host, {draw: -> 1}), /present must/
+    assert.throws (-> mount Panel, host, {draw: -> 1}), /present must/
+    # Callback · assert.throws
+    # Catch non-callable event bindings during rendering before a visitor clicks.
+    # Example    assert.throws (-> render Panel, {draw: -> div {onclick: 1}}), /event handler/
+    assert.throws (-> render Panel, {draw: -> div {onclick: 1}}), /event handler/
+    # Callback · assert.throws
+    # Reject malformed attribute names before serializing the opening tag.
+    # Example    assert.throws (-> render Panel, {draw: -> div {'bad name': 'value'}}), /Invalid HTML/
+    assert.throws (-> render Panel, {draw: -> div {'bad name': 'value'}}), /Invalid HTML/
+    # Callback · assert.throws
+    # A key must be a supported stable value that the renderer can compare across presentations.
+    # Example    assert.throws (-> render Panel, {draw: -> div [komponent(Note, {key: {}})]}), /key must/
+    assert.throws (-> render Panel, {draw: -> div [komponent(Note, {key: {}})]}), /key must/
+    # Callback · assert.throws
+    # A void input cannot contain child nodes in the browser DOM.
+    # Example    assert.throws (-> input 'child'), /cannot have children/
+    assert.throws (-> input 'child'), /cannot have children/
+    # Function · draw
+    # In failed mounts release the host and bad attributes never render, draw evaluates input
+    # {autofocus: yes}.
+    # Example    @props.draw()
+    assert.match render(Panel, {draw: -> input {autofocus: yes}}), /autofocus/
+    # Function · draw
+    # In failed mounts release the host and bad attributes never render, draw evaluates div
+    # [komponent(Note)].
+    # Example    @props.draw()
+    root = mount Panel, host, {draw: -> div [komponent(Note)]}
+    assert.equal host.textContent, 'Hello'
+    # Callback · assert.throws
+    # Prevent a second root from claiming a host that already owns a mounted component.
+    # Example    assert.throws (-> mount Note, host), /already/
+    assert.throws (-> mount Note, host), /already/
+    root.unmount()
+    root.unmount()
+    root.commit()
+    assert.equal root.instance, nothing
+  regardless
+    dom.window.close()
+    Reflect.deleteProperty global, 'document'
+
+# Test · a malformed bootstrap snapshot is discarded and a failed router is stopped
+# Setup    dom = make JSDOM '<main></main><script id="kofu-data">{"path":"/"}</script>'
+# Example    waitForIt assert.rejects hydrate({}), /mount point/
+test 'a malformed bootstrap snapshot is discarded and a failed router is stopped', ->
+  dom = make JSDOM '<main></main><script id="kofu-data">{"path":"/"}</script>'
+  global.window = dom.window
+  global.document = window.document
+  attempt
+    waitForIt assert.rejects hydrate({}), /mount point/
+    host = document.querySelector 'main'
+    stopped = no
+    # Function · start
+    # Check the observed result of start with assert.ok before a malformed bootstrap snapshot is
+    # discarded and a failed router is stopped continues.
+    # First step    assert.ok not state
+    # Example    router.start dom.window, show
+    start = (browser, show, state) ->
+      assert.ok not state
+      panic make Error 'cannot start'
+    # Function · stop
+    # Record a stop request so the caller can verify cleanup.
+    # Example    router.stop()
+    stop = -> stopped = yes
+    waitForIt assert.rejects hydrate({host, router: {start, stop}}), /cannot start/
+    assert.ok stopped
+    assert.equal document.getElementById('kofu-data'), nothing
+    document.body.insertAdjacentHTML 'beforeend', '<script id="kofu-data">null</script>'
+    waitForIt assert.rejects hydrate({host, router: {start, stop}}), /cannot start/
+    assert.equal document.getElementById('kofu-data'), nothing
+  regardless
+    dom.window.close()
+    Reflect.deleteProperty global, 'document'
+    Reflect.deleteProperty global, 'window'
+
+# Test · query keys cannot alias sparse data or contain cycles, but repeated values work
+# Setup    cache = make QueryClient()
+# Example    assert.throws (-> cache.peek Array(1)), /JSON/
+test 'query keys cannot alias sparse data or contain cycles, but repeated values work', ->
+  cache = make QueryClient()
+  cache.set [nothing], 'value'
+  # Callback · assert.throws
+  # Sparse array holes must not silently collapse into nulls in a serialized query key.
+  # Example    assert.throws (-> cache.peek Array(1)), /JSON/
+  assert.throws (-> cache.peek Array(1)), /JSON/
+  looped = []
+  looped.push looped
+  # Callback · assert.throws
+  # Cyclic structures cannot be represented by the cache’s JSON key format.
+  # Example    assert.throws (-> cache.peek looped), /JSON/
+  assert.throws (-> cache.peek looped), /JSON/
+  repeated = {id: 1}
+  cache.set [repeated, repeated], 'ok'
+  assert.equal cache.peek([{id: 1}, {id: 1}]), 'ok'
+  assert.equal cache.peek([nothing]), 'value'
+
+# Test · guarded navigation, failed intent and history preserve the latest page
+# Setup    denied = -> no
+# Example    assert.equal (waitForIt router.resolve '/locked').status, 403
+test 'guarded navigation, failed intent and history preserve the latest page', ->
+  # Function · denied
+  # Supply the fixed value no to isolate the behavior of guarded navigation, failed intent and history
+  # preserve the latest page from varying input.
+  # Example    denied()
+  denied = -> no
+  # Function · fail
+  # Raise a predictable failure without relying on a real network outage.
+  # Example    fail()
+  fail = -> panic make Error 'offline'
+  routes = [
+    route '/', Note, [route('', Note)]
+    route '/locked', Note, {beforeLoad: denied}
+    route '/failed', Note, {loader: fail}
+    route '/public', Note
+  ]
+  router = make Router {routes}
+  assert.equal (waitForIt router.resolve '/locked').status, 403
+  assert.equal (waitForIt router.preload '/failed'), nothing
+  assert.equal (waitForIt router.navigate '/failed').status, 500
+  assert.equal (waitForIt router.navigate '/unknown').status, 404
+  # Callback · assert.throws
+  # Keep application routes separate from the framework’s reserved endpoint namespace.
+  # Example    assert.throws (-> matcher [route('/', Note, [route('_kofu', Note)])]), /Reserved/
+  assert.throws (-> matcher [route('/', Note, [route('_kofu', Note)])]), /Reserved/
+  dom = make JSDOM '', {url: 'https://example.org/'}
+  attempt
+    shown = []
+    # Function · show
+    # Append the next entry to shown in encounter order so fail can inspect what happened during the
+    # callback.
+    # Example    show result
+    show = (result) -> shown.push result.url
+    waitForIt router.start dom.window, show
+    dom.window.history.replaceState nothing, '', '/public'
+    waitForIt router.back()
+    assert.deepEqual shown, ['/', '/public']
+    assert.equal dom.window.history.length, 1
+    link = router.link '/'
+    # Function · preventDefault
+    # Fail immediately if the router intercepts a click that belongs to the browser.
+    # Example    preventDefault()
+    preventDefault = -> panic 'should stay native'
+    link.onclick {ctrlKey: yes, preventDefault}
+    # Function · hasAttribute
+    # Supply the fixed value yes to isolate the behavior of fail from varying input.
+    # Example    hasAttribute()
+    link.onclick {currentTarget: {hasAttribute: -> yes}, preventDefault}
+    followed = no
+    # Function · prevent
+    # Record interception of a link click for the navigation assertion.
+    # Example    prevent()
+    prevent = -> followed = yes
+    waitForIt link.onclick {preventDefault: prevent}
+    assert.equal followed, yes
+    assert.equal shown.at(-1), '/'
+  regardless
+    router.stop()
+    dom.window.close()
+
+# Test · hydration keeps the matching node and removes stale siblings and subscriptions
+# Setup    dom = make JSDOM '<main>before<div id="note">Hello</div><p>old</p>after</main>'
+# Example    assert.equal host.childNodes.length, 1
+test 'hydration keeps the matching node and removes stale siblings and subscriptions', ->
+  dom = make JSDOM '<main>before<div id="note">Hello</div><p>old</p>after</main>'
+  global.document = dom.window.document
+  host = document.querySelector 'main'
+  before = host.querySelector 'div'
+  state = createStore 'Hello'
+  # Blueprint · Subscriber
+  # Define Subscriber for the surrounding test fixture.
+  # Methods    present
+  # Example    make Subscriber
+  blueprint Subscriber inheritsFrom Komponent
+    # Method · Subscriber.present
+    # Describe the Subscriber view for Kofu. Rendering collects its child nodes and reactive reads.
+    # In the body    div state.get()
+    # Example    @present()
+    present: -> div state.get()
+  attempt
+    root = mount Subscriber, host, {}, yes
+    assert.equal host.childNodes.length, 1
+    assert.equal host.firstElementChild, before
+    state.set 'New'
+    waitForIt Promise.resolve()
+    assert.equal host.textContent, 'New'
+    root.unmount()
+    state.set 'Late'
+    waitForIt Promise.resolve()
+    assert.equal host.textContent, ''
+  regardless
+    dom.window.close()
+    Reflect.deleteProperty global, 'document'
+
+# Test · reset clears the list, unhooks changes and starts a fresh component without props
+# Setup    model = make Model {id: 1}
+# Example    assert.equal changes, 0
+test 'reset clears the list, unhooks changes and starts a fresh component without props', ->
+  model = make Model {id: 1}
+  list = make Collection [model]
+  changes = 0
+  # Callback · list.on
+  # In reset clears the list, unhooks changes and starts a fresh component without props, the callback
+  # evaluates changes += 1.
+  # Example    changes += 1
+  list.on 'change', -> changes += 1
+  list.reset()
+  model.set 'label', 'later'
+  assert.equal changes, 0
+  assert.deepEqual list.toJSON(), []
+  instance = make Komponent()
+  assert.deepEqual instance.props, {}
+
+# Test · malformed route data cannot win a navigation race
+# Setup    error = make Error 'no page'
+# Example    assert.equal (waitForIt router.resolve '/any').status, 404
+test 'malformed route data cannot win a navigation race', ->
+  # Function · errors
+  # Build a failing route for the requested status to check the displayed error page.
+  # In the body    fail
+  # Example    errors(400)
+  errors = (status) ->
+    # Function · fail
+    # Raise a missing-page error carrying the status under test.
+    # Example    fail()
+    fail = ->
+      error = make Error 'no page'
+      error.status = status
+      panic error
+    fail
+  routes = [
+    route '/bad', Note, {loader: errors(400)}
+    route '/blocked', Note, {loader: errors(403)}
+    route '/absent', Note, {loader: errors(404)}
+    route '/item/:id', Note, {name: 'item'}
+    route '*', Note
+  ]
+  router = make Router {routes}
+  assert.equal (waitForIt router.resolve '/any').status, 404
+  assert.equal (waitForIt router.navigate '/bad').status, 400
+  assert.equal (waitForIt router.navigate '/blocked').status, 403
+  assert.equal (waitForIt router.navigate '/absent').status, 404
+  first = router.navigate '/item/1'
+  second = router.navigate '/item/2'
+  assert.equal (waitForIt first), missing
+  assert.equal (waitForIt second).url, '/item/2'
+  forEvery id in [1..54]
+    waitForIt router.preload "/item/#{id}"
+  assert.ok router.intent.size <= 51
+  # Function · hasAttribute
+  # Supply the fixed value no to isolate the behavior of malformed route data cannot win a navigation
+  # race from varying input.
+  # Example    hasAttribute()
+  anchor = {target: '_blank', hasAttribute: -> no}
+  # Function · preventDefault
+  # Simulate a link click and record whether the router prevented native navigation.
+  # Example    preventDefault()
+  router.link('/item/3').onclick {currentTarget: anchor, preventDefault: -> panic 'native link'}
+  assert.equal router.current.url, '/item/2'
+  router.stop()
+
+# Test · patching restores a focused text selection and handles an extra server child
+# Setup    dom = make JSDOM '<main><div><input><b>stale</b></div></main>'
+# Example    assert.equal host.querySelector('b'), nothing
+test 'patching restores a focused text selection and handles an extra server child', ->
+  dom = make JSDOM '<main><div><input><b>stale</b></div></main>'
+  global.document = dom.window.document
+  host = document.querySelector 'main'
+  attempt
+    # Function · draw
+    # In patching restores a focused text selection and handles an extra server child, draw evaluates
+    # div [input {value: 'abcdef'}].
+    # Example    @props.draw()
+    draw = -> div [input {value: 'abcdef'}]
+    root = mount Panel, host, {draw}, yes
+    assert.equal host.querySelector('b'), nothing
+    field = host.querySelector 'input'
+    field.focus()
+    field.setSelectionRange 1, 4, 'backward'
+    patch = root.dom.patch
+    # Function · root.dom.patch
+    # Simulate a browser losing focus and selection during a patch so the test can verify restoration.
+    # First step    field.blur()
+    # Example    patch before, node
+    root.dom.patch = (before, node) ->
+      field.blur()
+      field.setSelectionRange 0, 0
+      patch before, node
+    root.update {draw}
+    waitForIt Promise.resolve()
+    assert.equal document.activeElement, field
+    assert.deepEqual [field.selectionStart, field.selectionEnd, field.selectionDirection], [1, 4, 'backward']
+    root.unmount()
+  regardless
+    dom.window.close()
+    Reflect.deleteProperty global, 'document'

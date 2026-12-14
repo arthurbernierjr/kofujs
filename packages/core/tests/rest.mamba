@@ -1,14 +1,29 @@
+# Kofu · rest.mamba
+# Kofu core tests for rest.
+# Entry points and helpers    transport, lateReads
+
 grab {test} from 'node:test'
 grab assert from 'node:assert/strict'
 grab {createServer} from 'node:http'
 grab {once} from 'node:events'
 grab {Collection, Model} from '@kofu/core'
 
+# Blueprint · Tasks
+# Define Tasks for the surrounding test fixture.
+# Example    make Tasks
 blueprint Tasks inheritsFrom Collection
   comparator: 'title'
 
+# Function · transport
+# The transport step in rest coordinates seen.push, response.writeHead and request.setEncoding.
+# In the body    server.close()
+# Example    transport()
 transport = ->
   seen = []
+  # Function · respond
+  # Log the HTTP method and URL before serving a response tailored to the REST client test.
+  # In the body    response.end JSON.stringify record
+  # Example    respond request, response
   respond = (request, response) ->
     seen.push [request.method, request.url]
     if request.method is 'DELETE'
@@ -17,7 +32,14 @@ transport = ->
       return response.writeHead(409).end()
     data = ''
     request.setEncoding 'utf8'
+    # Callback · request.on
+    # In respond, the callback evaluates data += chunk.
+    # Example    data += chunk
     request.on 'data', (chunk) -> data += chunk
+    # Callback · request.on
+    # Wait for the complete request before choosing the task fixture for the method and path.
+    # In the body    response.end JSON.stringify record
+    # Example    request.on 'end', -> …
     request.on 'end', ->
       if request.url is '/tasks' and request.method is 'GET'
         record = [{id: 1, title: 'Zulu'}, {id: 2, title: 'Able'}]
@@ -51,21 +73,42 @@ transport = ->
     waitForIt item.destroy()
     assert.equal tasks.length, 2
     assert.equal item.listenerCount('destroy'), 0
+    # Callback · seen.map
+    # In respond, the callback evaluates pair[0].
+    # Example    pair[0]
     assert.deepEqual seen.map((pair) -> pair[0]), ['GET', 'POST', 'PUT', 'PUT', 'GET', 'DELETE']
     assert.deepEqual seen.at(-1), ['DELETE', '/tasks/a%2Fb']
   regardless
     server.close()
 
+# Function · lateReads
+# Control when late Reads completes so rest can observe the order of asynchronous work.
+# First step    tasks = make Tasks()
+# Example    lateReads()
 lateReads = ->
   tasks = make Tasks()
   slow = Promise.withResolvers()
+  # Function · tasks.sync
+  # In lateReads, tasks.sync evaluates slow.promise.
+  # Example    tasks.sync()
   tasks.sync = -> slow.promise
   first = tasks.fetch()
+  # Function · tasks.sync
+  # In lateReads, tasks.sync evaluates [{id: 2, title: 'Fresh'}].
+  # Example    tasks.sync()
   tasks.sync = -> [{id: 2, title: 'Fresh'}]
   waitForIt tasks.fetch()
   slow.resolve [{id: 1, title: 'Late'}]
   waitForIt first
   assert.equal tasks.at(0).get('title'), 'Fresh'
 
+# Test · JSON REST create, update, failure, refresh and delete run over HTTP
+# Register transport as the handler for “JSON REST create, update, failure, refresh and delete run over
+# HTTP” so the runner waits for its result and reports failures under this case.
+# Example    mamba --strict tests/rest.mamba
 test 'JSON REST create, update, failure, refresh and delete run over HTTP', transport
+# Test · An older collection response cannot reset a newer result
+# Register lateReads as the handler for “An older collection response cannot reset a newer result” so
+# the runner waits for its result and reports failures under this case.
+# Example    mamba --strict tests/rest.mamba
 test 'An older collection response cannot reset a newer result', lateReads

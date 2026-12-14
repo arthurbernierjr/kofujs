@@ -1,21 +1,51 @@
+# Kofu · acceptance.mamba
+# Exercise Kanban board in a real browser. The project runner passes an open page to check and awaits
+# its assertions.
+# Entry points and helpers    check
+
 grab assert from 'node:assert/strict'
 
+# Function · check
+# Drive the Kanban board workflow and verify the browser output after each interaction.
+# First step    field = (name) -> page.getByLabel name, {exact: yes}
+# Example    waitForIt check page
 check = (page) ->
+  # Function · field
+  # Locate a form control through its visible label so the workflow depends on correctly associated fields.
+  # Example    field(name).fill value
   field = (name) -> page.getByLabel name, {exact: yes}
+  # Function · fill
+  # Replace the named field’s current value before submitting the form.
+  # Example    task.fill 'QA draft'
   fill = (name, value) -> field(name).fill value
   task = field 'Task a'
   waitForIt task.fill 'QA draft'
+  # Callback · task.evaluate
+  # In check, the callback evaluates window.originalTask = el.
+  # Example    window.originalTask = el
   waitForIt task.evaluate (el) -> window.originalTask = el
   forEvery stage in ['Working', 'Done']
     waitForIt task.press 'Alt+ArrowRight'
     card = page.locator('section').filter {has: task}
     waitForIt card.getByText(stage).waitFor()
+    # Callback · page.evaluate
+    # Evaluate document.activeElement is window.originalTask as the selection condition used by fill.
+    # Example    document.activeElement is window.originalTask
     assert.ok waitForIt page.evaluate -> document.activeElement is window.originalTask
     assert.equal (waitForIt task.inputValue()), 'QA draft'
+  # Done is the last column. A rejected move must leave the same card
+  # focused and preserve both the edited title and the persisted stage.
+  waitForIt task.press 'Alt+ArrowRight'
+  assert.equal (waitForIt task.inputValue()), 'QA draft'
+  assert.ok waitForIt page.evaluate -> document.activeElement is window.originalTask
+  assert.equal (waitForIt card.getByText('Done').count()), 1
   waitForIt page.reload()
   waitForIt page.locator('section').filter({has: task}).getByText('Done').waitFor()
   assert.equal (waitForIt task.inputValue()), 'QA draft'
   waitForIt page.setViewportSize {width: 360, height: 800}
+  # Function · fits
+  # Compare document width with the viewport to catch horizontal scrolling at narrow screen sizes.
+  # Example    fits()
   fits = -> document.documentElement.scrollWidth <= window.innerWidth
   assert.ok waitForIt page.evaluate fits
 

@@ -1,0 +1,38 @@
+# Kofu · Home.mamba
+# Render the Reply thread project. The route provides props to Home and Kofu binds the same view in the
+# browser.
+
+grab {Lab} from './Lab'
+
+# Blueprint · Home
+# Render the Reply thread project. The route provides props to Home and Kofu binds the same view in the
+# browser.
+# Methods    initial, summary, change
+# Example    make Home
+blueprint Home inheritsFrom Lab
+  number: '33'
+  title: 'Reply thread'
+  controls: ['Remove parent', 'Focus reply']
+  storage: 'memory'
+  # Method · Home.initial
+  # Create fresh state for this instance so a later mount starts with its own initial values.
+  # Example    @initial()
+  initial: -> {parent: "Hello", reply: "Welcome", focus: no}
+  # Method · Home.summary
+  # Use (s.parent or "Missing post") + " · " + (if s.focus then "→ " otherwise "") + s.reply to compute
+  # the value needed by Home.
+  # Example    @summary s
+  summary: (s) -> (s.parent or "Missing post") + " · " + (if s.focus then "→ " otherwise "") + s.reply
+
+  # Method · Home.change
+  # Change the parent link so the view can react when a related record disappears.
+  # Example    @change s, action
+  change: (s, action :: String) ->
+    consider action
+      when 'Remove parent'
+        s.parent = ""
+      when 'Focus reply'
+        s.focus = yes
+    s
+
+share {Home}

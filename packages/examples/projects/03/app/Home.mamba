@@ -1,0 +1,39 @@
+# Kofu · Home.mamba
+# Render the Student portal project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+
+grab {Lab} from './Lab'
+
+# Blueprint · Home
+# Render the Student portal project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+# Methods    initial, summary, change
+# Example    make Home
+blueprint Home inheritsFrom Lab
+  number: '03'
+  title: 'Student portal'
+  controls: ['Switch learner', 'Earn five']
+  storage: 'memory'
+  # Method · Home.initial
+  # Create fresh state for this instance so a later mount starts with its own initial values.
+  # Example    @initial()
+  initial: -> {student: 0, scores: [70, 90]}
+  # Method · Home.summary
+  # In Home, Home.summary evaluates ["Ari", "Jo"][s.student] + " · " + s.scores[s.student].
+  # Example    @summary s
+  summary: (s) -> ["Ari", "Jo"][s.student] + " · " + s.scores[s.student]
+
+  # Method · Home.change
+  # Handle Switch learner, Earn five against the current student, scores state before the page renders
+  # its next summary.
+  # First step    consider action
+  # Example    @change s, action
+  change: (s, action :: String) ->
+    consider action
+      when 'Switch learner'
+        s.student = 1 - s.student
+      when 'Earn five'
+        s.scores[s.student] = Math.min 100, s.scores[s.student] + 5
+    s
+
+share {Home}

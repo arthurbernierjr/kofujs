@@ -1,3 +1,7 @@
+# Kofu · main.mamba
+# Starter main module for the common template. The generator copies this file into the new application.
+# Entry points and helpers    context
+
 grab express from 'express'
 grab {listen, serve} from '@kofu/server'
 grab {routes} from './app/routes'
@@ -8,6 +12,9 @@ unless Number.isInteger(port) and port > 0 and port <= 65535
 
 app = express()
 app.disable 'x-powered-by'
+# Function · context
+# In main, context evaluates {}.
+# Example    context()
 context = -> {}
 app.use serve {routes, context}
 listen app, port

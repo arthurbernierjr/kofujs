@@ -1,19 +1,46 @@
+# Kofu · acceptance.mamba
+# Support 4.11 with the acceptance module.
+# Entry points and helpers    check
+
 grab assert from 'node:assert/strict'
 
+# Function · check
+# Drive the application workflow and verify the browser output after each interaction.
+# First step    see = (text) -> page.getByText(text, {exact: yes}).waitFor()
+# Example    waitForIt check page
 check = (page, url, lab) ->
+  # Function · see
+  # Wait for the expected text to appear after the action, allowing time for asynchronous rendering.
+  # Example    see 'Loading quests'
   see = (text) -> page.getByText(text, {exact: yes}).waitFor()
+  # Function · click
+  # Activate the control by its accessible role and name so the test also checks how users find it.
+  # Example    click 'Reload fixture'
   click = (name) -> page.getByRole('button', {name, exact: yes}).click()
+  # Function · fill
+  # Locate a form control through its visible label so the workflow depends on correctly associated fields.
+  # Example    fill 'Filter', 'map'
   fill = (title, text) -> page.getByLabel(title, {exact: yes}).fill text
   log = []
+  # Callback · page.on
+  # Record the observed value in call order so the test can detect extra or missing calls.
+  # Example    log.push message.text()
   page.on 'console', (message) -> log.push message.text()
   first = Promise.withResolvers()
   count = 0
   rows = JSON.parse lab.read('4.11').split('```json')[1].split('```')[0]
+  # Function · respond
+  # Control the order of successive replies to test how the page handles a stale result.
+  # In the body    route.fulfill {json: rows}
+  # Example    respond route
   respond = (route) ->
     count += 1
     consider count
       when 1
         waitForIt first.promise
+        # Callback · route.fulfill({json: []}).catch
+        # Supply the fixed value nothing to isolate the behavior of respond from varying input.
+        # Example    nothing
         route.fulfill({json: []}).catch -> nothing
       when 2
         route.fulfill {status: 503}
@@ -49,6 +76,9 @@ check = (page, url, lab) ->
   waitForIt page.getByText('Seconds:').waitFor {state: 'detached'}
   waitForIt page.waitForTimeout 1100
   assert.ok log.includes 'tick'
+  # Callback · log.filter
+  # Evaluate line is 'stopped' as the selection condition used by check.
+  # Example    line is 'stopped'
   assert.equal log.filter((line) -> line is 'stopped').length, 1
   assert.ok not log.slice(log.indexOf('stopped')).includes('tick')
   assert.equal count, 4

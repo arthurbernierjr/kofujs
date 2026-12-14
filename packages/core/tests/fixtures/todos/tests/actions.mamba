@@ -1,17 +1,35 @@
+# Kofu · actions.mamba
+# Kofu core tests for actions.
+# Entry points and helpers    boundary
+
 grab {test} from 'node:test'
 grab assert from 'node:assert/strict'
 grab {addTodo, renameTodo, setDone, removeTodo} from '../api/todos.server'
 
 # Direct server calls take a trusted context as their second argument.
+# Function · boundary
+# Direct server calls take a trusted context as their second argument.
+# First step    calls = []
+# Example    boundary()
 boundary = ->
   calls = []
+  # Function · record
+  # Collect the values in calls in encounter order so boundary can inspect the full sequence.
+  # In the body    revision: 1
+  # Example    record owner, title
   record = (owner, title) ->
     calls.push {owner, title}
     id: 'a'
     title: title
     done: no
     revision: 1
+  # Function · stale
+  # Supply the fixed value nothing to isolate the behavior of boundary from varying input.
+  # Example    stale()
   stale = -> nothing
+  # Function · gone
+  # Supply the fixed value no to isolate the behavior of boundary from varying input.
+  # Example    gone()
   gone = -> no
   todos = {add: record, change: stale, remove: gone}
   ctx = {viewerId: 'reader', todos}
@@ -20,10 +38,26 @@ boundary = ->
   assert.deepEqual calls, [{owner: 'reader', title: 'Read'}]
 
   item = {id: '00000000-0000-4000-8000-000000000001', revision: 1}
+  # Function · blank
+  # In boundary, blank evaluates waitForIt addTodo {title: ' '}, ctx.
+  # Example    blank()
   blank = -> waitForIt addTodo {title: '  '}, ctx
+  # Function · wrongFlag
+  # In boundary, wrongFlag evaluates waitForIt setDone {id: item.id, revision: 1, done: 'yes'}, ctx.
+  # Example    wrongFlag()
   wrongFlag = -> waitForIt setDone {id: item.id, revision: 1, done: 'yes'}, ctx
+  # Function · badTarget
+  # In boundary, badTarget evaluates waitForIt removeTodo {id: item.id, revision: 0}, ctx.
+  # Example    badTarget()
   badTarget = -> waitForIt removeTodo {id: item.id, revision: 0}, ctx
+  # Function · staleRename
+  # In boundary, staleRename evaluates waitForIt renameTodo {id: item.id, revision: 1, title: 'Write'},
+  # ctx.
+  # Example    staleRename()
   staleRename = -> waitForIt renameTodo {id: item.id, revision: 1, title: 'Write'}, ctx
+  # Function · staleDelete
+  # In boundary, staleDelete evaluates waitForIt removeTodo item, ctx.
+  # Example    staleDelete()
   staleDelete = -> waitForIt removeTodo item, ctx
   waitForIt assert.rejects blank, {status: 400}
   waitForIt assert.rejects wrongFlag, {status: 400}
@@ -32,4 +66,8 @@ boundary = ->
   waitForIt assert.rejects staleDelete, {status: 409}
   assert.equal calls.length, 1
 
+# Test · Trusted owner, validation and conflict responses
+# Run boundary with the test runner. Direct server calls take a trusted context as their second
+# argument.
+# Example    mamba --strict tests/actions.mamba
 test 'Trusted owner, validation and conflict responses', boundary

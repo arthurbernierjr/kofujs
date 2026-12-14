@@ -1,0 +1,39 @@
+# Kofu · Home.mamba
+# Render the Appointment queue project. The route provides props to Home and Kofu binds the same view
+# in the browser.
+
+grab {Lab} from './Lab'
+
+# Blueprint · Home
+# Render the Appointment queue project. The route provides props to Home and Kofu binds the same view
+# in the browser.
+# Methods    initial, summary, change
+# Example    make Home
+blueprint Home inheritsFrom Lab
+  number: '44'
+  title: 'Appointment queue'
+  controls: ['Cancel visit', 'Decline offer']
+  storage: 'memory'
+  # Method · Home.initial
+  # Create fresh state for this instance so a later mount starts with its own initial values.
+  # Example    @initial()
+  initial: -> {queue: ["Ari", "Bo"], offer: ""}
+  # Method · Home.summary
+  # In Home, Home.summary evaluates s.offer or "Slot held".
+  # Example    @summary s
+  summary: (s) -> s.offer or "Slot held"
+
+  # Method · Home.change
+  # Handle Cancel visit, Decline offer against the current offer, queue state before the page renders
+  # its next summary.
+  # Condition    unless s.offer then s.offer = s.queue.shift()
+  # Example    @change s, action
+  change: (s, action :: String) ->
+    consider action
+      when 'Cancel visit'
+        unless s.offer then s.offer = s.queue.shift()
+      when 'Decline offer'
+        s.offer = s.queue.shift() or ""
+    s
+
+share {Home}

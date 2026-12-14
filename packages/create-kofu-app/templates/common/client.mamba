@@ -1,3 +1,7 @@
+# Kofu · client.mamba
+# Starter client module for the common template. The generator copies this file into the new
+# application.
+
 grab {hydrate} from '@kofu/core'
 grab {routes} from './app/routes'
 grab './app/style.css'

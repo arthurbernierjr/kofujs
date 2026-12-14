@@ -1,3 +1,6 @@
+# Kofu · routes.mamba
+# Support the Bookstore project through its routes module.
+
 grab {route} from 'kofujs/router'
 grab {Home} from './Home'
 search = {genre: String}

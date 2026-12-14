@@ -23,6 +23,8 @@ share {Home}
 
 Use one root element per component. A bound callback retains the component as its receiver. Text arguments are escaped during HTML rendering. A leading selector such as `.card` is optional when followed by attributes or content. Use `komponent Row, {key: row.id, row}` for a child whose identity should survive reordering.
 
+Give repeated elements stable keys, as in `li {key: row.id}, span(row.title)`. When you change a selection or reorder a list, Kofu still runs the parent’s `present` method. It reuses the last virtual node for each unchanged keyed HTML row with simple attributes and plain text or unkeyed elements inside. A changed label or class rebuilds that row. Components, event handlers, live form controls and insertion hooks still go through the normal update cycle. Keys need to be unique among siblings. The number `1` and the string `'1'` identify different rows.
+
 | Package | Application API |
 | --- | --- |
 | @kofu/core | Extend `Komponent`. Use `setState` for UI changes, `Events` for subscriptions, `Model` for validated records and `Collection` for keyed membership. `mount` creates a browser root. `hydrate {routes}` attaches to server HTML. |
@@ -31,6 +33,27 @@ Use one root element per component. A bound callback retains the component as it
 | @kofu/server | Wrap public actions with `serverFn`. `serve {routes, context}` mounts the page and action middleware in Express. `anonymousViewer request` returns an opaque browser identity inside context. |
 | @kofu/cli | Run `kofu dev` or `kofu build` in the directory containing `main.mamba` and `client.mamba`. |
 | create-kofu-app | Creates a new application without installing packages or modifying existing directories. |
+
+## Update one component
+
+A component’s `setState` and `rePresent()` schedule that component. A store change schedules the components that read it during their last successful `present`. Kofu batches requests in one turn. Clean parents can reuse their previous output while an affected descendant still updates. A skipped component does not run `komponentDidUpdate`.
+
+A parent that presents again normally refreshes its children. If you know which props affect a child, define `shouldPresent` on that child. Return `no` when the previous view and event handlers can be reused. For example, changing a selection only changes the appearance of the old and new selections.
+
+```coffee
+grab {Komponent} from '@kofu/core'
+grab {li} from '@kofu/view'
+
+blueprint MenuItem inheritsFrom Komponent
+  shouldPresent: (next) ->
+    next.title isnt @props.title or next.selected isnt @props.selected
+
+  present: ->
+    style = if @props.selected then 'selected' otherwise ''
+    li {className: style}, @props.title
+```
+
+The hook receives incoming props while `@props` still holds the previous ones. A skipped child receives the new props. A local state change, a tracked store update or an explicit `rePresent()` takes priority over the hook. Compare every input the output depends on, including callbacks. If an object can change in place, pass a separate revision number or leave the hook out. Keep the comparison free of side effects and read stores inside `present`.
 
 ## Load and update data
 
@@ -52,6 +75,26 @@ Validate inputs at runtime and check authorization on every action. Derive the v
 ## Production
 
 Run `npm run build`, then `npm start` with the runtime dependencies installed. Supply `PORT`, the exact browser origin in `KOFU_ORIGIN` and a persistent `KOFU_SESSION_KEY` generated from at least 32 random bytes. Use HTTPS away from loopback. Keep configuration, server code, the asset manifest and source maps private. The example server listens on loopback.
+
+### What belongs in the browser
+
+Keep browser code in `client.mamba` and `app/`. Use `shared/` only for code and constants that both the browser and server can read. Kofu checks the resolved files, including indirect imports and symlinks. A local module in `lib/`, `config/`, `database/` or another project will stop the browser build. Move public helpers to `shared/`. Keep credentials and private configuration on the server.
+
+Import a named action from a registered `api/*.server.mamba` module to make a server call. The browser receives a stub. Review the values returned by every action and loader. Kofu also bundles browser dependencies, its client runtime and the MambaScript standard library. Treat dependencies as trusted code and review them before installing. If you configure `actionPlugin` directly, supply the application's root in the manifest or set esbuild's `absWorkingDir`.
+
+### Links, images and forms
+
+Use relative paths, fragments, queries or explicit HTTP and HTTPS URLs. For example, `a {href: '/books'}, 'Books'` works in a server render and a browser update. A rejected URL raises a TypeError before the DOM changes. Validate user input first and show a useful message. Check the hostname separately if your app limits external destinations.
+
+Kofu checks `href`, `src`, `action`, `formaction`, `poster` and `xlink:href`. It rejects network-relative addresses, control characters, backslashes and surrounding whitespace. For a canvas preview, an `img` may use a base64 PNG data URL as its `src`. This checks the URL format only. Multiple-destination attributes (`ping`, `srcset`, `attributionsrc`) are unsupported. This policy applies to Kofu view attributes. Direct DOM calls, CSS and custom HTML require their own checks.
+
+### Anonymous viewers
+
+`anonymousViewer request` identifies one browser session. Kofu signs the origin, random identifier, issue time and deadline. The default lifetime is 24 hours from issuance. Set `sessionMaxAgeMs` on `serve` to an integer from 1,000 through 2,592,000,000 milliseconds (30 days). For example, `serve {routes, context, sessionMaxAgeMs: 3600000}` gives a viewer one hour. Keep server clocks synchronized. Reloading or restarting a server with the same key and origin preserves the viewer until the deadline. Raising the limit cannot extend the signed deadline.
+
+An expired cookie cannot authorize a write. A fresh page or session handshake creates a new viewer. Reload and check the current state before retrying a failed write. Use accounts and enforce ownership on the server for records a person should keep across visits. Per-viewer logout or immediate revocation requires application state.
+
+**Upgrading an existing app** — The old cookie has no signed time. The first visit after the upgrade starts a new anonymous identity. Existing rows stay in the database, but the new viewer cannot see the previous list. Before deploying, give users a way to export their lists or attach them to a verified account under the old version. Plan cleanup of abandoned records. Switch all instances together to avoid alternating cookie formats.
 
 ### Serving requests
 

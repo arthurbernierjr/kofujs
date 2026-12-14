@@ -1,0 +1,21 @@
+# Kofu · acceptance.mamba
+# Exercise Workout streak in a real browser. The project runner passes an open page to check and awaits
+# its assertions.
+# Entry points and helpers    check
+
+grab {exercise, finish} from '../check-lab'
+
+# Function · check
+# Drive the Workout streak workflow and verify the browser output after each interaction.
+# In the body    waitForIt finish page
+# Example    waitForIt check page
+check = (page) ->
+  waitForIt exercise page, 'Log workout', 'Day 1 · streak 1'
+  waitForIt exercise page, 'Log workout', 'Day 1 · streak 1'
+  waitForIt exercise page, 'Next day', 'Day 2 · streak 1'
+  waitForIt exercise page, 'Log workout', 'Day 2 · streak 2'
+  waitForIt exercise page, 'Skip a day', 'Day 4 · streak 2'
+  waitForIt exercise page, 'Log workout', 'Day 4 · streak 1'
+  waitForIt finish page
+
+share {check}

@@ -1,10 +1,32 @@
+# Kofu · acceptance.mamba
+# Support 10.1 with the acceptance module.
+# Entry points and helpers    check
+
 grab assert from 'node:assert/strict'
 
+# Function · check
+# Drive the application workflow and verify the browser output after each interaction.
+# First step    see = (text) -> page.getByText(text, {exact: yes}).waitFor()
+# Example    waitForIt check page
 check = (page, url, lab) ->
+  # Function · see
+  # Wait for the expected text to appear after the action, allowing time for asynchronous rendering.
+  # Example    see 'Fill in the required fields'
   see = (text) -> page.getByText(text, {exact: yes}).waitFor()
+  # Function · click
+  # Activate the control by its accessible role and name so the test also checks how users find it.
+  # Example    click 'Register'
   click = (name) -> page.getByRole('button', {name, exact: yes}).click()
+  # Function · fill
+  # Locate a form control through its visible label so the workflow depends on correctly associated fields.
+  # Example    fill 'Name', 'S'
   fill = (title, text) -> page.getByLabel(title, {exact: yes}).fill text
   calls = 0
+  # Function · respond
+  # Exercise the request path for respond and expose its result to check.
+  # In the body    route.fulfill {json: {id: 'a', name: 'Sera', email: 'sera@example.org', token:
+  # 'session'}}
+  # Example    respond route
   respond = (route) ->
     req = route.request()
     calls += 1
@@ -37,6 +59,9 @@ check = (page, url, lab) ->
   waitForIt page.reload()
   waitForIt see 'Signed in as Sera (sera@example.org)'
   waitForIt click 'Sign out'
+  # Callback · page.evaluate
+  # In check, the callback evaluates sessionStorage.getItem 'capstoneToken'.
+  # Example    sessionStorage.getItem 'capstoneToken'
   assert.equal (waitForIt page.evaluate -> sessionStorage.getItem 'capstoneToken'), nothing
 
 share {check}

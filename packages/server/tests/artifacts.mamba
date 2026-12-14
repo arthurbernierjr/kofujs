@@ -1,3 +1,7 @@
+# Kofu · artifacts.mamba
+# Kofu server tests for artifacts.
+# Entry points and helpers    withApp, inspect, inspectAssets
+
 grab assert from 'node:assert/strict'
 grab {mkdtempSync, readFileSync, readdirSync, rmSync} from 'node:fs'
 grab path from 'node:path'
@@ -7,6 +11,10 @@ root = path.resolve (process.env.KOFU_TODO_DIR or '../core/tests/fixtures/todos'
 
 forbidden = /MongoClient|findOneAndUpdate|viewerId|\.server\.mamba|database\/|node:crypto|requireChange|MONGO_URI|KOFU_SESSION_KEY|mongodb|express\/|dist\/(?:session|actions|http|serve|render|html)\.js/
 
+# Function · withApp
+# Use mkdtempSync to prepare the filesystem inputs for with App in artifacts.
+# In the body    rmSync outdir, {recursive: yes, force: yes}
+# Example    withApp exercise
 withApp = (exercise) ->
   outdir = mkdtempSync path.resolve('dist/app-')
   attempt
@@ -15,6 +23,10 @@ withApp = (exercise) ->
   regardless
     rmSync outdir, {recursive: yes, force: yes}
 
+# Function · inspect
+# Compare client and server inputs so server dependencies cannot silently enter the browser bundle.
+# In the body    inspectAssets outdir
+# Example    inspect outdir, graphs
 inspect = (outdir, graphs) ->
   browser = Object.keys graphs.client.inputs
   server = Object.keys graphs.server.inputs
@@ -24,17 +36,32 @@ inspect = (outdir, graphs) ->
     assert.ok browser.includes(name), name
   assert.doesNotMatch JSON.stringify(browser), forbidden
   forEvery file in ['index', 'route', 'Root']
+    # Callback · browser.filter
+    # In inspect, the callback evaluates name.endsWith "/browser/#{file}.js".
+    # Example    name.endsWith "/browser/#{file}.js"
     matches = browser.filter (name) -> name.endsWith "/browser/#{file}.js"
     assert.equal matches.length, (if file is 'index' then 2 otherwise 1), file
   inspectAssets outdir
 
+# Function · inspectAssets
+# Read the emitted asset manifest and check that its references match the generated files.
+# First step    manifest = JSON.parse readFileSync(path.join(outdir, 'manifest.json'), 'utf8')
+# Example    inspectAssets outdir
 inspectAssets = (outdir) ->
   manifest = JSON.parse readFileSync(path.join(outdir, 'manifest.json'), 'utf8')
   assert.deepEqual manifest, {script: '/client.js', style: '/client.css'}
   folder = path.join outdir, 'public'
   files = readdirSync(folder).sort()
   assert.deepEqual files, ['client.css', 'client.css.map', 'client.js', 'client.js.map']
+  # Function · read
+  # Read the file synchronously so inspectAssets checks the stored contents before the fixture is
+  # removed.
+  # Example    read file
   read = (file) -> readFileSync path.join(folder, file), 'utf8'
+  # Function · check
+  # Inspect the emitted file contents for forbidden dependencies and unexpected source fragments.
+  # First step    text = read file
+  # Example    check file
   check = (file) ->
     text = read file
     assert.doesNotMatch text, forbidden

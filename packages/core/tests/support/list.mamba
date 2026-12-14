@@ -1,25 +1,64 @@
+# Kofu · list.mamba
+# Kofu core tests for list.
+# Entry points and helpers    task, makeList
+
 grab {Komponent} from '@kofu/core'
 grab {main, div, ul, komponent} from '@kofu/view'
 
+# Function · task
+# Construct a task fixture with an explicit identity, title and revision.
+# Example    task id, title, revision
 task = (id :: String, title :: String, revision = 1) ->
   id: id
+  # Function · toJSON
+  # In task, toJSON evaluates {id, title, done: no, revision}.
+  # Example    toJSON()
   toJSON: -> {id, title, done: no, revision}
+  # Function · toggle
+  # Supply the fixed value no to isolate the behavior of task from varying input.
+  # Example    toggle()
   toggle: -> no
 
+# Function · makeList
+# Make list.
+# In the body    List
+# Example    makeList TodoRow
 makeList = (TodoRow) ->
+  # Blueprint · List
+  # Define List for the surrounding test fixture.
+  # Methods    run, show, present
+  # Example    make List
   blueprint List inheritsFrom Komponent
+    # Method · List.run
+    # Run the supplied action and redraw the list while preserving the action's result for the caller.
+    # In the body    result
+    # Example    @run action
     run: (action) =>
       result = action()
       @rePresent()
       result
 
+    # Method · List.show
+    # In List, List.show evaluates komponent TodoRow, {key: todo.id, todo, busy: no, run: @run}.
+    # Example    @show item
     show: (todo) =>
       komponent TodoRow, {key: todo.id, todo, busy: no, run: @run}
 
+    # Method · List.present
+    # Describe the List view for Kofu. Rendering collects its child nodes and reactive reads.
+    # In the body    @show item forEvery item in @props.tasks
+    # Example    @present()
     present: ->
+      # Callback · main
+      # Build the view around “Reload” inside List.present and keep its nested content in render order.
+      # In the body    @show item forEvery item in @props.tasks
+      # Example    main => …
       main =>
         if @props.error
           div {role: 'alert'}, 'Reload'
+        # Callback · ul
+        # In List.present, the callback evaluates @show item forEvery item in @props.tasks.
+        # Example    ul => …
         ul =>
           @show item forEvery item in @props.tasks
   List

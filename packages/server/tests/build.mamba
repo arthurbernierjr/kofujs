@@ -1,14 +1,24 @@
+# Kofu · build.mamba
+# Kofu server tests for build.
+# Entry points and helpers    probe, unknown, blocked
+
 grab {test} from 'node:test'
 grab assert from 'node:assert/strict'
+grab {mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync} from 'node:fs'
+grab path from 'node:path'
 grab {build} from 'esbuild'
 grab {createManifest} from '@kofu/server'
 grab {actionPlugin} from '@kofu/server/build'
 grab {root, manifest} from './support'
 
-probe = (name, registry) ->
+# Function · probe
+# Ask the bundler to resolve a single import against the supplied action registry.
+# In the body    write: no
+# Example    probe './api/todos.server', createManifest([])
+probe = (name, registry, directory = root) ->
   build
-    stdin: {contents: "import '#{name}'", resolveDir: root}
-    absWorkingDir: root
+    stdin: {contents: "import '#{name}'", resolveDir: directory}
+    absWorkingDir: directory
     resolveExtensions: ['.js', '.mamba']
     platform: 'browser'
     plugins: [actionPlugin registry]
@@ -16,16 +26,101 @@ probe = (name, registry) ->
     logLevel: 'silent'
     write: no
 
+# Function · unknown
+# The unknown step in build coordinates probe, createManifest and assert.rejects.
+# In the body    waitForIt assert.rejects explicit, /Unregistered action module/
+# Example    unknown()
 unknown = ->
+  # Function · unregistered
+  # In unknown, unregistered evaluates probe './api/todos.server', createManifest([]).
+  # Example    unregistered()
   unregistered = -> probe './api/todos.server', createManifest([])
   waitForIt assert.rejects unregistered, /Unregistered action module/
+  # Function · explicit
+  # In unknown, explicit evaluates probe './api/todos.server.mamba', createManifest([]).
+  # Example    explicit()
+  explicit = -> probe './api/todos.server.mamba', createManifest([])
+  waitForIt assert.rejects explicit, /Unregistered action module/
 
+# Function · blocked
+# The blocked step in build coordinates probe, assert.rejects and reject.
+# In the body    waitForIt reject name
+# Example    blocked()
 blocked = ->
+  # Function · reject
+  # Expect the probe build to reject a disallowed import before any application is run.
+  # In the body    waitForIt assert.rejects attemptBuild, /Server-only module/
+  # Example    reject name
   reject = (name) ->
+    # Function · attemptBuild
+    # In reject, attemptBuild evaluates probe name, manifest.
+    # Example    attemptBuild()
     attemptBuild = -> probe name, manifest
     waitForIt assert.rejects attemptBuild, /Server-only module/
   forEvery name in ['@kofu/server', '@kofu/server/build', 'node:crypto', 'mongodb', './database/Todos', './server', '@kofu/core/render', '@kofu/view/html', 'kofujs/server', 'kofujs/server/build', 'kofujs/core/render']
     waitForIt reject name
 
+# Test · Unregistered server files cannot fall back to ordinary compilation
+# Register unknown as the handler for “Unregistered server files cannot fall back to ordinary
+# compilation” so the runner waits for its result and reports failures under this case.
+# Example    mamba --strict tests/build.mamba
 test 'Unregistered server files cannot fall back to ordinary compilation', unknown
+# Test · The browser plugin rejects server, build, driver and Node imports
+# Register blocked as the handler for “The browser plugin rejects server, build, driver and Node
+# imports” so the runner waits for its result and reports failures under this case.
+# Example    mamba --strict tests/build.mamba
 test 'The browser plugin rejects server, build, driver and Node imports', blocked
+
+# Test · public source folders are explicit, including for indirect and linked files
+# Build a disposable app containing only synthetic constants, CSS and package fixtures.
+# Example    mamba --strict tests/build.mamba
+test 'the browser accepts only public app sources and dependencies', ->
+  base = mkdtempSync path.resolve('dist/ownership-')
+  directory = path.join base, 'site'
+  # Function · put
+  # Create a fixture relative to this app. The sibling represents another workspace project.
+  # Example    put 'shared/labels.json'
+  put = (name, content = '{}') ->
+    file = path.resolve directory, name
+    mkdirSync path.dirname(file), {recursive: yes}
+    writeFileSync file, content
+  # Function · reject
+  # Require rejection by the ownership check rather than by a missing module or loader.
+  # Example    reject './config/settings.json'
+  reject = (name) ->
+    # Callback · bundle
+    # Delay the build until assert.rejects can observe the plugin diagnostic.
+    # Example    bundle()
+    bundle = -> probe name, manifest, directory
+    waitForIt assert.rejects bundle, /Server-only module/
+  attempt
+    put 'app/page.json'
+    put 'shared/labels.json'
+    put 'node_modules/labels/index.json'
+    put 'node_modules/kofujs/dist/server/private.json'
+    put 'config/settings.json'
+    put 'lib/constants.json'
+    put 'app-private/labels.json'
+    put '../sibling.json'
+    put 'settings.json'
+    put 'app/page.css', '@import "../config/theme.css"'
+    put 'config/theme.css', 'body { color: black }'
+    symlinkSync path.join(directory, 'config/settings.json'), path.join(directory, 'app/linked.json')
+    forEvery name in ['./app/page.json', './shared/labels.json', 'labels/index.json']
+      waitForIt probe name, manifest, directory
+    waitForIt reject path.resolve('../core/dist/browser/render.js')
+    waitForIt reject './node_modules/kofujs/dist/server/private.json'
+    forEvery name in ['./config/settings.json', './lib/constants.json', './app-private/labels.json', './settings.json', '../sibling.json', './app/linked.json', './app/page.css']
+      waitForIt reject name
+  regardless
+    rmSync base, {recursive: yes, force: yes}
+
+# Test · a standalone plugin needs a trusted base directory
+# A caller without an application root must explicitly select one before reading files.
+# Example    mamba --strict tests/build.mamba
+test 'standalone action plugin requires an application root', ->
+  # Callback · configure
+  # Model an esbuild integration that omitted absWorkingDir and supplied no project manifest.
+  # Example    configure()
+  configure = -> actionPlugin(manifest).setup {initialOptions: {}}
+  assert.throws configure, /absWorkingDir/

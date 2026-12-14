@@ -1,9 +1,18 @@
+# Kofu · traffic.mamba
+# Check traffic behavior during Kofu deployment validation.
+# Entry points and helpers    viewer, traffic
+
 grab assert from 'node:assert/strict'
 grab {setTimeout: sleep} from 'node:timers/promises'
 grab {summarize} from '../bench/report'
 
 # Eight independent signed sessions. Every successful write advances the
 # expected revision. The following reads must see that precise viewer state.
+# Function · viewer
+# Eight independent signed sessions. Every successful write advances the expected revision. The
+# following reads must see that precise viewer state.
+# In the body    {page, check, toggle, conflict, send}
+# Example    viewer edge, number
 viewer = (edge, number) ->
   headers = {origin: edge.origin, 'content-type': 'application/json'}
   opened = waitForIt edge.send '/_kofu/session', headers, '{}'
@@ -15,8 +24,16 @@ viewer = (edge, number) ->
   assert.match cookie, /; SameSite=Strict/
   headers.cookie = cookie.split(';')[0]
   headers['x-kofu-csrf'] = JSON.parse(opened.text).token
+  # Function · send
+  # In viewer, send evaluates edge.send "/_kofu/actions/todos.#{action}", headers,
+  # JSON.stringify({input}).
+  # Example    edge.send '/_kofu/session', headers, '{}'
   send = (action, input = nothing) ->
     edge.send "/_kofu/actions/todos.#{action}", headers, JSON.stringify({input})
+  # Function · call
+  # Send an action through the proxy and check the response before using its payload.
+  # In the body    JSON.parse(response.text).data
+  # Example    call 'addTodo', {title}
   call = (action, input) ->
     response = waitForIt send action, input
     assert.equal response.status, 200
@@ -26,20 +43,37 @@ viewer = (edge, number) ->
   assert.equal item.title, title
   assert.equal item.revision, 1
   assert.equal item.done, no
+  # Function · check
+  # Compare the viewer's list with the expected task to catch stale data or session mix-ups.
+  # First step    rows = waitForIt call 'listTodos'
+  # Example    check()
   check = ->
     rows = waitForIt call 'listTodos'
     assert.deepEqual rows, [item]
+  # Function · page
+  # Request the rendered home page using this viewer's cookie to check the personalized result.
+  # First step    assert.equal response.status, 200
+  # Example    page()
   page = ->
     response = waitForIt edge.send '/', {cookie: headers.cookie}
     assert.equal response.status, 200
     assert.match response.headers['cache-control'], /no-store/
     match = /id="kofu-data">([^<]+)</.exec response.text
     assert.deepEqual JSON.parse(match[1]).data, [item]
+  # Function · toggle
+  # Invert completion using the current revision so each write checks the previous operation's result.
+  # First step    input = {id: item.id, revision: item.revision, done: not item.done}
+  # Example    toggle()
   toggle = ->
     input = {id: item.id, revision: item.revision, done: not item.done}
     changed = waitForIt call 'setDone', input
     assert.deepEqual changed, {id: item.id, title, done: input.done, revision: item.revision + 1}
     item = changed
+  # Function · conflict
+  # Exercise a stale update and check its conflict response separately from ordinary successful
+  # traffic.
+  # In the body    waitForIt check()
+  # Example    conflict()
   conflict = ->
     stale = {id: item.id, revision: item.revision, done: not item.done}
     waitForIt toggle()
@@ -49,12 +83,20 @@ viewer = (edge, number) ->
   waitForIt check()
   {page, check, toggle, conflict, send}
 
+# Function · traffic
+# Run independent viewers for the requested duration while collecting timings by operation.
+# In the body    result
+# Example    traffic viewers, seconds, rotate
 traffic = (viewers, seconds, rotate) ->
   samples = {page: [], check: [], toggle: []}
   operations = ['page', 'check', 'toggle', 'page', 'check']
   start = performance.now()
   end = start + seconds * 1000
   halted = no
+  # Function · worker
+  # Repeat one viewer's workflow until the deadline or until another worker signals a failure.
+  # In the body    count
+  # Example    worker user, index
   worker = (user, index) ->
     count = 0
     while not halted and performance.now() < end

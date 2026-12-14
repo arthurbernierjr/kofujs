@@ -1,19 +1,43 @@
+# Kofu · acceptance.mamba
+# Support 4.10 with the acceptance module.
+# Entry points and helpers    check
+
 grab assert from 'node:assert/strict'
 
+# Function · check
+# Drive the application workflow and verify the browser output after each interaction.
+# In the body    waitForIt see 'Count 2'
+# Example    waitForIt check page
 check = (page, url, lab) ->
+  # Function · see
+  # Wait for the expected text to appear after the action, allowing time for asynchronous rendering.
+  # Example    see '3 open quests'
   see = (text) -> page.getByText(text, {exact: yes}).waitFor()
+  # Function · click
+  # Activate the control by its accessible role and name so the test also checks how users find it.
+  # Example    click 'Add'
   click = (name) -> page.getByRole('button', {name, exact: yes}).click()
+  # Function · fill
+  # Locate a form control through its visible label so the workflow depends on correctly associated fields.
+  # Example    field.fill 'ask Ivo'
   fill = (title, text) -> page.getByLabel(title, {exact: yes}).fill text
   waitForIt page.goto url
   waitForIt see '3 open quests'
   field = page.getByLabel 'Note for Copy the roster'
   waitForIt field.fill 'ask Ivo'
+  # Function · remove
+  # Remember the focused field before removing a neighboring row to test keyed DOM preservation.
+  # In the body    document.querySelectorAll('li')[1].lastElementChild.click()
+  # Example    remove()
   remove = ->
     window.noteField = document.activeElement
     document.querySelectorAll('li')[1].lastElementChild.click()
   waitForIt page.evaluate remove
   waitForIt page.locator('li').nth(2).waitFor {state: 'detached'}
   assert.equal (waitForIt field.inputValue()), 'ask Ivo'
+  # Callback · page.evaluate
+  # Evaluate window.noteField is document.activeElement as the selection condition used by check.
+  # Example    window.noteField is document.activeElement
   assert.ok waitForIt page.evaluate -> window.noteField is document.activeElement
   waitForIt see '2 open quests'
   waitForIt page.getByText('Done').first().click()

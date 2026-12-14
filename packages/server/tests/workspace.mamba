@@ -1,3 +1,7 @@
+# Kofu · workspace.mamba
+# Kofu server tests for workspace.
+# Entry points and helpers    prepare, eventually, checkDev, cleanWorkspace
+
 grab assert from 'node:assert/strict'
 grab {execFileSync} from 'node:child_process'
 grab {cpSync, mkdtempSync, readFileSync, writeFileSync, rmSync, existsSync} from 'node:fs'
@@ -8,7 +12,15 @@ grab {launch, stop} from './runtime'
 grab {root, inspectAssets} from './artifacts'
 
 # Only copy inputs. The test never edits the application checkout or copies .env.
+# Function · prepare
+# Only copy inputs. The test never edits the application checkout or copies .env.
+# In the body    cwd
+# Example    prepare base
 prepare = (base) ->
+  # Function · copy
+  # In prepare, copy evaluates cpSync path.resolve('..', name), path.join(base, name), {recursive:
+  # yes}.
+  # Example    copy file
   copy = (name) -> cpSync path.resolve('..', name), path.join(base, name), {recursive: yes}
   copy file forEvery file in ['package.json', 'pnpm-workspace.yaml', 'pnpm-lock.yaml']
   forEvery folder in ['core', 'server', 'router', 'view', 'cli']
@@ -26,6 +38,10 @@ prepare = (base) ->
   execFileSync 'npm', ['test'], {cwd, stdio: 'inherit'}
   cwd
 
+# Function · eventually
+# Retry an asynchronous assertion until the expected state is visible or its deadline expires.
+# Condition    if waitForIt check()
+# Example    eventually failed
 eventually = (check) ->
   forEvery i in [1..120]
     if waitForIt check()
@@ -33,6 +49,10 @@ eventually = (check) ->
     waitForIt setTimeout 75
   panic 'Timed out waiting for the development server.'
 
+# Function · checkDev
+# Use path.join to prepare the filesystem inputs for check Dev in workspace.
+# In the body    writeFileSync css, original
+# Example    checkDev cwd, env, browser
 checkDev = (cwd, env, browser) ->
   entry = path.join cwd, 'client.mamba'
   css = path.join cwd, 'app/style.css'
@@ -51,11 +71,18 @@ checkDev = (cwd, env, browser) ->
     waitForIt page.getByRole('button', {name: '+ Add'}).click()
     waitForIt page.getByText('0 of 1 done').waitFor()
     writeFileSync entry, "#{source}\ngrab './absent-module'\n"
+    # Function · failed
+    # In checkDev, failed evaluates child.log.includes 'Kofu build failed'.
+    # Example    failed()
     failed = -> child.log.includes 'Kofu build failed'
     waitForIt eventually failed
     assert.equal (waitForIt fetch origin).status, 200
     writeFileSync entry, source
     writeFileSync css, "#{original}\nbody { --kofu-watch: 1; }\n"
+    # Function · rebuilt
+    # Exercise the request path for rebuilt and expose its result to checkDev.
+    # In the body    no
+    # Example    rebuilt()
     rebuilt = ->
       attempt
         response = waitForIt fetch "#{origin}/client.css"
@@ -73,6 +100,10 @@ checkDev = (cwd, env, browser) ->
     writeFileSync entry, source
     writeFileSync css, original
 
+# Function · cleanWorkspace
+# Clean workspace.
+# In the body    rmSync base, {recursive: yes, force: yes}
+# Example    cleanWorkspace env, browser, production
 cleanWorkspace = (env, browser, production) ->
   base = mkdtempSync path.join(tmpdir(), 'kofu-workspace-')
   attempt

@@ -1,0 +1,41 @@
+# Kofu · Home.mamba
+# Render the Stay quotations project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+
+grab {Lab} from './Lab'
+
+# Blueprint · Home
+# Render the Stay quotations project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+# Methods    initial, summary, change
+# Example    make Home
+blueprint Home inheritsFrom Lab
+  number: '79'
+  title: 'Stay quotations'
+  controls: ['Quote', 'Block a night', 'Confirm']
+  storage: 'memory'
+  # Method · Home.initial
+  # Create fresh state for this instance so a later mount starts with its own initial values.
+  # Example    @initial()
+  initial: -> {revision: 1, quote: 0, result: "Open"}
+  # Method · Home.summary
+  # In Home, Home.summary evaluates s.result.
+  # Example    @summary s
+  summary: (s) -> s.result
+
+  # Method · Home.change
+  # Save the current revision with the quote so later changes can invalidate it.
+  # Example    @change s, action
+  change: (s, action :: String) ->
+    consider action
+      when 'Quote'
+        s.quote = s.revision
+        s.result = "Quoted"
+      when 'Block a night'
+        s.revision++
+        s.result = "Availability changed"
+      when 'Confirm'
+        s.result = if s.quote is s.revision then "Booked" otherwise "Refresh quote"
+    s
+
+share {Home}

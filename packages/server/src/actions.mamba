@@ -1,9 +1,18 @@
+# Kofu · actions.mamba
+# Register server functions under public identifiers while keeping application implementation details
+# on the server.
+# Entry points and helpers    problem, isProblem, serverFn, actionBindings, createManifest
+
 grab {realpathSync} from 'node:fs'
 
 actions = make WeakSet()
 problems = make WeakSet()
 
 # Only explicitly public application errors may cross the HTTP boundary.
+# Function · problem
+# Create a public failure with an HTTP status. Record its identity so unrelated internal exceptions
+# cannot masquerade as safe messages.
+# Example    panic problem 404, 'Item not found'
 problem = (status :: Int, message :: String) ->
   unless Number.isInteger(status) and status >= 400 and status < 500 and typeof message is 'string'
     panic make TypeError 'Expected a public 4xx error.'
@@ -12,11 +21,23 @@ problem = (status :: Int, message :: String) ->
   problems.add error
   error
 
+# Function · isProblem
+# Check membership in the trusted error set before returning a failure message to a client.
+# Example    if isProblem error then present error.message
 isProblem = (error) -> problems.has error
 
+# Function · serverFn
+# @reference action
+# Wrap a handler so the action registry can recognize it. The handler receives input and a server
+# context. An optional validator must approve the input before the handler runs. The handler
+# still has to check whether the current viewer may perform this operation.
+# Example    load = serverFn (input, context) -> context.list()
 serverFn = (handler, options = {}) ->
   unless typeof handler is 'function'
     panic make TypeError 'Expected an action handler.'
+  # Function · invoke
+  # Validate incoming arguments before handing them and the request context to the action.
+  # Example    invoke input, context
   invoke = (input, context) ->
     if options.validate
       valid = waitForIt options.validate input
@@ -27,11 +48,18 @@ serverFn = (handler, options = {}) ->
   invoke
 
 # Both build-time stubs and runtime handlers derive IDs from the same names.
+# Function · actionBindings
+# Create stable identifiers for exported actions so browser stubs and server dispatch refer to the
+# same functions.
+# Example    actionBindings 'todos', ['list', 'add']
 actionBindings = (name :: String, keys) ->
   unless /^[a-zA-Z][a-zA-Z0-9_-]*$/.test name
     panic make TypeError 'Invalid action module name.'
   unless keys.length
     panic 'Expected at least one server function.'
+  # Function · binding
+  # Check /^[a-zA-Z][a-zA-Z0-9_]*$/.test key before continuing in actionBindings.
+  # Example    binding key
   binding = (key) ->
     unless /^[a-zA-Z][a-zA-Z0-9_]*$/.test key
       panic make TypeError 'Expected a named action export.'
@@ -39,9 +67,15 @@ actionBindings = (name :: String, keys) ->
   keys.map binding
 
 # A bundled application registers functions without retaining source paths.
+# Function · createManifest
+# Index approved action handlers and their source bindings for dispatch and bundle generation.
+# Example    manifest = createManifest modules
 createManifest = (modules) ->
   handlers = make Map()
   sources = make Map()
+  # Function · register
+  # Associate each declared action with its source file and callable implementation.
+  # Example    register entry
   register = (entry) ->
     {name, file, functions} = entry
     bindings = actionBindings name, Object.keys(functions)
@@ -52,6 +86,9 @@ createManifest = (modules) ->
       if sources.has source
         panic 'Action module already registered.'
       sources.set source, bindings
+    # Function · add
+    # Keep the public action ID and source binding aligned when registering a handler.
+    # Example    problems.add error
     add = (binding) ->
       {key, id} = binding
       handler = functions[key]
@@ -62,7 +99,13 @@ createManifest = (modules) ->
       handlers.set id, handler
     add item forEvery item in bindings
   register entry forEvery entry in modules
+  # Function · lookup
+  # Resolve an incoming action identifier to its registered handler.
+  # Example    lookup id
   lookup = (id :: String) -> handlers.get id
+  # Function · bindingsFor
+  # Retrieve the public bindings associated with a source file for use by the client bundler.
+  # Example    bindingsFor file
   bindingsFor = (file :: String) -> sources.get realpathSync(file)
   {lookup, bindingsFor}
 

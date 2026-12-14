@@ -1,3 +1,7 @@
+# Kofu · legacy.mamba
+# Kofu core tests for legacy.
+# Entry points and helpers    baseline, frontend, childIdentity, incompatible
+
 grab {test} from 'node:test'
 grab assert from 'node:assert/strict'
 grab {JSDOM} from 'jsdom'
@@ -11,13 +15,25 @@ global.document = dom.window.document
 legacy = require 'kofujs'
 LegacyCounter = require './generated/legacy.cjs'
 
+# Function · baseline
+# Use readFileSync to prepare the filesystem inputs for baseline in legacy.
+# First step    published = readFileSync require.resolve('kofujs')
+# Example    baseline()
 baseline = ->
   published = readFileSync require.resolve('kofujs')
   checkedIn = readFileSync require.resolve('../../../index.js')
   assert.deepEqual published, checkedIn
 
+# Function · frontend
+# Collect the values in events in encounter order so legacy can inspect the full sequence.
+# In the body    counter.styles.detach()
+# Example    frontend()
 frontend = ->
   events = []
+  # Function · record
+  # Collect the values in events in encounter order so frontend can inspect the full sequence.
+  # Condition    if instance then record.instance = instance
+  # Example    record name, instance
   record = (name, instance) ->
     events.push name
     if instance then record.instance = instance
@@ -35,8 +51,17 @@ frontend = ->
   assert.deepEqual events, ['genesis', 'present', 'mount', 'present']
   counter.styles.detach()
 
+# Function · childIdentity
+# Track a child across renders to detect accidental remounting when its identity is unchanged.
+# In the body    detach child forEvery child in instances
+# Example    childIdentity()
 childIdentity = ->
   instances = []
+  # Function · record
+  # Collect component instances only during presentation so the test can compare identity across
+  # renders.
+  # In the body    instances.push instance
+  # Example    record name, instance
   record = (name, instance) ->
     if name is 'present'
       instances.push instance
@@ -46,15 +71,41 @@ childIdentity = ->
   assert.notEqual first, second
   assert.equal instances.length, 2
   assert.notEqual instances[0], instances[1]
+  # Function · detach
+  # In childIdentity, detach evaluates child.styles.detach().
+  # Example    counter.styles.detach()
   detach = (child) -> child.styles.detach()
   detach child forEvery child in instances
 
+# Function · incompatible
+# The incompatible step in legacy coordinates loadRow and assert.throws.
+# First step    TodoRow = loadRow 'kofujs'
+# Example    incompatible()
 incompatible = ->
   TodoRow = loadRow 'kofujs'
+  # Function · construct
+  # In incompatible, construct evaluates make TodoRow {}.
+  # Example    construct()
   construct = -> make TodoRow {}
   assert.throws construct, /class constructor.*without 'new'/i
 
+# Test · Published alpha matches the checked-in legacy entry
+# Register baseline as the handler for “Published alpha matches the checked-in legacy entry” so the
+# runner waits for its result and reports failures under this case.
+# Example    mamba --strict tests/legacy.mamba
 test 'Published alpha matches the checked-in legacy entry', baseline
+# Test · Legacy JSX, styles, lifecycle, click and previous state still work
+# Register frontend as the handler for “Legacy JSX, styles, lifecycle, click and previous state still
+# work” so the runner waits for its result and reports failures under this case.
+# Example    mamba --strict tests/legacy.mamba
 test 'Legacy JSX, styles, lifecycle, click and previous state still work', frontend
+# Test · The alpha constructs distinct instances even with the same key
+# Register childIdentity as the handler for “The alpha constructs distinct instances even with the same
+# key” so the runner waits for its result and reports failures under this case.
+# Example    mamba --strict tests/legacy.mamba
 test 'The alpha constructs distinct instances even with the same key', childIdentity
+# Test · The native alpha parent rejects compiled TodoRow
+# Register incompatible as the handler for “The native alpha parent rejects compiled TodoRow” so the
+# runner waits for its result and reports failures under this case.
+# Example    mamba --strict tests/legacy.mamba
 test 'The native alpha parent rejects compiled TodoRow', incompatible

@@ -1,7 +1,18 @@
+# Kofu · view.mamba
+# Kofu core tests for view.
+# Entry points and helpers    isValidElement, createElement
+
 # Record the real row's tag calls without a DOM renderer.
 grab {Decision} from 'mambascript'
 
+# Function · isValidElement
+# Supply the fixed value no to isolate the behavior of view from varying input.
+# Example    isValidElement()
 isValidElement = -> no
+# Function · createElement
+# Create element.
+# In the body    {tag, props, children}
+# Example    createElement tag, props, children...
 createElement = (tag, props, children...) -> {tag, props, children}
 tags = Decision {isValidElement, createElement}
 

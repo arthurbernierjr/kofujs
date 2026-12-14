@@ -1,10 +1,21 @@
+# Kofu · render.mamba
+# Produce the server representation of a Kofu component without requiring a browser DOM.
+# Entry points and helpers    render
+
 grab {isolated} from '@kofu/view'
 grab {html} from '@kofu/view/html'
 grab {Tree} from './Tree'
 
-# A synchronous render owns its instances, tag collection and subscriptions.
-# Skip the browser lifecycle and release listeners even on presentation errors.
+# Function · render
+# @reference ssr
+# Render a component and its props to HTML in an isolated synchronous tree. A request owns its
+# component instances and listeners. The renderer releases temporary subscriptions even if
+# presentation fails. Finish asynchronous data loading before this step.
+# Example    html = render Page, {data: tasks}
 render = (Type, props = {}) ->
+  # Callback · isolated
+  # Render a tree without inheriting a surrounding component's subscription collector.
+  # Example    isolated -> …
   isolated ->
     tree = make Tree()
     attempt

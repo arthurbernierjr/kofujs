@@ -1,0 +1,40 @@
+# Kofu · Home.mamba
+# Render the News desk project. The route provides props to Home and Kofu binds the same view in the
+# browser.
+
+grab {Lab} from './Lab'
+
+# Blueprint · Home
+# Render the News desk project. The route provides props to Home and Kofu binds the same view in the
+# browser.
+# Methods    initial, summary, change
+# Example    make Home
+blueprint Home inheritsFrom Lab
+  number: '10'
+  title: 'News desk'
+  controls: ['Sync local', 'Lose remote feed']
+  storage: 'memory'
+  # Method · Home.initial
+  # Create fresh state for this instance so a later mount starts with its own initial values.
+  # Example    @initial()
+  initial: -> {headlines: ["Harbor"], down: no}
+  # Method · Home.summary
+  # Use _.uniq(s.headlines).join(", ") + (if s.down then " · feed offline" otherwise "") to compute the
+  # value needed by Home.
+  # Example    @summary s
+  summary: (s) -> _.uniq(s.headlines).join(", ") + (if s.down then " · feed offline" otherwise "")
+
+  # Method · Home.change
+  # Handle Sync local, Lose remote feed against the current headlines, down state before the page
+  # renders its next summary.
+  # First step    consider action
+  # Example    @change s, action
+  change: (s, action :: String) ->
+    consider action
+      when 'Sync local'
+        s.headlines.push "Harbor", "Studio"
+      when 'Lose remote feed'
+        s.down = yes
+    s
+
+share {Home}

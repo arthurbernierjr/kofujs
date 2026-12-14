@@ -1,32 +1,81 @@
+# Kofu · Order.mamba
+# Goat Cafe uses this order module in the Kofu comparison with the reference client.
+# Entry points and helpers    money, date, message, detail, receipts
+
 grab {div, button, span, section, p} from 'kofujs/view'
 grab ticket from '../components/OrderDetail/OrderDetail.module.scss'
 grab line from '../components/LineItem/LineItem.module.scss'
 grab list from '../components/OrderList/OrderList.module.scss'
 grab row from '../components/OrderListItem/OrderListItem.module.scss'
 
+# Function · money
+# Supply the fixed value "$#{amount.toFixed 2}" to isolate the behavior of Order from varying input.
+# Example    money entry.extPrice
 money = (amount :: Number) -> "$#{amount.toFixed 2}"
+# Function · date
+# In Order, date evaluates (make Date order.updatedAt).toLocaleDateString().
+# Example    date order
 date = (order) -> (make Date order.updatedAt).toLocaleDateString()
 
+# Function · message
+# Build the view around “Reload” inside Order and keep its nested content in render order.
+# Condition    if error
+# Example    message error
 message = (error) ->
   if error
+    # Callback · div
+    # Build the view around “Reload” inside message and keep its nested content in render order.
+    # Example    div {role: 'alert'}, -> …
     div {role: 'alert'}, ->
       p error
+      # Function · onclick
+      # In message, onclick evaluates location.reload().
+      # Example    onclick()
       button {onclick: -> location.reload()}, 'Reload'
 
+# Function · detail
+# Render the selected ticket and expose quantity and checkout controls only for an unpaid order.
+# In the body    div {className: ticket.hungry}, 'Hungry?'
+# Example    detail order, change, checkout, busy
 detail = (order, change, checkout, busy) ->
   unless order
     return
   paid = order.isPaid
+  # Function · show
+  # Pair a menu item with its ordered quantity and bind controls to the item's identifier.
+  # In the body    div {className: line.extPrice}, money entry.extPrice
+  # Example    show item
   show = (entry) ->
     {item, qty} = entry
+    # Function · step
+    # Adjust the current quantity by one step when the shopper presses this button.
+    # In the body    button '.btn-xs', {onclick: adjust, disabled: busy}, title
+    # Example    step -1, '−'
     step = (delta, title) ->
+      # Function · adjust
+      # In step, adjust evaluates change item._id, qty + delta.
+      # Example    adjust()
       adjust = -> change item._id, qty + delta
       button '.btn-xs', {onclick: adjust, disabled: busy}, title
+    # Callback · div
+    # Group the span, item.price.toFixed, step view calls under show so Kofu attaches their output to
+    # the same parent.
+    # In the body    div {className: line.extPrice}, money entry.extPrice
+    # Example    div {key: item._id, className: line.LineItem}, -> …
     div {key: item._id, className: line.LineItem}, ->
       div '.flex-ctr-ctr', item.emoji
+      # Callback · div
+      # Group the span, item.price.toFixed view calls under step so Kofu attaches their output to the
+      # same parent.
+      # In the body    span item.price.toFixed 2
+      # Example    div '.flex-ctr-ctr.flex-col', -> …
       div '.flex-ctr-ctr.flex-col', ->
         span '.align-ctr', item.name
         span item.price.toFixed 2
+      # Callback · div
+      # Display the recorded quantity while hiding adjustment buttons on paid receipts.
+      # In the body    step 1, '+'
+      # Example    div {className: line.qty}, -> …
       div {className: line.qty}, ->
         unless paid
           step -1, '−'
@@ -34,13 +83,29 @@ detail = (order, change, checkout, busy) ->
         unless paid
           step 1, '+'
       div {className: line.extPrice}, money entry.extPrice
+  # Callback · div
+  # Build the view around “NEW ORDER” inside detail and keep its nested content in render order.
+  # In the body    div {className: ticket.hungry}, 'Hungry?'
+  # Example    div {className: ticket.OrderDetail}, -> …
   div {className: ticket.OrderDetail}, ->
+    # Callback · div
+    # Build the view around “NEW ORDER” inside show and keep its nested content in render order.
+    # In the body    span date order
+    # Example    div {className: ticket.sectionHeading}, -> …
     div {className: ticket.sectionHeading}, ->
       span if paid then "ORDER #{order.orderId}" otherwise 'NEW ORDER'
       span date order
+    # Callback · div
+    # Display the ticket's line items or its empty state in the scrolling portion of the order.
+    # In the body    div {className: ticket.hungry}, 'Hungry?'
+    # Example    div {className: ticket.lineItemContainer + ' flex-ctr-ctr flex-col scroll-y'}, -> …
     div {className: ticket.lineItemContainer + ' flex-ctr-ctr flex-col scroll-y'}, ->
       if order.lineItems.length
         show item forEvery item in order.lineItems
+        # Callback · section
+        # Build the view around “CHECKOUT” inside adjust and keep its nested content in render order.
+        # In the body    span {className: ticket.right}, money order.orderTotal
+        # Example    section {className: ticket.total}, -> …
         section {className: ticket.total}, ->
           if paid
             span {className: ticket.right}, 'TOTAL  '
@@ -51,23 +116,53 @@ detail = (order, change, checkout, busy) ->
       otherwise
         div {className: ticket.hungry}, 'Hungry?'
 
+# Function · receipts
+# Build the receipt picker and mark the order currently shown in the detail pane.
+# In the body    span {className: list.noOrders}, 'No Previous Orders'
+# Example    receipts orders, active, select
 receipts = (orders, active, select) ->
+  # Function · show
+  # Bind each receipt to its selection action and reflect the active order visually.
+  # In the body    div '.smaller', "#{order.totalQty} #{suffix}"
+  # Example    show item
   show = (order) ->
     chosen = order is active
     className = row.OrderListItem + (if chosen then ' ' + row.selected otherwise '')
+    # Function · choose
+    # In show, choose evaluates select order.
+    # Example    choose()
     choose = -> select order
+    # Function · keydown
+    # Cancel the browser’s default action so the application can handle this interaction without navigating away.
+    # Example    keydown event
     keydown = (event) ->
       if event.key in ['Enter', ' ']
         event.preventDefault()
         choose()
+    # Callback · div
+    # Give the selectable receipt a stable key, tab stop and pressed state for keyboard users.
+    # In the body    div '.smaller', "#{order.totalQty} #{suffix}"
+    # Example    div "Order Id: #{order.orderId}"
     div {className, key: order._id, role: 'button', tabindex: 0, 'aria-pressed': chosen, onclick: choose, onkeydown: keydown}, ->
+      # Callback · div
+      # Show the order number and date together so customers can recognize a previous visit.
+      # In the body    div '.smaller', date order
+      # Example    div -> …
       div ->
         div "Order Id: #{order.orderId}"
         div '.smaller', date order
+      # Callback · div
+      # Format the receipt total and choose singular or plural wording for the item count.
+      # In the body    div '.smaller', "#{order.totalQty} #{suffix}"
+      # Example    div '.align-rt', -> …
       div '.align-rt', ->
         div money order.orderTotal
         suffix = if order.totalQty is 1 then 'Item' otherwise 'Items'
         div '.smaller', "#{order.totalQty} #{suffix}"
+  # Callback · div
+  # Render receipt rows in order and provide an empty history message when none exist.
+  # In the body    span {className: list.noOrders}, 'No Previous Orders'
+  # Example    div {className: list.OrderList}, -> …
   div {className: list.OrderList}, ->
     show order forEvery order in orders
     unless orders.length

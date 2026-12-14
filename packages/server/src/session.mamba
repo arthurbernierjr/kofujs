@@ -1,12 +1,23 @@
+# Kofu · session.mamba
+# Issue and verify signed session cookies and request tokens. Keep viewer identity tied to a verified
+# session.
+# Entry points and helpers    anonymousViewer, equal, sessions
+
 grab {createHmac, randomBytes, timingSafeEqual} from 'node:crypto'
 
 viewers = make WeakMap()
 
+# Function · anonymousViewer
+# Retrieve the viewer bound to a verified request and reject unrelated request objects.
+# Example    anonymousViewer request
 anonymousViewer = (request) ->
   unless viewers.has request
     panic 'An anonymous viewer requires a verified Kofu request.'
   viewers.get request
 
+# Function · equal
+# Compare the supplied values using the session verifier's byte comparison.
+# Example    equal(signature, sign('session', id))
 equal = (left, right) ->
   unless typeof left is 'string'
     return no
@@ -14,7 +25,14 @@ equal = (left, right) ->
   b = Buffer.from right
   a.length is b.length and timingSafeEqual a, b
 
-sessions = (origin :: String, secret) ->
+# Function · sessions
+# Create the session operations for this application's origin and signing secret.
+# The signed issue time and deadline survive restarts. Reducing the configured lifetime
+# shortens existing sessions. Increasing it cannot revive a previously expired cookie.
+# Example    sessions origin, secret, 3600000
+sessions = (origin :: String, secret, maxAgeMs = 86400000, clock = Date.now) ->
+  unless Number.isSafeInteger(maxAgeMs) and 1000 <= maxAgeMs and maxAgeMs <= 2592000000
+    panic make RangeError 'sessionMaxAgeMs must be 1000 to 2592000000 milliseconds.'
   url = make URL origin
   secure = url.protocol is 'https:'
   local = url.protocol is 'http:' and url.hostname in ['localhost', '127.0.0.1', '[::1]']
@@ -23,34 +41,59 @@ sessions = (origin :: String, secret) ->
   unless secret and Buffer.byteLength(secret) >= 32
     panic 'Supply a session secret of at least 32 bytes.'
   cookieName = if secure then '__Host-kofu' otherwise 'kofu-local'
+  # Function · sign
+  # Compute the signature used to check the integrity of the session data on the next request.
+  # Example    sign('session', id)
   sign = (purpose, id) ->
     mac = createHmac 'sha256', secret
-    mac.update "#{purpose}:#{id}"
+    mac.update "#{purpose}:#{origin}:#{id}"
     mac.digest 'base64url'
 
+  # Function · read
+  # Find and validate the session cookie before trusting its identifier.
+  # Example    read request
   read = (request) ->
     cookies = request.headers.cookie orElse ''
     prefix = "#{cookieName}="
+    # Function · matches
+    # Select the named session cookie without treating other cookie values as session data.
+    # Example    matches part
     matches = (part) -> part.trim().startsWith prefix
     cookie = cookies.split(';').find matches
     unless cookie
       return nothing
     token = cookie.trim().substring prefix.length
-    unless /^[\w-]{43}\.[\w-]{43}$/.test token
+    unless /^[\w-]{43}\.\d{1,15}\.\d{1,15}\.[\w-]{43}$/.test token
       return nothing
-    [id, signature] = token.split '.'
-    if equal(signature, sign('session', id)) then id otherwise nothing
+    [id, issued, expires, signature] = token.split '.'
+    payload = "#{id}.#{issued}.#{expires}"
+    unless equal signature, sign('session', payload)
+      return nothing
+    now = clock()
+    age = now - Number(issued)
+    if age < 0 or age >= maxAgeMs or now >= Number(expires)
+      return nothing
+    id
 
+  # Function · open
+  # Reuse a valid session or issue a new one for the current response.
+  # Example    open request, response
   open = (request, response) ->
     id = read request
     unless id
       id = randomBytes(32).toString 'base64url'
-      signature = sign 'session', id
-      response.cookie cookieName, "#{id}.#{signature}", {httpOnly: yes, secure, sameSite: 'strict', path: '/'}
+      issued = clock()
+      payload = "#{id}.#{issued}.#{issued + maxAgeMs}"
+      signature = sign 'session', payload
+      response.cookie cookieName, "#{payload}.#{signature}", {httpOnly: yes, secure, sameSite: 'strict', path: '/', maxAge: maxAgeMs}
     viewers.set request, sign('viewer', id)
     sign 'csrf', id
 
+  # Function · verify
+  # Verify the request's session evidence before associating a viewer with it.
+  # Example    verify request
   verify = (request) ->
+    viewers.delete request
     id = read request
     unless id and equal(request.get('x-kofu-csrf'), sign('csrf', id))
       return no

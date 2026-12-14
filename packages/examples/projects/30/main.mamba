@@ -1,3 +1,7 @@
+# Kofu · main.mamba
+# Support the Inventory project through its main module.
+# Entry points and helpers    context
+
 grab express from 'express'
 grab {listen, serve, anonymousViewer} from 'kofujs/server'
 grab {routes} from './app/routes'
@@ -8,6 +12,10 @@ unless Number.isInteger(port) and port > 0 and port <= 65535
 
 app = express()
 app.disable 'x-powered-by'
+# Function · context
+# Pass the verified anonymous viewer into the request context so loaders and actions share the same
+# visitor identity.
+# Example    context request
 context = (request) ->
   viewer: anonymousViewer request
 app.use serve {routes, context}

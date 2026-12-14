@@ -1,0 +1,44 @@
+# Kofu · Home.mamba
+# Render the Conference controls project. The route provides props to Home and Kofu binds the same view
+# in the browser.
+
+grab {Lab} from './Lab'
+
+# Blueprint · Home
+# Render the Conference controls project. The route provides props to Home and Kofu binds the same view
+# in the browser.
+# Methods    initial, summary, change
+# Example    make Home
+blueprint Home inheritsFrom Lab
+  number: '77'
+  title: 'Conference controls'
+  controls: ['Join', 'Leave']
+  storage: 'memory'
+  # Method · Home.initial
+  # Create fresh state for this instance so a later mount starts with its own initial values.
+  # Example    @initial()
+  initial: -> {tracks: [], peers: ["Jo"]}
+  # Method · Home.summary
+  # In Home, Home.summary evaluates s.peers.join(", ") + " · tracks " + s.tracks.length.
+  # Example    @summary s
+  summary: (s) -> s.peers.join(", ") + " · tracks " + s.tracks.length
+
+  # Method · Home.change
+  # Handle Join, Leave against the current peers, tracks state before the page renders its next
+  # summary.
+  # First step    consider action
+  # Example    @change s, action
+  change: (s, action :: String) ->
+    consider action
+      when 'Join'
+        s.peers = _.uniq s.peers.concat(["Bo"])
+        s.tracks = ["mic", "camera"]
+      when 'Leave'
+        # Callback · _.filter
+        # Evaluate name isnt "Bo" as the selection condition used by Home.change.
+        # Example    name isnt "Bo"
+        s.peers = _.filter s.peers, (name) -> name isnt "Bo"
+        s.tracks = []
+    s
+
+share {Home}

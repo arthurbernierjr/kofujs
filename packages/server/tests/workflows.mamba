@@ -1,6 +1,14 @@
+# Kofu · workflows.mamba
+# Kofu server tests for workflows.
+# Entry points and helpers    workflows
+
 grab assert from 'node:assert/strict'
 
 # Keep both tabs in the same session and write through the real action API.
+# Function · workflows
+# Keep both tabs in the same session and write through the real action API.
+# In the body    waitForIt context.close()
+# Example    workflows browser, db, origin
 workflows = (browser, db, origin) ->
   rows = db.collection 'todos'
   context = waitForIt browser.newContext()
@@ -8,11 +16,23 @@ workflows = (browser, db, origin) ->
   attempt
     page = waitForIt context.newPage()
     errors = []
+    # Function · collect
+    # Retain the failure for the final assertion, even if it occurs before the browser finishes the workflow.
+    # Example    collect error
     collect = (error) -> errors.push error.message
     page.on 'pageerror', collect
     waitForIt page.goto origin
+    # Function · see
+    # In workflows, see evaluates tab.getByText(text, {exact: yes}).waitFor().
+    # Example    see page, '0 of 1 done'
     see = (tab, text) -> tab.getByText(text, {exact: yes}).waitFor()
+    # Function · button
+    # In workflows, button evaluates tab.getByRole 'button', {name, exact: yes}.
+    # Example    button(tab, name).click()
     button = (tab, name) -> tab.getByRole 'button', {name, exact: yes}
+    # Function · click
+    # In workflows, click evaluates button(tab, name).click().
+    # Example    click page, '+ Add'
     click = (tab, name) -> button(tab, name).click()
     draft = page.getByLabel 'New task'
     waitForIt draft.fill '   '
@@ -33,6 +53,9 @@ workflows = (browser, db, origin) ->
 
     # Fail before sending a toggle. The next attempt is an explicit user action.
     box = page.getByRole 'checkbox'
+    # Function · reject
+    # In workflows, reject evaluates route.fulfill {status: 503, json: {message: 'Temporary failure'}}.
+    # Example    reject route
     reject = (route) -> route.fulfill {status: 503, json: {message: 'Temporary failure'}}
     waitForIt page.route '**/todos.setDone', reject, {times: 1}
     waitForIt box.click()
@@ -55,6 +78,9 @@ workflows = (browser, db, origin) ->
     waitForIt edit.fill 'Read today'
     waitForIt click page, 'Save'
     waitForIt see page, 'Read today'
+    # Function · conflict
+    # In workflows, conflict evaluates response.url().endsWith 'todos.renameTodo'.
+    # Example    conflict response
     conflict = (response) -> response.url().endsWith 'todos.renameTodo'
     result = second.waitForResponse conflict
     waitForIt click second, 'Save'
@@ -78,6 +104,10 @@ workflows = (browser, db, origin) ->
 
     # MongoDB commits the create. Only the response is lost.
     attempts = 0
+    # Function · lose
+    # Let the original request reach the server before simulating a lost reply and counting attempts.
+    # In the body    waitForIt route.abort 'failed'
+    # Example    lose route
     lose = (route) ->
       attempts += 1
       response = waitForIt route.fetch {maxRetries: 0}

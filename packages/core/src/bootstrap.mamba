@@ -1,7 +1,14 @@
+# Kofu · bootstrap.mamba
+# Start the browser router and adopt transferred state so the first render can reuse server markup.
+# Entry points and helpers    snapshot, hydrate
+
 grab {Router} from '@kofu/router'
 grab {Routed} from './Routed'
 grab {mount} from './Root'
 
+# Function · snapshot
+# Read and remove the transfer script once. Invalid JSON or missing data forces a fresh load.
+# Example    snapshot()
 snapshot = ->
   element = document.getElementById 'kofu-data'
   unless element
@@ -14,12 +21,22 @@ snapshot = ->
   onFail error
     nothing
 
+# Function · hydrate
+# @reference hydration
+# Start the browser router and mount the selected page into an existing host. A usable page
+# snapshot lets the first render adopt the server HTML. Without a host, startup fails. On a
+# startup error Kofu stops the router so a failed attempt cannot keep receiving navigation
+# events.
+# Example    root = waitForIt hydrate {routes}
 hydrate = (options) ->
   host = options.host or document.getElementById 'kofu'
   unless host
     panic 'Missing Kofu mount point.'
   router = options.router or make Router options
   root = nothing
+  # Function · show
+  # Pass the current route result to the view so a navigation updates the mounted page.
+  # Example    show result
   show = (result) ->
     props = {router, result}
     if root
@@ -27,6 +44,9 @@ hydrate = (options) ->
     otherwise
       root = mount Routed, host, props, result.adopting
       root.router = router
+      # Function · root.cleanup
+      # Stop listening for navigation when the application root is disposed.
+      # Example    root.cleanup()
       root.cleanup = -> router.stop()
   attempt
     waitForIt router.start window, show, snapshot()

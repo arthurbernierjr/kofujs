@@ -1,0 +1,111 @@
+# Kofu · Lab.mamba
+# Support common with the lab module.
+
+grab {main, section, div, h1, p, button} from 'kofujs/view'
+grab {Studio} from './studio'
+
+# Blueprint · Lab
+# Support common with the lab module.
+# Methods    state, restoreRoute, komponentDidMount, komponentWillUnmount, applyStep, present
+# Example    make Lab
+blueprint Lab inheritsFrom Studio
+  # Method · Lab.state
+  # In Lab, Lab.state evaluates {model: @initial(), notice: ''}.
+  # Example    @state()
+  state: -> {model: @initial(), notice: ''}
+
+  # Only restore actions from the allowlist, never arbitrary model properties.
+  # Method · Lab.restoreRoute
+  # Only restore actions from the allowlist, never arbitrary model properties.
+  # In the body    @setState {model}
+  # Example    @restoreRoute()
+  restoreRoute: =>
+    model = @initial()
+    path = make URLSearchParams location.search
+    forEvery label in path.getAll('step').slice(-50) when @controls.includes label
+      @change model, label
+    @setState {model}
+
+  # Method · Lab.komponentDidMount
+  # Attach the lab's browser behavior once the component is mounted.
+  # In the body    @setState model: @restore @number, @initial()
+  # Example    @komponentDidMount()
+  komponentDidMount: ->
+    if @storage is 'url'
+      window.addEventListener 'popstate', @restoreRoute
+      @restoreRoute()
+    if @storage is 'local'
+      @setState model: @restore @number, @initial()
+
+  # Method · Lab.komponentWillUnmount
+  # Remove the lab's browser listeners on teardown to prevent callbacks after navigation.
+  # In the body    window.removeEventListener 'popstate', @restoreRoute
+  # Example    @komponentWillUnmount()
+  komponentWillUnmount: ->
+    if @storage is 'url'
+      window.removeEventListener 'popstate', @restoreRoute
+
+  # Method · Lab.applyStep
+  # Apply step.
+  # In the body    @setState {model}
+  # Example    @applyStep label
+  applyStep: (action) =>
+    if @storage is 'url'
+      url = make URL location.href
+      unless action
+        url.search = ''
+      otherwise
+        if url.searchParams.getAll('step').length >= 50
+          return @setState notice: 'Reset before adding more steps.'
+        url.searchParams.append 'step', action
+      history.pushState nothing, '', url
+      @restoreRoute()
+    otherwise
+      model = if action then @change(structuredClone(@state.model), action) otherwise @initial()
+      if @storage is 'local'
+        @persist @number, model
+      @setState {model}
+
+  # Method · Lab.present
+  # Describe the Lab view for Kofu. Rendering collects its child nodes and reactive reads.
+  # In the body    button {onclick: reset}, 'Reset exercise'
+  # Example    @present()
+  present: ->
+    # Function · control
+    # Turn a named exercise step into a button that applies the step when selected.
+    # In the body    button {key: label, onclick: select}, label
+    # Example    control label
+    control = (label) =>
+      # Function · select
+      # In control, select evaluates @applyStep label.
+      # Example    select()
+      select = => @applyStep label
+      button {key: label, onclick: select}, label
+    # Function · reset
+    # In Lab.present, reset evaluates @applyStep nothing.
+    # Example    reset()
+    reset = => @applyStep nothing
+    # Callback · main
+    # Build the view around “Reset exercise” inside Lab.present and keep its nested content in render
+    # order.
+    # In the body    button {onclick: reset}, 'Reset exercise'
+    # Example    main => …
+    main =>
+      @brand @title, @number
+      p '.eyebrow', 'Interactive exercise · sample data'
+      h1 @title
+      # Callback · section
+      # Build the view around “Reset exercise” inside reset and keep its nested content in render
+      # order.
+      # In the body    button {onclick: reset}, 'Reset exercise'
+      # Example    section => …
+      section =>
+        p '.result', {role: 'status', 'aria-live': 'polite'}, @summary @state.model
+        # Callback · div
+        # In reset, the callback evaluates control label forEvery label in @controls.
+        # Example    control label forEvery label in @controls
+        div '.row', => control label forEvery label in @controls
+        p @state.notice
+        button {onclick: reset}, 'Reset exercise'
+
+share {Lab}

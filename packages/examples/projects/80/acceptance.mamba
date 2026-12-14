@@ -1,0 +1,17 @@
+# Kofu · acceptance.mamba
+# Exercise Flight connections in a real browser. The project runner passes an open page to check and
+# awaits its assertions.
+# Entry points and helpers    check
+
+grab {exercise, finish} from '../check-lab'
+
+# Function · check
+# Drive the Flight connections workflow and verify the browser output after each interaction.
+# In the body    waitForIt finish page
+# Example    waitForIt check page
+check = (page) ->
+  waitForIt exercise page, 'Require 30 minutes', '60 min past midnight'
+  waitForIt exercise page, 'Allow 20 minutes', '15 min past midnight, 60 min past midnight'
+  waitForIt finish page
+
+share {check}

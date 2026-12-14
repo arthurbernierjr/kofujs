@@ -1,9 +1,26 @@
+# Kofu · Home.mamba
+# Render the Cinema seats project. The route provides props to Home and Kofu binds the same view in the
+# browser.
+
 grab {main, section, div, p, h1, button} from 'kofujs/view'
 grab {Studio} from './studio'
 grab {book, seating} from '../api/cinema.server'
 
+# Blueprint · Home
+# Render the Cinema seats project. The route provides props to Home and Kofu binds the same view in the
+# browser.
+# Methods    state, reserve, seat, present
+# Example    make Home
 blueprint Home inheritsFrom Studio
+  # Method · Home.state
+  # In Home, Home.state evaluates {held: @props.data, busy: no}.
+  # Example    @state()
   state: -> {held: @props.data, busy: no}
+  # Method · Home.reserve
+  # Apply the Home reserve transition through the component's state API so the next presentation sees
+  # the updated values.
+  # In the body    @setState busy: no
+  # Example    @reserve seat
   reserve: (seat) =>
     @setState busy: yes
     attempt
@@ -15,18 +32,41 @@ blueprint Home inheritsFrom Studio
     regardless
       @setState busy: no
 
+  # Method · Home.seat
+  # Render one seat using its reservation status and bind selection to that seat's ID.
+  # First step    status = @state.held[seat]
+  # Example    @seat seat
   seat: (seat) =>
     status = @state.held[seat]
+    # Function · choose
+    # In Home.seat, choose evaluates @reserve seat.
+    # Example    choose()
     choose = => @reserve seat
     button {key: seat, disabled: @state.busy or Boolean(status), onclick: choose, 'aria-pressed': status is 'Mine'}, status or seat
 
+  # Method · Home.present
+  # Describe the Home view for Kofu. Rendering collects its child nodes and reactive reads.
+  # In the body    @notice()
+  # Example    @present()
   present: ->
+    # Callback · main
+    # Build the view around “Cinema seats” inside Home.present and keep its nested content in render
+    # order.
+    # In the body    @notice()
+    # Example    main => …
     main =>
       @brand "Cinema seats", "38"
       h1 'The last showing'
       p 'Studio 1 · 7 PM · Choose a seat to reserve it.'
+      # Callback · section
+      # Build the view around “SCREEN” inside Home.present and keep its nested content in render order.
+      # In the body    @notice()
+      # Example    section => …
       section =>
         p '.screen', 'SCREEN'
+        # Callback · div
+        # In Home.present, the callback evaluates @seat seat forEvery seat in Object.keys(@state.held).
+        # Example    @seat seat forEvery seat in Object.keys(@state.held)
         div '.seats', => @seat seat forEvery seat in Object.keys(@state.held)
         @notice()
 

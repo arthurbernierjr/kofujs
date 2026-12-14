@@ -1,0 +1,38 @@
+# Kofu · Home.mamba
+# Render the Admin permissions project. The route provides props to Home and Kofu binds the same view
+# in the browser.
+
+grab {Lab} from './Lab'
+
+# Blueprint · Home
+# Render the Admin permissions project. The route provides props to Home and Kofu binds the same view
+# in the browser.
+# Methods    initial, summary, change
+# Example    make Home
+blueprint Home inheritsFrom Lab
+  number: '54'
+  title: 'Admin permissions'
+  controls: ['Edit settings', 'Use editor fixture']
+  storage: 'memory'
+  # Method · Home.initial
+  # Create fresh state for this instance so a later mount starts with its own initial values.
+  # Example    @initial()
+  initial: -> {role: "Viewer", changes: 0}
+  # Method · Home.summary
+  # In Home, Home.summary evaluates s.role + " · edits " + s.changes.
+  # Example    @summary s
+  summary: (s) -> s.role + " · edits " + s.changes
+
+  # Method · Home.change
+  # Check s.role is "Editor" then s.changes++ before continuing in Home.
+  # Condition    if s.role is "Editor" then s.changes++
+  # Example    @change s, action
+  change: (s, action :: String) ->
+    consider action
+      when 'Edit settings'
+        if s.role is "Editor" then s.changes++
+      when 'Use editor fixture'
+        s.role = "Editor"
+    s
+
+share {Home}

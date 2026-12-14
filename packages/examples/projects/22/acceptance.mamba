@@ -1,0 +1,18 @@
+# Kofu · acceptance.mamba
+# Exercise Nearest stops in a real browser. The project runner passes an open page to check and awaits
+# its assertions.
+# Entry points and helpers    check
+
+grab {exercise, finish} from '../check-lab'
+
+# Function · check
+# Drive the Nearest stops workflow and verify the browser output after each interaction.
+# In the body    waitForIt finish page
+# Example    waitForIt check page
+check = (page) ->
+  waitForIt exercise page, 'Move halfway', 'Pier and Park · 5'
+  waitForIt exercise page, 'Move east', 'Park · 1'
+  waitForIt exercise page, 'Move west', 'Pier · 2'
+  waitForIt finish page
+
+share {check}

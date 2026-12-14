@@ -1,11 +1,23 @@
+# Kofu · browser-entry.mamba
+# Kofu server tests for browser entry.
+# Entry points and helpers    boot
+
 # Isolated transport test. The full application uses its own client and routes.
 grab {mount} from '@kofu/core'
 grab {TodoPage} from './app/pages/TodoPage'
 grab {listTodos, renameTodo} from './api/todos.server'
 
+# Function · boot
+# Fetch initial tasks before mounting the real Todo page in the browser test.
+# In the body    waitForIt renameTodo {id: item.id, revision: item.revision, title: 'Other tab'}
+# Example    boot()
 boot = ->
   data = waitForIt listTodos()
   window.root = mount TodoPage, document.body, {data}
+  # Function · window.changeElsewhere
+  # Simulate a second client saving a change while the original editor remains open.
+  # In the body    waitForIt renameTodo {id: item.id, revision: item.revision, title: 'Other tab'}
+  # Example    window.changeElsewhere()
   window.changeElsewhere = ->
     tasks = waitForIt listTodos()
     item = tasks[0]

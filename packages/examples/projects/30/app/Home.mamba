@@ -1,10 +1,27 @@
+# Kofu · Home.mamba
+# Render the Inventory project. The route provides props to Home and Kofu binds the same view in the
+# browser.
+
 grab {main, aside, section, div, p, h1, h2, button, span} from 'kofujs/view'
 grab {Studio} from './studio'
 grab {readStock, change} from '../api/stock.server'
 
+# Blueprint · Home
+# Render the Inventory project. The route provides props to Home and Kofu binds the same view in the
+# browser.
+# Methods    state, adjust, present
+# Example    make Home
 blueprint Home inheritsFrom Studio
+  # Method · Home.state
+  # In Home, Home.state evaluates {stock: @props.data, count: '1', busy: no}.
+  # Example    @state()
   state: -> {stock: @props.data, count: '1', busy: no}
 
+  # Method · Home.adjust
+  # Apply the Home adjust transition through the component's state API so the next presentation sees
+  # the updated values.
+  # In the body    @setState busy: no
+  # Example    @adjust -1
   adjust: (direction) =>
     unless /^[1-9][0-9]{0,4}$/.test @state.count
       return @setState notice: 'Enter a positive whole number.'
@@ -17,20 +34,54 @@ blueprint Home inheritsFrom Studio
     regardless
       @setState busy: no
 
+  # Method · Home.present
+  # Describe the Home view for Kofu. Rendering collects its child nodes and reactive reads.
+  # In the body    p movement forEvery movement in stock.log
+  # Example    @present()
   present: ->
     stock = @state.stock
+    # Callback · main
+    # Build the view around “Inventory” inside Home.present and keep its nested content in render
+    # order.
+    # In the body    p movement forEvery movement in stock.log
+    # Example    main => …
     main =>
       @brand "Inventory", "30"
       h1 'Stock room'
+      # Callback · div
+      # Build the view around “Quantity” inside Home.present and keep its nested content in render
+      # order.
+      # In the body    p movement forEvery movement in stock.log
+      # Example    div '.split', => …
       div '.split', =>
+        # Callback · section
+        # Build the view around “Quantity” inside Home.present and keep its nested content in render
+        # order.
+        # In the body    @notice()
+        # Example    section => …
         section =>
           span '.eyebrow', 'Paper · A4'
           h1 "#{stock.balance} packs"
           @field 'count', 'Quantity', {inputmode: 'numeric'}
+          # Callback · div
+          # Build the view around “Withdraw” inside Home.present and keep its nested content in render
+          # order.
+          # Example    div '.row', => …
           div '.row', =>
+            # Function · onclick
+            # Work with local state in Home.present.
+            # Example    onclick()
             button '.primary', {onclick: (=> @adjust -1), disabled: @state.busy}, 'Withdraw'
+            # Function · onclick
+            # Work with local state in Home.present.
+            # Example    onclick()
             button {onclick: (=> @adjust 1), disabled: @state.busy}, 'Receive'
           @notice()
+        # Callback · aside
+        # Build the view around “Recent movements” inside Home.present and keep its nested content in
+        # render order.
+        # In the body    p movement forEvery movement in stock.log
+        # Example    aside -> …
         aside ->
           h2 'Recent movements'
           p 'Opening balance · 12 packs'

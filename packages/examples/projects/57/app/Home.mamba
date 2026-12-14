@@ -1,0 +1,43 @@
+# Kofu · Home.mamba
+# Render the Sentiment review project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+
+grab {Lab} from './Lab'
+
+# Blueprint · Home
+# Render the Sentiment review project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+# Methods    initial, summary, change
+# Example    make Home
+blueprint Home inheritsFrom Lab
+  number: '57'
+  title: 'Sentiment review'
+  controls: ['Match keyword', 'Handle negation']
+  storage: 'memory'
+  # Method · Home.initial
+  # Create fresh state for this instance so a later mount starts with its own initial values.
+  # Example    @initial()
+  initial: -> {reviews: [{text: 'great', positive: yes}, {text: 'not great', positive: no}], misses: []}
+  # Method · Home.summary
+  # Use "Checked " + s.reviews.length + " · errors " + (s.misses.join(", ") or "none") to compute the
+  # value needed by Home.
+  # Example    @summary s
+  summary: (s) -> "Checked " + s.reviews.length + " · errors " + (s.misses.join(", ") or "none")
+
+  # Method · Home.change
+  # Classify sample text according to the selected rule and derive the next exercise state.
+  # Condition    if action is 'Handle negation' and text.startsWith('not ')
+  # Example    @change s, action
+  change: (s, action :: String) ->
+    # Function · positive
+    # Check the negation prefix when that option is active so a negated phrase gets a different result.
+    # In the body    text.includes 'great'
+    # Example    positive(row.text)
+    positive = (text) ->
+      if action is 'Handle negation' and text.startsWith('not ')
+        return no
+      text.includes 'great'
+    s.misses = (row.text forEvery row in s.reviews when positive(row.text) isnt row.positive)
+    s
+
+share {Home}

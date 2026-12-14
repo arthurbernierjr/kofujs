@@ -1,0 +1,38 @@
+# Kofu · Home.mamba
+# Render the Recipe scaling project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+
+grab {Lab} from './Lab'
+
+# Blueprint · Home
+# Render the Recipe scaling project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+# Methods    initial, summary, change
+# Example    make Home
+blueprint Home inheritsFrom Lab
+  number: '06'
+  title: 'Recipe scaling'
+  controls: ['Double', 'Halve']
+  storage: 'memory'
+  # Method · Home.initial
+  # Create fresh state for this instance so a later mount starts with its own initial values.
+  # Example    @initial()
+  initial: -> {plates: 2}
+  # Method · Home.summary
+  # In Home, Home.summary evaluates s.plates + " servings · " + (s.plates * 75) + " g rice".
+  # Example    @summary s
+  summary: (s) -> s.plates + " servings · " + (s.plates * 75) + " g rice"
+
+  # Method · Home.change
+  # Handle Double, Halve against the current plates state before the page renders its next summary.
+  # First step    consider action
+  # Example    @change s, action
+  change: (s, action :: String) ->
+    consider action
+      when 'Double'
+        s.plates *= 2
+      when 'Halve'
+        s.plates = Math.max 1, s.plates / 2
+    s
+
+share {Home}

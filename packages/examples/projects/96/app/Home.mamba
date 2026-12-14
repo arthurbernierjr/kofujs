@@ -1,0 +1,46 @@
+# Kofu · Home.mamba
+# Render the Image labels project. The route provides props to Home and Kofu binds the same view in the
+# browser.
+
+grab {Lab} from './Lab'
+
+# Blueprint · Home
+# Render the Image labels project. The route provides props to Home and Kofu binds the same view in the
+# browser.
+# Methods    initial, summary, change
+# Example    make Home
+blueprint Home inheritsFrom Lab
+  number: '96'
+  title: 'Image labels'
+  controls: ['Low confidence', 'Late result', 'New result']
+  storage: 'memory'
+  # Method · Home.initial
+  # Create fresh state for this instance so a later mount starts with its own initial values.
+  # Example    @initial()
+  initial: -> {latest: 0, label: "Unknown"}
+  # Method · Home.summary
+  # In Home, Home.summary evaluates s.label.
+  # Example    @summary s
+  summary: (s) -> s.label
+
+  # Method · Home.change
+  # Handle Low confidence, Late result, New result against the current latest, label state before the
+  # page renders its next summary.
+  # Condition    if tick > s.latest
+  # Example    @change s, action
+  change: (s, action :: String) ->
+    # Function · accept
+    # Check tick > s.latest before continuing in Home.change.
+    # In the body    s.label = if confidence >= 0.8 then label otherwise 'Unknown'
+    # Example    accept 2, 'Cloud', 0.3
+    accept = (tick, label, confidence) ->
+      if tick > s.latest
+        s.latest = tick
+        s.label = if confidence >= 0.8 then label otherwise 'Unknown'
+    consider action
+      when 'Low confidence' then accept 2, 'Cloud', 0.3
+      when 'Late result' then accept 1, 'Tree', 0.9
+      when 'New result' then accept 3, 'Lake', 0.95
+    s
+
+share {Home}

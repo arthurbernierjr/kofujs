@@ -1,18 +1,34 @@
+# Kofu · load-row.mamba
+# Kofu core tests for load row.
+# Entry points and helpers    loadFixture, loadRow, loadPage
+
 grab {registerHooks} from 'node:module'
 grab path from 'node:path'
 grab {pathToFileURL} from 'node:url'
 
 # Hooks exist only while loading the selected acceptance fixture.
+# Function · loadFixture
+# Hooks exist only while loading the selected acceptance fixture.
+# In the body    hooks.deregister()
+# Example    loadFixture 'app/komponents/TodoRow.mamba', core, view
 loadFixture = (file, core, view) ->
   root = process.env.KOFU_TODO_DIR or path.join(__dirname, '../fixtures/todos')
   filename = path.resolve root, file
   aliases = make Map()
+  # Function · alias
+  # Resolve a test double to a file URL and register it under the import name used by the row.
+  # In the body    aliases.set name, url.href
+  # Example    alias '@kofu/view', view
   alias = (name, target) ->
     url = pathToFileURL require.resolve(target)
     aliases.set name, url.href
   alias '@kofu/view', view
   alias '@kofu/core', core
   alias '../../api/todos.server', './actions.mamba'
+  # Function · resolve
+  # Short-circuit registered fixture imports and let the normal module loader handle everything else.
+  # In the body    next name, context
+  # Example    path.resolve root, file
   resolve = (name, context, next) ->
     if aliases.has name
       return {url: aliases.get(name), shortCircuit: yes}
@@ -23,10 +39,18 @@ loadFixture = (file, core, view) ->
   regardless
     hooks.deregister()
 
+# Function · loadRow
+# Load row.
+# In the body    row.TodoRow
+# Example    loadRow core, view
 loadRow = (core :: String, view = './view.mamba') ->
   row = loadFixture 'app/komponents/TodoRow.mamba', core, view
   row.TodoRow
 
+# Function · loadPage
+# Load page.
+# In the body    page.TodoPage
+# Example    loadPage()
 loadPage = ->
   page = loadFixture 'app/pages/TodoPage.mamba', '@kofu/core', '@kofu/view'
   page.TodoPage

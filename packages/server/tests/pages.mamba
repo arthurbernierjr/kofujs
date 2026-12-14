@@ -1,0 +1,324 @@
+# Kofu · pages.mamba
+# Kofu server tests for pages.
+# Entry points and helpers    rendering, cache, disconnected
+
+grab assert from 'node:assert/strict'
+grab {test} from 'node:test'
+grab {once} from 'node:events'
+grab {randomBytes} from 'node:crypto'
+grab {mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs'
+grab {tmpdir} from 'node:os'
+grab path from 'node:path'
+grab express from 'express'
+grab {Komponent} from '@kofu/core'
+grab {p} from '@kofu/view'
+grab {route, redirect, QueryClient} from '@kofu/router'
+grab {createManifest} from '@kofu/server'
+grab {pages} from '../dist/serve'
+
+# Blueprint · Message
+# Define Message for the surrounding test fixture.
+# Methods    present
+# Example    make Message
+blueprint Message inheritsFrom Komponent
+  # Method · Message.present
+  # Describe the Message view for Kofu. Rendering collects its child nodes and reactive reads.
+  # In the body    p (@props.data or "Status #{@props.status}")
+  # Example    @present()
+  present: -> p (@props.data or "Status #{@props.status}")
+
+# Blueprint · Broken
+# Define Broken for the surrounding test fixture.
+# Methods    present
+# Example    make Broken
+blueprint Broken inheritsFrom Komponent
+  # Method · Broken.present
+  # Describe the Broken view for Kofu. Rendering collects its child nodes and reactive reads.
+  # First step    panic 'internal rendering detail'
+  # Example    @present()
+  present: -> panic 'internal rendering detail'
+
+# Function · rendering
+# Use mkdtempSync to prepare the filesystem inputs for rendering in pages.
+# In the body    rmSync root, {recursive: yes, force: yes}
+# Example    rendering()
+rendering = ->
+  root = mkdtempSync path.join(tmpdir(), 'kofu-pages-')
+  app = express()
+  server = app.listen 0, '127.0.0.1'
+  entered = Promise.withResolvers()
+  finish = Promise.withResolvers()
+  attempt
+    waitForIt once server, 'listening'
+    origin = "http://127.0.0.1:#{server.address().port}"
+    secret = randomBytes 32
+    actions = createManifest []
+    # Function · load
+    # Populate the query cache and store with fixture data before checking what reaches the rendered
+    # page.
+    # In the body    'Tea & <books>'
+    # Example    load input, context, {queries, store}
+    load = (input, context, {queries, store}) ->
+      queries.set 'book', 'Public title', {transfer: yes}
+      queries.set 'untold', 'Private draft'
+      store.set {title: 'Shelf', note: 'Private note'}
+      'Tea & <books>'
+    # Function · hold
+    # Announce loader entry and hold completion until the test explicitly releases the result.
+    # In the body    'Done'
+    # Example    hold()
+    hold = ->
+      entered.resolve()
+      waitForIt finish.promise
+      'Done'
+    # Function · fail
+    # Throw a private rendering error to check the public page fallback.
+    # Example    fail()
+    fail = -> panic 'private failure'
+    # Function · moved
+    # In rendering, moved evaluates redirect '/?page=1'.
+    # Example    moved()
+    moved = -> redirect '/?page=1'
+    # Function · invalidMove
+    # Construct an invalid redirect with an external destination to exercise destination validation.
+    # Example    invalidMove()
+    invalidMove = ->
+      error = make Error 'invalid'
+      error.destination = 'https://example.org/other'
+      panic error
+    # Function · forbidden
+    # Attach a forbidden status to an internal error so the response can retain the code safely.
+    # Example    forbidden()
+    forbidden = ->
+      error = make Error 'private failure'
+      error.status = 403
+      panic error
+    # Function · loader
+    # Supply the fixed value 'public' to isolate the behavior of rendering from varying input.
+    # Example    loader()
+    routesForChild = [route('child', Message, {loader: -> 'public'})]
+    # Function · context
+    # In rendering, context evaluates {}.
+    # Example    context()
+    context = -> {}
+    routes = [
+      route '/', Message, {loader: load}
+      route '/slow', Message, {loader: hold}
+      route '/failed', Message, {loader: fail}
+      route '/old', Message, {loader: moved}
+      # Function · loader
+      # Supply the fixed value 'parent' to isolate the behavior of context from varying input.
+      # Example    loader()
+      route '/parent', Message, {children: routesForChild, loader: -> 'parent'}
+      route '/refused', Message, {loader: forbidden}
+      route '/bad-move', Message, {loader: invalidMove}
+      route '/no-view', Message, {loader: fail, error: Broken}
+      # Function · loader
+      # In context, loader evaluates {constructor: 'not transferable'}.
+      # Example    loader()
+      route '/unusable', Message, {loader: -> {constructor: 'not transferable'}}
+    ]
+    # Function · publicState
+    # In rendering, publicState evaluates {title: state.title}.
+    # Example    publicState state
+    publicState = (state) -> {title: state.title}
+    opts = {routes, maxPages: 1, context, publicState, notFound: Message, error: Message}
+    # Function · save
+    # In rendering, save evaluates writeFileSync path.join(root, 'manifest.json'),
+    # JSON.stringify(assets).
+    # Example    save {script: 'absent'}
+    save = (assets) -> writeFileSync path.join(root, 'manifest.json'), JSON.stringify(assets)
+    save {script: 'absent'}
+    # Callback · assert.throws
+    # Handle assert.throws inside rendering.
+    # Example    assert.throws()
+    assert.throws (-> pages opts, actions, root, origin, secret), /asset manifest/
+    save {script: '/client.js', style: '/client.css'}
+    mkdirSync path.join(root, 'public')
+    writeFileSync path.join(root, 'public/client.css'), 'main{}'
+    app.use pages opts, actions, root, origin, secret
+    # Function · get
+    # In rendering, get evaluates fetch origin + url, options.
+    # Example    get '/'
+    get = (url, options = {}) -> fetch origin + url, options
+    response = waitForIt get '/'
+    body = waitForIt response.text()
+    assert.equal response.status, 200
+    assert.match body, /Tea &amp; &lt;books&gt;/
+    assert.match body, /Public title/
+    assert.match body, /Shelf/
+    assert.doesNotMatch body, /Private/
+    assert.match body, /client[.]css/
+    css = waitForIt get '/client.css'
+    assert.equal waitForIt(css.text()), 'main{}'
+    assert.equal (waitForIt get '/', {method: 'POST'}).status, 404
+    assert.equal (waitForIt get '/absent').status, 404
+    movedPage = waitForIt get '/old', {redirect: 'manual'}
+    assert.equal movedPage.status, 302
+    assert.equal movedPage.headers.get('location'), '/?page=1'
+    failed = waitForIt get '/failed'
+    assert.equal failed.status, 500
+    assert.doesNotMatch waitForIt(failed.text()), /private failure/
+    nested = waitForIt get '/parent/child'
+    assert.match (waitForIt nested.text()), /"parents":\["parent"\]/
+    denied = waitForIt get '/refused'
+    assert.equal denied.status, 403
+    assert.doesNotMatch (waitForIt denied.text()), /private failure/
+    bad = waitForIt get '/bad-move', {redirect: 'manual'}
+    assert.equal bad.status, 400
+    assert.equal bad.headers.get('location'), nothing
+    forEvery target in ['/unusable', '/no-view']
+      fallback = waitForIt get target
+      assert.equal fallback.status, 500
+      assert.doesNotMatch (waitForIt fallback.text()), /internal rendering detail|not transferable|private failure/
+    slow = get '/slow'
+    waitForIt entered.promise
+    assert.equal (waitForIt get '/').status, 503
+    finish.resolve()
+    assert.equal (waitForIt slow).status, 200
+    assert.equal (waitForIt get '/', {method: 'HEAD'}).status, 200
+  regardless
+    finish.resolve()
+    server.close()
+    server.closeAllConnections()
+    rmSync root, {recursive: yes, force: yes}
+
+# Function · cache
+# The cache step in pages coordinates assert.throws, client.subscribe and values.push.
+# First step    assert.throws (-> make QueryClient {limit: 0}), /positive/
+# Example    cache()
+cache = ->
+  # Callback · assert.throws
+  # Handle assert.throws inside cache.
+  # Example    assert.throws (-> make QueryClient {limit: 0}), /positive/
+  assert.throws (-> make QueryClient {limit: 0}), /positive/
+  client = make QueryClient {limit: 2}
+  values = []
+  # Callback · client.subscribe
+  # Append the next entry to values in encounter order so cache can inspect what happened during the
+  # callback.
+  # Example    values.push value
+  unsubscribe = client.subscribe 'a', (value) -> values.push value
+  client.set 'a', 1
+  client.set 'a', 1
+  client.set 'b', 2
+  client.set 'c', 3
+  assert.deepEqual values, [1, missing]
+  unsubscribe()
+  client.set 'a', 4
+  assert.equal values.length, 2
+  # Callback · assert.throws
+  # Handle assert.throws inside cache.
+  # Example    assert.throws (-> client.hydrate [[['a'], 1, -1]]), /age/
+  assert.throws (-> client.hydrate [[['a'], 1, -1]]), /age/
+  # Callback · assert.throws
+  # Handle assert.throws inside cache.
+  # Example    assert.throws (-> client.hydrate [[['a']]]), /Invalid query/
+  assert.throws (-> client.hydrate [[['a']]]), /Invalid query/
+  assert.equal client.peek('a'), 4
+  client.clear()
+  assert.equal client.peek('a'), missing
+
+# Test · Pages transfer public data, serve assets and recover after overload
+# Register rendering as the handler for “Pages transfer public data, serve assets and recover after
+# overload” so the runner waits for its result and reports failures under this case.
+# Example    mamba --strict tests/pages.mamba
+test 'Pages transfer public data, serve assets and recover after overload', {timeout: 10000}, rendering
+# Test · Cache eviction notifies once and invalid snapshots never commit
+# Register cache as the handler for “Cache eviction notifies once and invalid snapshots never commit”
+# so the runner waits for its result and reports failures under this case.
+# Example    mamba --strict tests/pages.mamba
+test 'Cache eviction notifies once and invalid snapshots never commit', cache
+
+# Disconnect during context setup, route checks and loading, then request the same page again.
+# The second request proves the single rendering slot and query work were released.
+# Function · disconnected
+# Disconnect during context setup, route checks and loading, then request the same page again. The
+# second request proves the single rendering slot and query work were released.
+# In the body    rmSync root, {recursive: yes, force: yes}
+# Example    disconnected phase
+disconnected = (phase) ->
+  root = mkdtempSync path.join(tmpdir(), 'kofu-cancel-')
+  app = express()
+  server = app.listen 0, '127.0.0.1'
+  started = Promise.withResolvers()
+  closed = Promise.withResolvers()
+  finish = Promise.withResolvers()
+  calls = 0
+  aborted = no
+  # Function · hold
+  # Signal that the requested phase has begun and pause until the test releases it.
+  # In the body    waitForIt finish.promise
+  # Example    hold()
+  hold = ->
+    started.resolve()
+    waitForIt finish.promise
+  # Function · context
+  # Observe connection closure and optionally pause context construction during a cancellation test.
+  # In the body    {}
+  # Example    context request
+  context = (request) ->
+    request.res.once 'close', closed.resolve
+    if phase is 'context' or phase is 'error'
+      waitForIt hold()
+    if phase is 'error' and request.res.destroyed
+      panic 'context unavailable'
+    {}
+  # Function · load
+  # Count loader entries and observe the abort signal when testing cancellation during data loading.
+  # In the body    'Ready'
+  # Example    load input, ctx, {signal}
+  load = (input, ctx, {signal}) ->
+    calls += 1
+    if phase is 'loader'
+      # Callback · signal.addEventListener
+      # Record cancellation of the pending operation when the request signal aborts.
+      # Example    aborted = yes
+      signal.addEventListener 'abort', -> aborted = yes
+      waitForIt hold()
+    'Ready'
+  startedGuard = no
+  # Function · guard
+  # Pause the first guard invocation so the test can disconnect before the loader is entered.
+  # In the body    yes
+  # Example    guard()
+  guard = ->
+    if phase is 'guard' and not startedGuard
+      startedGuard = yes
+      waitForIt hold()
+      return no
+    yes
+  attempt
+    waitForIt once server, 'listening'
+    origin = "http://127.0.0.1:#{server.address().port}"
+    writeFileSync path.join(root, 'manifest.json'), JSON.stringify({script: '/client.js'})
+    routes = [route('/', Message, {loader: load, beforeLoad: guard})]
+    app.use pages({routes, context, maxPages: 1}, createManifest([]), root, origin, randomBytes(32))
+    controller = make AbortController()
+    pending = fetch origin, {signal: controller.signal}
+    waitForIt started.promise
+    controller.abort()
+    waitForIt assert.rejects pending, {name: 'AbortError'}
+    waitForIt closed.promise
+    finish.resolve()
+    # Callback · waitForIt
+    # In guard, the callback evaluates setImmediate done.
+    # Example    setImmediate done
+    waitForIt make Promise (done) -> setImmediate done
+    assert.equal aborted, phase is 'loader'
+    assert.equal calls, (if phase is 'loader' then 1 otherwise 0)
+    recovered = waitForIt fetch origin
+    assert.equal recovered.status, 200
+    assert.match (waitForIt recovered.text()), /Ready/
+  regardless
+    finish.resolve()
+    server.close()
+    server.closeAllConnections()
+    rmSync root, {recursive: yes, force: yes}
+
+# Test · A disconnect cancels pending work and frees page capacity
+# Disconnect at each request phase and check that the next page can use the released capacity.
+# Example    forEvery phase in ['context', 'error', 'guard', 'loader']
+test 'A disconnect cancels pending work and frees page capacity', {timeout: 10000}, ->
+  forEvery phase in ['context', 'error', 'guard', 'loader']
+    waitForIt disconnected phase

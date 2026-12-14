@@ -1,0 +1,81 @@
+# Kofu · labs.mamba
+# Kofu server tests for labs.
+# Entry points and helpers    rules
+
+# Exercise each pure rule in isolation. The installed-app suite separately
+# covers the shared view, URL, persistence, layout and real browser events.
+grab {test} from 'node:test'
+grab assert from 'node:assert/strict'
+grab {readFileSync} from 'node:fs'
+grab {runInNewContext} from 'node:vm'
+grab {cs2js} from 'mambascript'
+
+# Function · rules
+# The rules step in labs coordinates require, assert.equal and readFileSync.
+# First step    catalog = require '../../examples/projects/catalog.json'
+# Example    rules()
+rules = ->
+  catalog = require '../../examples/projects/catalog.json'
+  count = 0
+  cases = 0
+  # Function · dependencies
+  # Check the observed result of dependencies with assert.equal before rules continues.
+  # In the body    require name
+  # Example    dependencies name
+  dependencies = (name) ->
+    if name is './Lab'
+      # Function · Lab
+      # Work with local state in dependencies.
+      # Example    Lab()
+      return {Lab: ->}
+    assert.equal name, 'mambascript/stdlib'
+    require name
+  forEvery [id, title] in catalog
+    file = "../examples/projects/#{id}/app/Home.mamba"
+    source = readFileSync file, 'utf8'
+    unless source.includes 'inheritsFrom Lab'
+      keepGoing
+    count += 1
+    output = {}
+    code = cs2js source, {bare: yes, typeCheck: 'error', filename: file}
+    runInNewContext code, {require: dependencies, module: {exports: output}}
+    rule = output.Home.prototype
+    assert.equal rule.number, id
+    assert.equal rule.title, title
+    assert.equal (make Set rule.controls).size, rule.controls.length
+    # Function · check
+    # Associate the sequence with its lab identifier so a failure identifies the exact steps to replay.
+    # In the body    cases++
+    # Example    check [a, b, a]
+    check = (steps) ->
+      context = "#{id} #{steps.join ' → '}"
+      # Function · run
+      # Start from the rule's initial state and apply the supplied actions in order.
+      # In the body    JSON.stringify state
+      # Example    run()
+      run = ->
+        state = rule.initial()
+        forEvery step in steps
+          state = rule.change state, step
+          assert.ok state, context
+          text = rule.summary state
+          assert.equal typeof text, 'string', context
+          assert.ok text.trim().length > 0, context
+          assert.doesNotMatch text, /NaN|undefined|Infinity|\[object Object\]/, context
+          json = JSON.stringify state
+          assert.equal rule.summary(JSON.parse(json)), text, context
+        JSON.stringify state
+      assert.equal run(), run(), context
+      cases++
+    forEvery a in rule.controls
+      forEvery b in rule.controls
+        check [a, b, a]
+  assert.equal count, 79
+  present "Replayed #{cases} action sequences in #{count} focused labs."
+  return
+
+# Test · Repeated and reordered actions remain deterministic across JSON round trips
+# Register rules as the handler for “Repeated and reordered actions remain deterministic across JSON
+# round trips” so the runner waits for its result and reports failures under this case.
+# Example    mamba --strict tests/labs.mamba
+test 'Repeated and reordered actions remain deterministic across JSON round trips', rules

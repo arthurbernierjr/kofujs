@@ -1,3 +1,6 @@
+# Kofu · TodoPage.mamba
+# Kofu core tests for todo page.
+
 grab {Komponent} from '@kofu/core'
 grab {main, header, h1, p, div, span, form, input, button, ul, komponent} from '@kofu/view'
 grab {validTitle, titleLimit, filters} from '../../shared/todos'
@@ -10,14 +13,26 @@ struct PageProps
   router :: Any
   params :: Any
 
+# Blueprint · TodoPage
+# Kofu core tests for todo page.
+# Methods    komponentGenesis, state, run, typeTitle, add, reload
+# Example    make TodoPage
 blueprint TodoPage inheritsFrom Komponent
   props :: PageProps
 
+  # Method · TodoPage.komponentGenesis
+  # Set up the task collection and listeners that keep the mounted page synchronized.
+  # In the body    @listenTo @tasks, 'add remove change reset', @rePresent
+  # Example    @komponentGenesis()
   komponentGenesis: ->
     @tasks = @props.store?.get().tasks or make TodoList @props.data
     @props.store?.set {tasks: @tasks}
     @listenTo @tasks, 'add remove change reset', @rePresent
 
+  # Method · TodoPage.state
+  # Show all tasks initially and clear any pending request or error state.
+  # In the body    error: ''
+  # Example    @state()
   state: ->
     draft: ''
     filter: 'All'
@@ -25,6 +40,10 @@ blueprint TodoPage inheritsFrom Komponent
     error: ''
 
   # One write at a time. Only apply the server's confirmed result.
+  # Method · TodoPage.run
+  # One write at a time. Only apply the server's confirmed result.
+  # In the body    @setState {busy: no}
+  # Example    @run create
   run: (action) =>
     if @pending
       return no
@@ -40,13 +59,23 @@ blueprint TodoPage inheritsFrom Komponent
       @pending = no
       @setState {busy: no}
 
+  # Method · TodoPage.typeTitle
+  # Schedule the state change for Todo Page type Title through Kofu so the component refreshes after
+  # the interaction.
+  # Example    @typeTitle event
   typeTitle: (event) =>
     @setState {draft: event.target.value}
 
+  # Method · TodoPage.add
+  # Cancel the browser’s default action so the application can handle this interaction without navigating away.
+  # Example    @add event
   add: (event) =>
     event.preventDefault()
     unless validTitle @state.draft
       return
+    # Function · create
+    # In TodoPage.add, create evaluates @tasks.createTask @state.draft.
+    # Example    create()
     create = => @tasks.createTask @state.draft
     saved = waitForIt @run create
     if saved
@@ -54,15 +83,39 @@ blueprint TodoPage inheritsFrom Komponent
       if @props.params?.filter
         @props.router.navigate {name: 'all'}, {replace: yes}
 
+  # Method · TodoPage.reload
+  # Fetch current tasks through the page's shared pending and error handling.
+  # In the body    @run refresh
+  # Example    @reload()
   reload: =>
+    # Function · refresh
+    # In TodoPage.reload, refresh evaluates @tasks.refresh().
+    # Example    @tasks.refresh()
     refresh = => @tasks.refresh()
     @run refresh
 
+  # Method · TodoPage.remove
+  # Remove the requested task through the page's mutation workflow so failures remain visible.
+  # In the body    @run discard
+  # Example    @remove task
   remove: (task) =>
+    # Function · discard
+    # In TodoPage.remove, discard evaluates @tasks.removeTask task.
+    # Example    discard()
     discard = => @tasks.removeTask task
     @run discard
 
+  # Method · TodoPage.showFilter
+  # Apply the Todo Page show Filter transition through the component's state API so the next
+  # presentation sees the updated values.
+  # Condition    unless @props.router
+  # Example    @showFilter name
   showFilter: (name :: String) =>
+    # Function · select
+    # Apply the select transition through the component's state API so the next presentation sees the
+    # updated values.
+    # In the body    @props.router.navigate target
+    # Example    select()
     select = =>
       unless @props.router
         return @setState {filter: name}
@@ -70,6 +123,10 @@ blueprint TodoPage inheritsFrom Komponent
       @props.router.navigate target
     button {key: name, onclick: select, 'aria-pressed': name is (@props.params?.filter or @state.filter)}, name
 
+  # Method · TodoPage.showRow
+  # Render each task as a keyed row so its local editor follows the task when the list changes.
+  # In the body    remove: @remove
+  # Example    @showRow todo
   showRow: (todo) =>
     komponent TodoRow,
       key: todo.get 'id'
@@ -78,16 +135,34 @@ blueprint TodoPage inheritsFrom Komponent
       run: @run
       remove: @remove
 
+  # Method · TodoPage.present
+  # Describe the TodoPage view for Kofu. Rendering collects its child nodes and reactive reads.
+  # First step    total = @tasks.length
+  # Example    @present()
   present: ->
     total = @tasks.length
     shown = @tasks.visible (@props.params?.filter or @state.filter)
     done = @tasks.visible 'Done'
     busy = @state.busy
+    # Callback · main
+    # Build the view around “My tasks” inside TodoPage.present and keep its nested content in render
+    # order.
+    # Example    main '.board', => …
     main '.board', =>
+      # Callback · header
+      # Group the span view calls under TodoPage.present so Kofu attaches their output to the same
+      # parent.
+      # In the body    span '.count', {'aria-live': 'polite'}, "#{done.length} of #{total} done"
+      # Example    header -> …
       header ->
         span '.brand', 'KOFU  /  TASKS'
         span '.count', {'aria-live': 'polite'}, "#{done.length} of #{total} done"
       h1 'My tasks'
+      # Callback · form
+      # Build the view around “New task” inside TodoPage.present and keep its nested content in render
+      # order.
+      # In the body    button {disabled: busy or not validTitle(@state.draft)}, '+ Add'
+      # Example    form '.compose', {onsubmit: @add}, => …
       form '.compose', {onsubmit: @add}, =>
         input
           placeholder: 'What needs doing?'
@@ -97,14 +172,25 @@ blueprint TodoPage inheritsFrom Komponent
           maxlength: titleLimit
           disabled: busy
         button {disabled: busy or not validTitle(@state.draft)}, '+ Add'
+      # Callback · div
+      # In TodoPage.present, the callback evaluates @showFilter name forEvery name in filters.
+      # Example    div '.filters', => …
       div '.filters', =>
         @showFilter name forEvery name in filters
       if @state.error
+        # Callback · div
+        # Build the view around “Reload list” inside TodoPage.present and keep its nested content in
+        # render order.
+        # In the body    button {onclick: @reload}, 'Reload list'
+        # Example    div '.error', {role: 'alert'}, => …
         div '.error', {role: 'alert'}, =>
           span @state.error
           button {onclick: @reload}, 'Reload list'
       unless shown.length
         p '.empty', if total then 'No tasks in this view.' otherwise 'Your list is clear. Add your first task above.'
+      # Callback · ul
+      # In TodoPage.present, the callback evaluates @showRow todo forEvery todo in shown.
+      # Example    ul => …
       ul =>
         @showRow todo forEvery todo in shown
       p '.status', {role: 'status'}, if busy then 'Saving…' otherwise 'This list belongs to this browser.'

@@ -1,12 +1,40 @@
+# Kofu · acceptance.mamba
+# Exercise Course player in a real browser. The project runner passes an open page to check and awaits
+# its assertions.
+# Entry points and helpers    check
+
 grab assert from 'node:assert/strict'
 
+# Function · check
+# Drive the Course player workflow and verify the browser output after each interaction.
+# First step    control = (name) -> page.getByRole 'button', {name, exact: yes}
+# Example    waitForIt check page
 check = (page) ->
+  # Function · control
+  # Find the control by its exact accessible name so a similarly named control cannot satisfy the test.
+  # Example    control(name).click()
   control = (name) -> page.getByRole 'button', {name, exact: yes}
+  # Function · click
+  # Activate the named button and return the browser operation so the next assertion can wait for the click.
+  # Example    click 'Sign in'
   click = (name) -> control(name).click()
+  # Function · see
+  # Wait for the expected text to appear after the action, allowing time for asynchronous rendering.
+  # Example    see 'Read a value'
   see = (text) -> page.getByText(text, {exact: yes}).waitFor()
+  # Function · field
+  # Locate a form control through its visible label so the workflow depends on correctly associated fields.
+  # Example    field(name).fill value
   field = (name) -> page.getByLabel name, {exact: yes}
+  # Function · fill
+  # Replace the named field’s current value before submitting the form.
+  # Example    fill 'Study pass', code
   fill = (name, value) -> field(name).fill value
   pass = require('node:crypto').randomUUID()
+  # Function · signIn
+  # Enter the study pass and submit the login form through the same controls a learner uses.
+  # In the body    waitForIt click 'Sign in'
+  # Example    signIn pass
   signIn = (code) ->
     waitForIt fill 'Study pass', code
     waitForIt click 'Sign in'
@@ -23,6 +51,9 @@ check = (page) ->
   waitForIt page.reload()
   waitForIt see '1 / 3 complete'
   waitForIt page.setViewportSize {width: 360, height: 800}
+  # Function · fits
+  # Compare document width with the viewport to catch horizontal scrolling at narrow screen sizes.
+  # Example    fits()
   fits = -> document.documentElement.scrollWidth <= window.innerWidth
   assert.ok waitForIt page.evaluate fits
 
