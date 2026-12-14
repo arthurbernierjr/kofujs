@@ -186,11 +186,15 @@ blueprint Tree
           key = "tag:#{child.tag}:#{count}"
         otherwise
           key = slotFor child, index
-        oldChild = previous.get key if previous
+        if previous
+          oldChild = previous.get key
+          overlap = yes if oldChild
         if (children and children.has key) or (reuse and oldChild)
           panic make Error "Duplicate sibling key #{key}"
       record = @build child, oldChild, key
-      unless reuse and record is oldChild
+      # A lone unkeyed leaf has no component identity or nested state.
+      # The patcher already retains its DOM by tag and position.
+      unless (reuse and record is oldChild) or (items.length is 1 and record.tag and not child.key exists and not record.children)
         children or= make Map()
         children.set key, record
       nodes[index] = record.node
@@ -204,6 +208,10 @@ blueprint Tree
       children = previous
 
     data = domData item.attrs, slot, tag
+    # Only disjoint element lists may discard the old DOM in one operation.
+    # A mixed list also contains text nodes outside the sibling index.
+    if previous and not reuse and not overlap and previous.size is before.node.children.length
+      data.replace = yes
     @controls += 1 unless data.controls is empty
     # View helpers supply HTML tags and normalized child nodes. Build the
     # virtual element directly without a second pass over the text children.

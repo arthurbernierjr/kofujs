@@ -22,23 +22,22 @@ bucket = (index, key, Type = Set) ->
 # Split event names into individual subscriptions so a caller can register several names together.
 # Example    namesOf(names)
 namesOf = (names :: String) ->
-  unless typeof names is 'string' and names.trim()
+  names = typeof names is 'string' and names.trim()
+  unless names
     panic make TypeError 'Supply at least one event name.'
-  names.trim().split /\s+/
+  names.split /\s+/
 
 # Function · detach
 # Remove the binding from both the source group and the owner's subscriptions.
 # Example    detach binding
 detach = (binding) ->
   {source, name, owner} = binding
-  groups = bucket listeners, source, Map
+  # detach only receives live bindings from the emitter or owner index.
+  groups = listeners.get source
   group = groups.get name
-  if group
-    group.delete binding
-    unless group.size
-      groups.delete name
-  if owner
-    bucket(owned, owner).delete binding
+  group.delete binding
+  groups.delete name unless group.size
+  owned.get(owner).delete binding if owner
 
 # Function · subscribe
 # Register the callback for the requested events while keeping enough information to unsubscribe it
@@ -48,19 +47,17 @@ subscribe = (source, names, callback, owner, once) ->
   unless typeof callback is 'function'
     panic make TypeError 'An event handler must be a function.'
   groups = bucket listeners, source, Map
-  # Function · add
-  # Create the listener group on first use and retain the binding under this event name.
-  # Example    group.add binding
-  add = (name) ->
+  # A duplicate listener skips this name alone, even in a multi-name call.
+  forEvery name from namesOf(names)
     group = bucket groups, name
-    forEvery existing from group
-      if existing.callback is callback and existing.owner is owner
-        return
+    duplicate = no
+    forEvery existing from group when existing.callback is callback and existing.owner is owner
+      duplicate = yes
+      bail
+    keepGoing if duplicate
     binding = {source, name, callback, owner, once}
     group.add binding
-    if owner
-      bucket(owned, owner).add binding
-  add name forEvery name from namesOf(names)
+    bucket(owned, owner).add binding if owner
   return
 
 # Blueprint · Events
