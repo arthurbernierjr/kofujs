@@ -3,7 +3,7 @@
 # the browser.
 # Entry points and helpers    total
 
-grab {main, section, div, form, p, h1, h2, button, span, strong} from 'kofujs/view'
+grab {main, section, div, form, p, h1, h2, button, span, strong} from '@codecomeup/kofu/view'
 grab {Studio, money, cents} from './studio'
 
 groups = ['Food', 'Travel', 'Studio']

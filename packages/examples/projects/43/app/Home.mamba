@@ -2,7 +2,7 @@
 # Render the Invoice editor project. The route provides props to Home and Kofu binds the same view in
 # the browser.
 
-grab {main, section, div, form, p, h1, h2, button, strong} from 'kofujs/view'
+grab {main, section, div, form, p, h1, h2, button, strong} from '@codecomeup/kofu/view'
 grab {Studio, money, cents} from './studio'
 
 # Blueprint · Home

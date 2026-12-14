@@ -3,7 +3,7 @@
 # browser.
 # Entry points and helpers    group
 
-grab {main, div, p, h1, button, span, strong} from 'kofujs/view'
+grab {main, div, p, h1, button, span, strong} from '@codecomeup/kofu/view'
 grab {Studio} from './studio'
 
 places = [[34, 35], [39, 36], [45, 39], [61, 35], [64, 42], [44, 56], [53, 62], [61, 66], [39, 63]]

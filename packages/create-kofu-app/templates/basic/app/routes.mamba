@@ -1,6 +1,6 @@
 # Kofu · routes.mamba
-# Starter routes module for the basic template. The generator copies this file into the new
-# application.
+# A route connects a URL to a component. Both main.mamba on the server
+# and client.mamba in the browser use this list. Open / to see Home.
 
 grab {route} from '@kofu/router'
 grab {Home} from './Home'

@@ -2,7 +2,7 @@
 # Render the Scheduling project. The route provides props to Home and Kofu binds the same view in the
 # browser.
 
-grab {main, section, div, p, h1, h2, button} from 'kofujs/view'
+grab {main, section, div, p, h1, h2, button} from '@codecomeup/kofu/view'
 grab {Studio} from './studio'
 
 slots = ['2026-11-01T05:30:00Z', '2026-11-01T06:30:00Z', '2026-11-01T07:30:00Z']

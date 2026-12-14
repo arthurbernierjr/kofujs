@@ -9,6 +9,9 @@ grab {readFileSync, writeFileSync, existsSync, mkdirSync} from 'node:fs'
 base = path.resolve __dirname, '..'
 pkg = JSON.parse readFileSync(path.join(base, 'package.json'), 'utf8')
 version = pkg.version
+# Match the package name and archive naming convention used by npm.
+# Example    a registry installation writes @codecomeup/kofu into the app.
+framework = if pkg.name is '@codecomeup/create-kofu-app' then '@codecomeup/kofu' otherwise 'kofujs'
 unified = pkg.kofuDistribution isnt 'split'
 usage = "Usage: #{pkg.name} <name> [--template basic|fullstack] [--local <tarball-folder>]"
 
@@ -45,7 +48,7 @@ create = (args) ->
   dependency = (id) ->
     unless local
       return version
-    prefix = if unified then 'kofujs' otherwise "kofu-#{id}"
+    prefix = if unified then framework.replace('@', '').replace('/', '-') otherwise "kofu-#{id}"
     file = path.join local, "#{prefix}-#{version}.tgz"
     unless existsSync file
       panic make Error "Missing local package for #{prefix}."
@@ -60,9 +63,9 @@ create = (args) ->
       start: 'node --env-file-if-exists=.env dist/main.js'
     dependencies:
       express: '5.3.0'
-      mambascript: '^2.0.1'
+      mambascript: "^#{version}"
   if unified
-    manifest.dependencies.kofujs = dependency 'kofujs'
+    manifest.dependencies[framework] = dependency framework
   otherwise
     # Function · add
     # Record each split runtime package under its scoped name so imports resolve in the new project.
@@ -78,7 +81,7 @@ create = (args) ->
   load = (folder, file) ->
     source = path.join base, 'templates', folder, file
     contents = readFileSync source, 'utf8'
-    files.set file, if unified then contents.replaceAll("'@kofu/", "'kofujs/") otherwise contents
+    files.set file, if unified then contents.replaceAll("'@kofu/", "'#{framework}/") otherwise contents
   load 'common', file forEvery file in ['main.mamba', 'client.mamba', 'app/style.css', 'README.md']
   load template, file forEvery file in ['app/Home.mamba', 'app/routes.mamba']
   if template is 'fullstack'

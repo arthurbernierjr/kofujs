@@ -14,6 +14,9 @@ grab {launch, stop} from './runtime'
 grab {root, inspectAssets} from './artifacts'
 
 folder = path.resolve '../dist/packages'
+registry = process.env.KOFU_REGISTRY is '1'
+frameworkName = if registry then '@codecomeup/kofu' otherwise 'kofujs'
+prefix = if registry then 'codecomeup-' otherwise ''
 # Function · read
 # Read the file synchronously so release checks the stored contents before the fixture is removed.
 # Example    read(path.join(cwd, 'package-lock.json'))
@@ -43,7 +46,7 @@ install = (cwd, files = []) ->
     digest = createHash('sha512').update(readFileSync(archive)).digest 'base64'
     assert.equal lock.packages['node_modules/mambascript'].integrity, "sha512-#{digest}"
     use = createRequire path.join(cwd, 'package.json')
-    framework = if existsSync(path.join(cwd, 'node_modules/kofujs')) then 'kofujs/server' otherwise '@kofu/server'
+    framework = if existsSync(path.join(cwd, "node_modules/#{frameworkName}")) then "#{frameworkName}/server" otherwise '@kofu/server'
     fromServer = createRequire use.resolve(framework)
     assert.equal fromServer.resolve('mambascript'), use.resolve('mambascript')
 
@@ -90,7 +93,7 @@ copyApp = (src, cwd, files, inputs) ->
     # In the body    dependencies[id] = "file:#{files.get(id)}"
     # Example    pin id
     pin = (id) ->
-      if files.has 'kofujs'
+      if files.has frameworkName
         Reflect.deleteProperty dependencies, id
         return
       assert.ok files.has id
@@ -98,21 +101,21 @@ copyApp = (src, cwd, files, inputs) ->
     pin id forEvery id in Object.keys(dependencies) when dependencies[id] is 'workspace:*'
   link manifest.dependencies
   link manifest.devDependencies
-  if files.has 'kofujs'
-    manifest.dependencies.kofujs = "file:#{files.get('kofujs')}"
+  if files.has frameworkName
+    manifest.dependencies[frameworkName] = "file:#{files.get(frameworkName)}"
   writeFileSync path.join(cwd, 'package.json'), JSON.stringify(manifest)
   # Direct invocation through mamba uses Node resolution outside the bundler.
   # Switch only the import prefix in the disposable copy of the Todo sources.
-  if files.has 'kofujs'
+  if files.has frameworkName
     # Function · adapt
     # Use path.join to prepare the filesystem inputs for adapt in link.
-    # In the body    writeFileSync target, source.replaceAll("'@kofu/", "'kofujs/")
+    # In the body    writeFileSync target, source.replaceAll("'@kofu/", "'#{frameworkName}/")
     # Example    adapt file
     adapt = (file) ->
       target = path.join cwd, file
       source = read target
       if source.includes "'@kofu/"
-        writeFileSync target, source.replaceAll("'@kofu/", "'kofujs/")
+        writeFileSync target, source.replaceAll("'@kofu/", "'#{frameworkName}/")
     sources = readdirSync cwd, {recursive: yes}
     adapt file forEvery file in sources when file.endsWith('.mamba')
   install cwd
@@ -129,7 +132,7 @@ checkAPI = (cwd, unified) ->
   # Example    check '@kofu/view', ['komponent', 'main', 'button']
   check = (name, keys) ->
     if unified
-      name = name.replace '@kofu/', 'kofujs/'
+      name = name.replace '@kofu/', "#{frameworkName}/"
     assert.ok use.resolve(name).startsWith path.join(cwd, 'node_modules')
     api = use name
     assert.equal typeof(api[key]), 'function', "#{name} #{key}" forEvery key in keys
@@ -178,7 +181,7 @@ visit = (cwd, browser, env, check, id) ->
 # In the body    waitForIt stop child
 # Example    starters base, files, browser, env
 starters = (base, files, browser, env) ->
-  unified = files.has 'kofujs'
+  unified = files.has frameworkName
   tools = path.join base, 'generator'
   unless unified
     mkdirSync tools
@@ -191,7 +194,7 @@ starters = (base, files, browser, env) ->
   generate = (name, template) ->
     if unified
       version = JSON.parse(read('package.json')).version
-      args = ['exec', '--yes', "--package=./create-kofu-app-#{version}.tgz", '--', 'create-kofu-app']
+      args = ['exec', '--yes', "--package=./#{prefix}create-kofu-app-#{version}.tgz", '--', 'create-kofu-app']
       return execFileSync 'npm', args.concat([name, '--template', template, '--local', '.']), {cwd: base, stdio: 'pipe'}
     execFileSync bin, [name, '--template', template, '--local', folder], {cwd: base, stdio: 'pipe'}
   # Function · unsafe
@@ -219,9 +222,9 @@ starters = (base, files, browser, env) ->
     assert.equal existsSync(path.join(cwd, 'database')), no
     assert.equal existsSync(path.join(cwd, 'api')), template is 'fullstack'
     manifest = JSON.parse read(path.join(cwd, 'package.json'))
-    assert.equal Boolean(manifest.dependencies.kofujs), unified
+    assert.equal Boolean(manifest.dependencies[frameworkName]), unified
     assert.equal Boolean(manifest.dependencies['@kofu/core']), not unified
-    assert.equal manifest.dependencies.mambascript, '^2.0.1'
+    assert.equal manifest.dependencies.mambascript, '^' + JSON.parse(read('package.json')).version
     install cwd
     checkAPI cwd, unified
     # Function · check
@@ -313,7 +316,7 @@ prepare = (base, id) ->
   src = path.resolve '../examples/projects', id
   version = JSON.parse(read('package.json')).version
   dest = "project-#{id}"
-  args = ['exec', '--yes', "--package=./create-kofu-app-#{version}.tgz", '--', 'create-kofu-app', dest, '--template', 'basic', '--local', '.']
+  args = ['exec', '--yes', "--package=./#{prefix}create-kofu-app-#{version}.tgz", '--', 'create-kofu-app', dest, '--template', 'basic', '--local', '.']
   run base, args
   cwd = path.join base, dest
   if id isnt '02'
@@ -322,6 +325,12 @@ prepare = (base, id) ->
     input = path.join src, entry
     if existsSync input
       cpSync input, path.join(cwd, entry), {recursive: yes}
+  # The private compatibility archive uses the historical package name.
+  # Registry checks run the exact source from the examples directory.
+  unless registry
+    forEvery file in readdirSync(cwd, {recursive: yes}) when file.endsWith('.mamba')
+      target = path.join cwd, file
+      writeFileSync target, read(target).replaceAll('@codecomeup/kofu/', 'kofujs/')
   install cwd
   cwd
 
@@ -361,10 +370,10 @@ release = (browser, env, production, unified = no) ->
   attempt
     if unified
       version = JSON.parse(read('package.json')).version
-      archive = path.resolve "../dist/kofujs-#{version}.zip"
+      archive = path.resolve "../dist/#{prefix}#{if registry then 'kofu' otherwise 'kofujs'}-#{version}.zip"
       execFileSync 'unzip', ['-q', archive], {cwd: base}
       files = inventory base, 2
-      assert.deepEqual Array.from(files.keys()), ['kofujs', 'create-kofu-app']
+      assert.deepEqual Array.from(files.keys()), [frameworkName, (if registry then '@codecomeup/create-kofu-app' otherwise 'create-kofu-app')]
     otherwise
       files = inventory folder, 6
     waitForIt starters base, files, browser, env

@@ -1,6 +1,6 @@
 # Kofu · site.mamba
-# Kofu docs tests for site.
-# Entry points and helpers    read, examples, browse, preview
+# Compile the examples with both parsers and exercise the exported pages in a
+# browser. A copied snippet must use the packages readers can install.
 
 grab {test} from 'node:test'
 grab assert from 'node:assert/strict'
@@ -37,10 +37,13 @@ examples = ->
   forEvery folder in ['.', 'app', 'tests']
     forEvery file in readdirSync(folder) when file.endsWith '.mamba'
       check read("#{folder}/#{file}"), file
+  # An import can parse perfectly and still refer to a private workspace alias.
+  # Example    A reader should copy the same server import their app uses.
   forEvery page in pages
+    assert.doesNotMatch JSON.stringify(page), /@kofu\/|kofujs\/|npx create-kofu-app\b/, page[0]
     forEvery part in page[3] when part[2] and part[2] isnt '@Counter' and part[3] isnt 'Terminal'
       check part[2], part[3]
-  expected = ['client.js', 'client.css', 'k.svg', 'stack.svg', 'dm-sans.woff2', 'dm-sans-license.txt', ]
+  expected = ['client.js', 'client.css', 'k.svg', 'stack.svg', 'server-rendering.svg', 'hydration.svg', 'framework-strategies.svg', 'dm-sans.woff2', 'dm-sans-license.txt', ]
   expected.push item[0].slice(1) + 'index.html' forEvery item in pages
   files = readdirSync 'dist/site', {recursive: yes, withFileTypes: yes}
   actual = []
@@ -90,9 +93,18 @@ browse = (browser, url) ->
     # In urls, the callback evaluates link.includes('create-kofujs-app').
     # Example    link.includes('create-kofujs-app')
     assert.ok not links.some((link) -> link.includes('create-kofujs-app'))
+    if item[0] isnt '/'
+      waitForIt page.locator('.stations button').last().click()
+      assert.equal waitForIt(page.locator('.pathway p').innerText()), item[6][3]
+      waitForIt page.locator('.practice button').click()
+      assert.equal waitForIt(page.locator('.solution').innerText()), item[4][1]
     if item[0] is '/releases/'
       assert.ok links.includes 'https://mambascript.org/ecosystem/kofujs/'
-    assert.ok paths.includes(link), link forEvery link in links when link.startsWith '/'
+    forEvery link in links when link.startsWith '/'
+      if link.endsWith '.svg'
+        assert.equal (waitForIt page.request.get(url + link)).status(), 200
+      otherwise
+        assert.ok paths.includes(link), link
     forEvery width in [1280, 821, 390, 320]
       waitForIt page.setViewportSize {width, height: 800}
       assert.ok waitForIt page.evaluate(fits), "#{item[0]} #{width}"
@@ -136,7 +148,7 @@ browse = (browser, url) ->
   # In browse, clipboard evaluates navigator.clipboard.readText().
   # Example    clipboard()
   clipboard = -> navigator.clipboard.readText()
-  assert.equal (waitForIt page.evaluate(clipboard)), read('app/List.mamba').trim().replaceAll('@kofu/', 'kofujs/')
+  assert.equal (waitForIt page.evaluate(clipboard)), read('app/List.mamba').trim().replaceAll('@kofu/', '@codecomeup/kofu/')
   assert.deepEqual errors, []
   waitForIt context.close()
 

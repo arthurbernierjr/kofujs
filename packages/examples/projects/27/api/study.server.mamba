@@ -2,7 +2,7 @@
 # Support the Course player project through its study.server module.
 # Entry points and helpers    progress
 
-grab {serverFn, problem} from 'kofujs/server'
+grab {serverFn, problem} from '@codecomeup/kofu/server'
 grab {createHash} from 'node:crypto'
 sessions = make Map()
 results = make Map()

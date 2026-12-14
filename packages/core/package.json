@@ -1,6 +1,6 @@
 {
   "name": "@kofu/core",
-  "version": "2.0.2-candidate-1",
+  "version": "2.0.2",
   "private": true,
   "exports": {
     ".": "./dist/index.js",
@@ -20,7 +20,7 @@
     "@kofu/router": "file:../router",
     "@kofu/view": "file:../view",
     "snabbdom": "0.7.4",
-    "mambascript": "2.0.1"
+    "mambascript": "2.0.2"
   },
   "devDependencies": {
     "esbuild": "0.25.12",

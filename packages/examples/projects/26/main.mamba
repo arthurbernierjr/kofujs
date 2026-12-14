@@ -3,7 +3,7 @@
 # Entry points and helpers    context
 
 grab express from 'express'
-grab {listen, serve, anonymousViewer} from 'kofujs/server'
+grab {listen, serve, anonymousViewer} from '@codecomeup/kofu/server'
 grab {routes} from './app/routes'
 
 port = Number process.env.PORT

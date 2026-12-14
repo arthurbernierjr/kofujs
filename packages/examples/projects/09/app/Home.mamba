@@ -2,7 +2,7 @@
 # Render the Weather project. The route provides props to Home and Kofu binds the same view in the
 # browser.
 
-grab {main, section, p, h1, h2, strong} from 'kofujs/view'
+grab {main, section, p, h1, h2, strong} from '@codecomeup/kofu/view'
 grab {Studio} from './studio'
 grab {forecast} from '../api/weather.server'
 

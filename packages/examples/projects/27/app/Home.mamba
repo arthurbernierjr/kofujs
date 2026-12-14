@@ -2,7 +2,7 @@
 # Render the Course player project. The route provides props to Home and Kofu binds the same view in
 # the browser.
 
-grab {main, section, form, p, h1, h2, button, pre} from 'kofujs/view'
+grab {main, section, form, p, h1, h2, button, pre} from '@codecomeup/kofu/view'
 grab {Studio} from './studio'
 grab {enter, exitCourse, complete, current} from '../api/study.server'
 

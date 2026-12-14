@@ -1,0 +1,150 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-labelledby="title detail">
+<title id="title">One click, five ways to update a page</title>
+<desc id="detail">React and Preact render and compare views. Vue tracks data, Angular binds a template, Svelte compiles updates and Kofu patches a changed view. Next.js builds on React, and Nuxt on Vue.</desc>
+<defs>
+  <linearGradient id="paper" x1="0" y1="0" x2="1" y2="1">
+    <stop stop-color="#141416"/><stop offset=".62" stop-color="#0b0b0e"/><stop offset="1" stop-color="#12100d"/>
+  </linearGradient>
+  <radialGradient id="halo">
+    <stop stop-color="#ffcf64" stop-opacity=".13"/><stop offset="1" stop-color="#ffcf64" stop-opacity="0"/>
+  </radialGradient>
+  <linearGradient id="metal" x1="0" y1="0" x2="1" y2=".7">
+    <stop stop-color="#ffeabc"/><stop offset=".58" stop-color="#f6c865"/><stop offset="1" stop-color="#bd8431"/>
+  </linearGradient>
+  <linearGradient id="pane" x1="0" y1="0" x2="1" y2="1">
+    <stop stop-color="#242428"/><stop offset="1" stop-color="#101012"/>
+  </linearGradient>
+  <pattern id="dots" width="32" height="32" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1.25" fill="#f4d993" opacity=".19"/></pattern>
+  <pattern id="trim" width="55" height="26" patternUnits="userSpaceOnUse"><path d="M0 1v18M14 1v8M28 1v8M42 1v8" stroke="#b69a5d" stroke-width="2"/></pattern>
+  <style>
+    text{font-family:'DM Sans',Arial,sans-serif;fill:#faf4e7}
+    .type,.code,.tag,.symbol{font-family:'Liberation Mono',monospace}
+    .title{font-size:66px;font-weight:700;letter-spacing:-2px}
+    .sub{font-size:32px;fill:#ccc7bc}
+    .compact{display:none}
+    .large{font-size:84px;font-weight:700;letter-spacing:-2px}
+    .brief{font-size:60px}
+    .mobile-step{font-size:66px;font-weight:700}
+    @media(max-width:625px){
+      .desktop,.details,.full-art{display:none}
+      .compact{display:inline}
+      text.code{display:none}
+      text.value{font-size:110px}
+    }
+    .tag{font-size:24px;font-weight:600;letter-spacing:2px}
+    .code{font-size:26px}
+    .type{font-size:30px}
+    .symbol{font-size:48px}
+    .value{font-size:92px;font-weight:650}
+    .lead{font-size:38px;font-weight:700;letter-spacing:-1px}
+    .body{font-size:31px;fill:#d1cabf}
+    .gold{stroke:#f8d477}
+    .ice{stroke:#8dddfa}
+    text.ice{fill:#8dddfa;stroke:none}
+    text.gold{fill:#f8d477;stroke:none}
+    text.ink{fill:#161207}
+    .track,.pulse{fill:none;stroke-linecap:round;stroke-width:3}
+    .track{opacity:.7}
+    .pulse{opacity:0;stroke-dasharray:.24 1.1;stroke-width:7}
+    @media(prefers-reduced-motion:no-preference){
+      .pulse{animation:travel 1.2s linear 1}
+      .bloom{animation:light 1.4s ease-out 1}
+      .delay1{animation-delay:.35s}
+      .delay2{animation-delay:1.35s}
+      .delay3{animation-delay:2.35s}
+      .delay4{animation-delay:3.25s}
+    }
+    @keyframes travel{0%{stroke-dashoffset:.24;opacity:0}15%,80%{opacity:1}100%{stroke-dashoffset:-1;opacity:0}}
+    @keyframes light{0%,100%{opacity:1}35%{opacity:.3}}
+  </style>
+</defs>
+<rect width="1600" height="900" rx="30" fill="url(#paper)"/>
+<rect x="1" y="1" width="1598" height="898" rx="29" fill="none" stroke="#524329" stroke-width="2"/>
+<g class="desktop">
+<g transform="translate(63 42) scale(.65)">
+  <path fill="#f8d477" d="M3 7 18 2v49L3 57zM21 25 39 5h18L35 29l23 25H38L21 34z"/>
+  <path fill="#b89548" d="M21 25 35 29 58 54H38L21 34z"/>
+</g>
+<text x='116' y='70' class='tag gold' text-anchor='start'>KOFU   /   FIELD GUIDE</text>
+<rect x="1115" y="50" width="262" height="23" fill="url(#trim)" opacity=".8"/>
+<text x='1534' y='70' class='tag gold' text-anchor='end'>03 / 03</text>
+<text x='64' y='154' class='title' text-anchor='start'>One click, five ways to update a page</text>
+<text x='66' y='211' class='sub' text-anchor='start'>The count changes from zero to one. Each row highlights one technique. The ideas overlap.</text>
+</g>
+<rect x="35" y="245" width="1530" height="405" fill="url(#dots)"/>
+<ellipse cx="800" cy="448" rx="520" ry="260" fill="url(#halo)"/>
+
+<g class="full-art">
+<rect x="308" y="260" width="984" height="420" rx="26" fill="#131315" stroke="#3b352c" stroke-width="2"/>
+<path d="M600 273V665M353 344H1247M353 428H1247M353 512H1247M353 596H1247" stroke="#534b3b" stroke-width="1.5"/>
+<g transform="translate(0 302)">
+  <path d="M232 168C297 168 276 0 344 0" class="track gold"/>
+<path d="M232 168C297 168 276 0 344 0" pathLength="1" class="pulse gold delay1"/>
+  <circle cx="344" cy="0" r="6" fill="#f8d477"/>
+  <text x='368' y='11' class='body' text-anchor='start'>React, Preact</text>
+  <text x='625' y='11' class='body' text-anchor='start'>Render a new view and compare it.</text>
+  <path d="M1256 0C1324 0 1303 168 1368 168" class="track ice"/>
+<path d="M1256 0C1324 0 1303 168 1368 168" pathLength="1" class="pulse ice delay2"/>
+  <circle cx="1256" cy="0" r="6" fill="#8dddfa"/>
+</g>
+<g transform="translate(0 386)">
+  <path d="M232 84C297 84 276 0 344 0" class="track gold"/>
+<path d="M232 84C297 84 276 0 344 0" pathLength="1" class="pulse gold delay2"/>
+  <circle cx="344" cy="0" r="6" fill="#f8d477"/>
+  <text x='368' y='11' class='body' text-anchor='start'>Vue</text>
+  <text x='625' y='11' class='body' text-anchor='start'>Track the data a view reads.</text>
+  <path d="M1256 0C1324 0 1303 84 1368 84" class="track ice"/>
+<path d="M1256 0C1324 0 1303 84 1368 84" pathLength="1" class="pulse ice delay3"/>
+  <circle cx="1256" cy="0" r="6" fill="#8dddfa"/>
+</g>
+<g transform="translate(0 470)">
+  <path d="M232 0C297 0 276 0 344 0" class="track gold"/>
+<path d="M232 0C297 0 276 0 344 0" pathLength="1" class="pulse gold delay3"/>
+  <circle cx="344" cy="0" r="6" fill="#f8d477"/>
+  <text x='368' y='11' class='body' text-anchor='start'>Angular</text>
+  <text x='625' y='11' class='body' text-anchor='start'>Bind the displayed text to the count.</text>
+  <path d="M1256 0C1324 0 1303 0 1368 0" class="track ice"/>
+<path d="M1256 0C1324 0 1303 0 1368 0" pathLength="1" class="pulse ice delay4"/>
+  <circle cx="1256" cy="0" r="6" fill="#8dddfa"/>
+</g>
+<g transform="translate(0 554)">
+  <path d="M232 -84C297 -84 276 0 344 0" class="track gold"/>
+<path d="M232 -84C297 -84 276 0 344 0" pathLength="1" class="pulse gold delay2"/>
+  <circle cx="344" cy="0" r="6" fill="#f8d477"/>
+  <text x='368' y='11' class='body' text-anchor='start'>Svelte</text>
+  <text x='625' y='11' class='body' text-anchor='start'>Compile code that updates the view.</text>
+  <path d="M1256 0C1324 0 1303 -84 1368 -84" class="track ice"/>
+<path d="M1256 0C1324 0 1303 -84 1368 -84" pathLength="1" class="pulse ice delay3"/>
+  <circle cx="1256" cy="0" r="6" fill="#8dddfa"/>
+</g>
+<g transform="translate(0 638)">
+  <path d="M232 -168C297 -168 276 0 344 0" class="track gold"/>
+<path d="M232 -168C297 -168 276 0 344 0" pathLength="1" class="pulse gold delay1"/>
+  <circle cx="344" cy="0" r="6" fill="#f8d477"/>
+  <text x='368' y='11' class='body' text-anchor='start'>Kofu</text>
+  <text x='625' y='11' class='body' text-anchor='start'>Run present and patch changed text.</text>
+  <path d="M1256 0C1324 0 1303 -168 1368 -168" class="track ice"/>
+<path d="M1256 0C1324 0 1303 -168 1368 -168" pathLength="1" class="pulse ice delay2"/>
+  <circle cx="1256" cy="0" r="6" fill="#8dddfa"/>
+</g>
+<g transform="translate(146 470)">
+  <circle r="88" fill="#211a0f" stroke="#f8d477" stroke-width="3"/>
+  <text x='0' y='30' class='value gold' text-anchor='middle'>0</text>
+  <text x='0' y='146' class='tag gold' text-anchor='middle'>BEFORE</text>
+</g>
+<g transform="translate(1454 470)">
+  <circle r="88" fill="#10212a" stroke="#8dddfa" stroke-width="3"/>
+  <text x='0' y='30' class='value ice' text-anchor='middle'>1</text>
+  <text x='0' y='146' class='tag ice' text-anchor='middle'>AFTER</text>
+</g>
+<path d="M65 721H1535" stroke="#5b503d" stroke-width="2"/>
+<text x='800' y='782' class='lead' text-anchor='middle'>Where do Next.js and Nuxt fit?</text>
+<text x='800' y='839' class='body' text-anchor='middle'>Next.js adds routing and server rendering to React. Nuxt does the same for Vue.</text>
+</g>
+<g class="compact"><text x='72' y='110' class='large' text-anchor='start'>A click changes 0 to 1</text><path d='M70 177H1530' stroke='#615438' stroke-width='3'/><text x='72' y='254' class='brief gold' text-anchor='start'>React, Preact</text><text x='570' y='254' class='brief' text-anchor='start'>Compare rendered views.</text><path d="M489 234h55" class="track ice"/>
+<path d="M489 234h55" pathLength="1" class="pulse ice delay1"/><path d='M70 289H1530' stroke='#615438' stroke-width='3'/><text x='72' y='366' class='brief gold' text-anchor='start'>Vue</text><text x='570' y='366' class='brief' text-anchor='start'>Track reactive data.</text><path d="M489 346h55" class="track ice"/>
+<path d="M489 346h55" pathLength="1" class="pulse ice delay2"/><path d='M70 401H1530' stroke='#615438' stroke-width='3'/><text x='72' y='478' class='brief gold' text-anchor='start'>Angular</text><text x='570' y='478' class='brief' text-anchor='start'>Bind text to a value.</text><path d="M489 458h55" class="track ice"/>
+<path d="M489 458h55" pathLength="1" class="pulse ice delay3"/><path d='M70 513H1530' stroke='#615438' stroke-width='3'/><text x='72' y='590' class='brief gold' text-anchor='start'>Svelte</text><text x='570' y='590' class='brief' text-anchor='start'>Compile the updates.</text><path d="M489 570h55" class="track ice"/>
+<path d="M489 570h55" pathLength="1" class="pulse ice delay1"/><path d='M70 625H1530' stroke='#615438' stroke-width='3'/><text x='72' y='702' class='brief gold' text-anchor='start'>Kofu</text><text x='570' y='702' class='brief' text-anchor='start'>Patch the changed text.</text><path d="M489 682h55" class="track ice"/>
+<path d="M489 682h55" pathLength="1" class="pulse ice delay2"/><text x='800' y='837' class='brief ice' text-anchor='middle'>Next.js builds on React. Nuxt builds on Vue.</text></g>
+</svg>

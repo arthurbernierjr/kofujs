@@ -2,9 +2,9 @@
 # Render the Bookstore project. The route provides props to Home and Kofu binds the same view in the
 # browser.
 
-grab {main, section, div, p, h1, h2, span} from 'kofujs/view'
+grab {main, section, div, p, h1, h2, span} from '@codecomeup/kofu/view'
 grab {Studio, money} from './studio'
-grab {Link} from 'kofujs/core'
+grab {Link} from '@codecomeup/kofu/core'
 
 books = [
   {id: 'sand', title: 'Sand & Stone', genre: 'Design', price: 1800}

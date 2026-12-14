@@ -1,15 +1,15 @@
-# Kofu core
+# Kofu 2.0.2 core
 
-This private package starts the MambaScript implementation of Kofu. The original JavaScript entry remains available through the root package.
+Components, stores and models share a public import, `@codecomeup/kofu/core`. Use the [quickstart](../QUICKSTART.md) to create an app. These examples use the public package. The contributor workspace links the same implementation through a private module alias.
 
 ## Run the tests
 
-Use Node 22.15 or newer with synchronous module hooks. Run these commands from the repository root.
+Use Node.js 22.15 or newer and pnpm 10.28.2. Start in the repository root.
 
 ```sh
-npm ci --prefix packages/core --ignore-scripts
-npm ci --prefix packages/server --ignore-scripts
-npm test
+cd packages
+pnpm install --frozen-lockfile --ignore-scripts
+npm run test:unit
 ```
 
 The test suite builds the core from source. It installs its own pinned development dependencies without pulling in the original build toolchain. The two JavaScript fixtures exercise native subclass and JSX semantics. All new runtime code and test logic are MambaScript.
@@ -19,7 +19,7 @@ The default acceptance input is a copy of the [todo frontend](tests/fixtures/tod
 ## Construction contract
 
 ```coffee
-grab {Komponent, createKomponent} from '@kofu/core'
+grab {Komponent, createKomponent} from '@codecomeup/kofu/core'
 
 blueprint Counter inheritsFrom Komponent
   state: ->
@@ -41,8 +41,8 @@ counter.increase()
 ## Render a component
 
 ```coffee
-grab {Komponent, mount} from '@kofu/core'
-grab {button, main, span} from '@kofu/view'
+grab {Komponent, mount} from '@codecomeup/kofu/core'
+grab {button, main, span} from '@codecomeup/kofu/view'
 
 blueprint Counter inheritsFrom Komponent
   state: -> {count: 0}
@@ -58,12 +58,12 @@ blueprint Counter inheritsFrom Komponent
 root = mount Counter, document.querySelector('#app')
 ```
 
-Use one root per host. Mount replaces the host's contents. Use `root.update props` to replace root props. State and prop changes schedule one root presentation per microtask. `root.flush()` commits queued work synchronously. `root.unmount()` removes handlers, pending work and rendered nodes. Use the hydration entry for existing server HTML.
+Use one root per host. Mount replaces the host's contents. Use `root.update props` to replace root props. The root groups updates in a microtask. A local state change can refresh one component while its parent reuses its previous output. `root.flush()` commits queued work synchronously. `root.unmount()` removes handlers, pending work and rendered nodes. Use the hydration entry for existing server HTML.
 
 - [View tags](../view/src/index.mamba) collect synchronous child blocks. Return one element or child component from present. Use a bound arrow when a block reads component state. Strings become text nodes. A leading selector such as `.title` is optional when followed by attributes or content.
 - [Tree](src/Tree.mamba) matches a child by parent, type and key. Use `komponent TodoRow, {key: todo.id, todo}` in a loop. Unkeyed components use position. A repeated key among siblings is an error. Removing an item ends its instance. Reintroducing that ID later creates a new row.
 - [DOM](src/Dom.mamba) delegates events to the host and accepts lowercase and camel-case handler names. Read the originating element with `event.target`. Native `event.currentTarget` is the host. Value, checked and disabled are synchronized against live form controls.
-- [Root](src/Root.mamba) attaches `@el` before komponentDidMount, calls komponentDidUpdate after a later patch, and invokes komponentWillUnmount before removal. The inherited stopListening method releases subscriptions. The root performs a single Snabbdom patch per flush. Components currently present together on each root update.
+- [Root](src/Root.mamba) attaches `@el` before komponentDidMount, calls komponentDidUpdate after a later patch, and invokes komponentWillUnmount before removal. The inherited stopListening method releases subscriptions. The root performs a single Snabbdom patch per flush. A component with `shouldPresent` can reuse its view when its parent supplies equivalent props. Local state changes and updates to a store it reads still trigger work.
 
 ## Render HTML and hydrate a page
 
@@ -101,7 +101,7 @@ npm --prefix packages/core run test:browser
 
 ## Test boundaries
 
-[Legacy tests](tests/legacy.mamba) compare the npm alpha entry with the checked-in distribution, then exercise JSX, styles, lifecycle, DOM clicks and the original inheritance failure. [Construction tests](tests/komponent.mamba) exercise the MambaScript base and native JS subclasses. [Todo tests](tests/todo.mamba) cover the row and its actions. [Parity tests](tests/parity.mamba) compare strict compiler output across both parsers in both module formats.
+[Legacy tests](tests/legacy.mamba) compare the version 1 npm entry with the checked-in distribution, then exercise JSX, styles, lifecycle, DOM clicks and the original inheritance failure. [Construction tests](tests/komponent.mamba) exercise the MambaScript base and native JS subclasses. [Todo tests](tests/todo.mamba) cover the row and its actions. [Parity tests](tests/parity.mamba) compare strict compiler output across both parsers in both module formats.
 
 [Data tests](tests/data.mamba) cover event ownership, validation, index integrity and reset behavior. [Page tests](tests/page.mamba) mount the complete TodoPage, change models directly, submit forms, filter, simulate failures and verify that repeated unmounting leaves no page listeners. A second Chromium test runs the full workflow with the app stylesheet at phone width.
 

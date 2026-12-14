@@ -46,10 +46,16 @@ trial = (variant, db, runtime) ->
     symlinkSync path.join(source, 'node_modules'), path.join(cwd, 'node_modules'), 'dir'
     if variant is 'kofu'
       version = JSON.parse(read('package.json')).version
-      pack = path.resolve "../dist/alpha/kofujs-#{version}.tgz"
+      registry = process.env.KOFU_REGISTRY is '1'
+      archive = if registry then 'registry/codecomeup-kofu' otherwise 'alpha/kofujs'
+      pack = path.resolve "../dist/#{archive}-#{version}.tgz"
       writeFileSync path.join(base, 'package.json'), '{"private":true}'
       execFileSync 'npm', ['install', '--ignore-scripts', '--prefer-offline', '--no-audit', '--no-fund', pack], {cwd: base}
       cpSync '../examples/cafe', path.join(cwd, 'src/kofu'), {recursive: yes}
+      unless registry
+        forEvery name in ['client', 'Auth', 'Order']
+          target = path.join cwd, "src/kofu/#{name}.mamba"
+          writeFileSync target, read(target).replaceAll('@codecomeup/kofu/', 'kofujs/')
       writeFileSync path.join(cwd, 'src/index.mamba'), "grab './kofu/client'\n"
     stats = path.join base, 'modules.json'
     run 'webpack', ['--mode', 'production', '--json', stats]
@@ -61,7 +67,8 @@ trial = (variant, db, runtime) ->
     assert.ok bytes > 0
     present "Goat Cafe #{variant} JS gzip #{bytes} bytes"
     if variant is 'kofu'
-      assert.match graph, /kofujs\/dist\/core\/browser/
+      expected = if registry then '@codecomeup/kofu' otherwise 'kofujs'
+      assert.ok graph.includes "#{expected}/dist/core/browser"
       assert.doesNotMatch graph, /node_modules\/(?:react|react-dom|react-router|react-router-dom)\//
     otherwise
       assert.match graph, /node_modules\/react-dom\//

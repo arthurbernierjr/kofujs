@@ -2,7 +2,7 @@
 # Render the Data dashboard project. The route provides props to Home and Kofu binds the same view in
 # the browser.
 
-grab {main, aside, section, div, h1, h2, span, strong} from 'kofujs/view'
+grab {main, aside, section, div, h1, h2, span, strong} from '@codecomeup/kofu/view'
 grab {Studio} from './studio'
 
 months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun']

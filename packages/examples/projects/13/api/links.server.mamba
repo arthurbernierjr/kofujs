@@ -1,8 +1,8 @@
 # Kofu · links.server.mamba
 # Support the Short links project through its links.server module.
 
-grab {serverFn, problem} from 'kofujs/server'
-grab {redirect} from 'kofujs/router'
+grab {serverFn, problem} from '@codecomeup/kofu/server'
+grab {redirect} from '@codecomeup/kofu/router'
 links = make Map()
 # Callback · serverFn
 # Validate the requested short name before recording its destination in the link table.

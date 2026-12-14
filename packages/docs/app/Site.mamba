@@ -1,6 +1,7 @@
 # Kofu · Site.mamba
-# Build the Kofu documentation site module for the preview site.
-# Entry points and helpers    nextPage, mark, token, highlight, record
+# Use one page catalogue for routes, search and navigation. Each record
+# contains the URL, title, introduction, sections, exercise, diagram labels
+# and captions. The server supplies the selected page index and example text.
 
 grab {Komponent} from '@kofu/core'
 grab {a, div, p, h1, h2, pre, code, span, strong, main, img, header, nav, footer, input, button, section, komponent} from '@kofu/view'
@@ -15,28 +16,27 @@ repo = 'https://github.com/arthurbernierjr/kofujs'
 
 entries = pages.slice 1
 # Function · nextPage
-# In Site, nextPage evaluates pages[index + 1].
-# Example    nextPage(index)
+# Return the following catalogue entry. The article supplies a fallback when the
+# reader reaches the end.
+# Example    nextPage 0 finds the first guide after the homepage.
 nextPage = (index) -> pages[index + 1]
 
 # Function · mark
-# Build the view around “Kofu” inside Site and keep its nested content in render order.
-# In the body    span 'Kofu'
-# Example    mark()
+# Give both ends of every page the same recognizable link back home.
+# Example    mark() adds the logo and Kofu name to the footer.
 mark = ->
   # Callback · a
-  # Link the Kofu mark and name to the home page, leaving the decorative image out of the accessible
-  # name.
-  # In the body    span 'Kofu'
-  # Example    a '.brand', {href: '/'} , -> …
+  # Use a single link for the image and name. Empty alt text prevents a screen reader
+  # from repeating the brand.
+  # Example    Activating Kofu in the header opens /.
   a '.brand', {href: '/'} , ->
     img {src: '/k.svg', alt: '', width: 33, height: 33}
     span 'Kofu'
 
 # Function · token
-# Classify a snippet token for highlighting without changing the code learners copy.
-# In the body    'plain'
-# Example    token(part)
+# Pick a CSS class for a single piece of source. These colors help readers scan
+# examples and leave the original text intact.
+# Example    token 'blueprint' gives 'kw'.
 token = (part) ->
   if /^(grab|from|share|blueprint|inheritsFrom|if|then|otherwise|forEvery|in|not|unless|waitForIt|attempt|onFail|panic|=>|->)$/.test part
     return 'kw'
@@ -49,38 +49,42 @@ token = (part) ->
   'plain'
 
 # Function · highlight
-# Convert source tokens into highlighted output while retaining the original code spelling.
-# In the body    emit part forEvery part in parts
-# Example    highlight source
+# Keep punctuation and whitespace in the token stream so indentation survives
+# highlighting.
+# Example    highlight "present 'Hi'" preserves the space before the string.
 highlight = (source) ->
   parts = source.match /'[^']*'|=>|->|@?\w+|[^\w]/g
   # Function · emit
-  # In highlight, emit evaluates span {className: token(part)}, part.
-  # Example    emit part
+  # Write a token as text in a colored span. A less-than sign in source is displayed
+  # as a character.
+  # Example    emit 'Counter' uses the type color.
   emit = (part) -> span {className: token(part)}, part
   emit part forEvery part in parts
 
 # Blueprint · Docs
-# Define Docs for site.
-# Methods    state, komponentDidMount, komponentWillUnmount, toggleTheme, dismiss, keyboard
-# Example    make Docs
+# Share one page tree across the server export and browser. Store each reader’s
+# controls separately from the article catalogue.
+# Example    The same Docs view can render the home lab or an article with an
+# exercise.
 blueprint Docs inheritsFrom Komponent
   # Method · Docs.state
-  # Initialize documentation navigation with a closed menu and an empty search.
-  # In the body    dark: yes
-  # Example    @state()
+  # Start on the Counter example, with the first diagram step visible and the practice
+  # solution hidden.
+  # Example    The initial query is empty, so opening search lists all articles.
   state: ->
     query: ''
     open: no
     menu: no
     selected: 'Counter'
+    phase: 0
+    revealed: no
     copied: ''
     dark: yes
 
   # Method · Docs.komponentDidMount
-  # Install document-level behavior after the documentation view has a real DOM target.
-  # In the body    nothing
-  # Example    @komponentDidMount()
+  # Wait for a browser before installing document listeners and reading the saved
+  # theme. Blocked storage leaves the default dark theme usable.
+  # Example    A returning reader who chose light sees it restored on mount.
   komponentDidMount: ->
     document.addEventListener 'keydown', @keyboard
     document.addEventListener 'click', @dismiss
@@ -91,19 +95,18 @@ blueprint Docs inheritsFrom Komponent
       nothing
 
   # Method · Docs.komponentWillUnmount
-  # Release the documentation page's event handlers before its elements are removed.
-  # In the body    clearTimeout @timer
-  # Example    @komponentWillUnmount()
+  # Remove the same bound handlers that mount installed. Cancel pending copy feedback
+  # before abandoning the page.
+  # Example    A remount after navigation should respond to Ctrl K only once.
   komponentWillUnmount: ->
     document.removeEventListener 'keydown', @keyboard
     document.removeEventListener 'click', @dismiss
     clearTimeout @timer
 
   # Method · Docs.toggleTheme
-  # Apply the Docs toggle Theme transition through the component's state API so the next presentation
-  # sees the updated values.
-  # In the body    nothing
-  # Example    @toggleTheme()
+  # Apply the theme immediately, then try to remember it across visits. The switch
+  # still works if storage is unavailable.
+  # Example    @toggleTheme() changes dark to light on a first visit.
   toggleTheme: =>
     dark = not @state.dark
     @setState {dark}
@@ -113,17 +116,17 @@ blueprint Docs inheritsFrom Komponent
       nothing
 
   # Method · Docs.dismiss
-  # Close the active documentation overlay and return control to the page.
-  # In the body    @setState open: no
-  # Example    @dismiss event
+  # Close only the results when a click lands outside the search region. Leave the
+  # typed phrase available for reuse.
+  # Example    Click an article heading to dismiss the results.
   dismiss: (event) =>
     if @state.open and not event.target.closest('.search')
       @setState open: no
 
   # Method · Docs.keyboard
-  # Map keyboard events to navigation and dismissal actions for the documentation UI.
-  # In the body    result?.click()
-  # Example    @keyboard event
+  # Use Ctrl K or Command K to focus and select the query. Escape resets both
+  # overlays. Enter activates the first match from the search field.
+  # Example    Type a phrase with no matches and Enter leaves the page unchanged.
   keyboard: (event) =>
     field = document.getElementById 'search'
     if (event.metaKey or event.ctrlKey) and event.key.toLowerCase() is 'k'
@@ -139,89 +142,83 @@ blueprint Docs inheritsFrom Komponent
       result?.click()
 
   # Method · Docs.search
-  # Schedule the state change for Docs search through Kofu so the component refreshes after the
-  # interaction.
-  # Example    @search event
+  # Keep the query synchronized with typing and reveal matching pages.
+  # Example    Typing 'route' updates the list on the next render.
   search: (event) => @setState {query: event.target.value, open: yes}
   # Method · Docs.show
-  # Schedule the state change for Docs show through Kofu so the component refreshes after the
-  # interaction.
-  # Example    @show()
+  # Reopen the results without clearing the query when the field regains focus.
+  # Example    Click the search box after dismissing the list.
   show: => @setState {open: yes}
   # Method · Docs.menu
-  # Schedule the state change for Docs menu through Kofu so the component refreshes after the
-  # interaction.
-  # Example    @menu()
+  # Toggle the compact navigation while keeping the search state intact.
+  # Example    Activate Menu twice to restore the previous layout.
   menu: => @setState {menu: not @state.menu}
 
   # Method · Docs.finder
-  # Normalize the search text and filter the documentation index to entries that match it.
-  # In the body    p 'No matching pages'
-  # Example    @finder()
+  # Search across the catalogue without a network request. Trim and lowercase once
+  # before comparing each article.
+  # Example    A query for ' KOFU ' matches the same pages as 'kofu'.
   finder: ->
     query = @state.query.trim().toLowerCase()
     # Function · match
-    # In Docs.finder, match evaluates JSON.stringify(page).toLowerCase().includes query.
-    # Example    match page
+    # Include titles, body copy, snippets and checkpoint captions in a case-insensitive
+    # substring match.
+    # Example    A function mentioned only in a sample can still lead to its guide.
     match = (page) -> JSON.stringify(page).toLowerCase().includes query
     matches = _.filter entries, match
     # Function · row
-    # In Docs.finder, row evaluates a {href: page[0]}, page[1].
-    # Example    row item
+    # Convert the matching record to a named link using its canonical path.
+    # Example    row pages[1] links to the first guide.
     row = (page) -> a {href: page[0]}, page[1]
     # Callback · div
-    # Render the labeled documentation search box and keep the results in sync with its input.
-    # In the body    p 'No matching pages'
-    # Example    div '.search', => …
+    # Use a visible query as the source of truth for the field and hide its shortcut
+    # hint once the reader starts typing.
+    # Example    Focusing an empty field shows the complete index.
     div '.search', =>
       input '#search', {type: 'search', 'aria-label': 'Search docs', placeholder: 'Search docs', oninput: @search, onfocus: @show, onclick: @show, value: @state.query, autocomplete: 'off'}
       unless @state.query
         span '.shortcut', 'Ctrl K'
       if @state.open
         # Callback · div
-        # Render one row per search match or show an explicit empty result.
-        # In the body    p 'No matching pages'
-        # Example    div '.results', -> …
+        # Give an unsuccessful search a visible outcome instead of an empty panel.
+        # Example    A phrase no page contains displays 'No matching pages'.
         div '.results', ->
           row item forEvery item in matches
           unless matches.length
             p 'No matching pages'
 
   # Method · Docs.top
-  # Build the view around “Primary” inside Docs and keep its nested content in render order.
-  # In the body    button '.icon.menu', {onclick: @menu, 'aria-label': 'Menu', 'aria-expanded':
-  # @state.menu}
-  # Example    @top index
+  # Build the shared header for the active catalogue index. Its controls are siblings
+  # of the navigation so the search field stays reachable.
+  # Example    @top 8 marks Examples as current.
   top: (index) ->
     # Function · link
-    # Group the a view calls under Docs.top so Kofu attaches their output to the same parent.
-    # In the body    a {href: pages[item][0], 'aria-current': current}, label
-    # Example    link 1, 'Docs', index >= 1 and index <= 6
+    # Resolve a primary destination by index and announce its active state to assistive
+    # technology.
+    # Example    link 7, 'API', yes marks the API link current.
     link = (item, label, active) ->
       current = if active then 'page' otherwise 'false'
       a {href: pages[item][0], 'aria-current': current}, label
     # Callback · header
-    # Group the site mark, navigation and controls in a shared header.
-    # In the body    button '.icon.menu', {onclick: @menu, 'aria-label': 'Menu', 'aria-expanded':
-    # @state.menu}
-    # Example    header => …
+    # Provide a header landmark above the reading area on every route.
+    # Example    The home and guide headers share one menu button.
     header =>
       # Callback · div
-      # Pair the brand with navigation whose expanded state follows the menu toggle.
-      # In the body    button '.icon.menu', {onclick: @menu, 'aria-label': 'Menu', 'aria-expanded':
-      # @state.menu}
-      # Example    div '.wrap.bar', => …
+      # Read the expanded flag once for navigation and bind the controls to this Docs
+      # instance.
+      # Example    Opening the mobile menu adds guide links while leaving search
+      # available.
       div '.wrap.bar', =>
         mark()
         expanded = @state.menu
         # Callback · nav
-        # Expose primary links as a navigation landmark and apply the open state on small screens.
-        # In the body    link 9, 'Releases', index is 9
-        # Example    link 1, 'Docs', index >= 1 and index <= 6
+        # Offer the short section list by default. When expanded, add direct links to the
+        # individual lessons in learning order.
+        # Example    A phone reader can jump directly to hydration.
         nav {className: if @state.menu then 'links expanded' otherwise 'links', 'aria-label': 'Primary'}, ->
           link 1, 'Docs', index >= 1 and index <= 6
           if expanded
-            link id, pages[id][1], index is id forEvery id in [2, 3, 4, 5, 6]
+            link id, pages[id][1], index is id forEvery id in [2, 10, 5, 3, 11, 12, 4, 13, 6, 14, 15]
           link 7, 'API', index is 7
           link 8, 'Examples', index is 8
           link 9, 'Releases', index is 9
@@ -231,18 +228,18 @@ blueprint Docs inheritsFrom Komponent
         button '.icon.menu', {onclick: @menu, 'aria-label': 'Menu', 'aria-expanded': @state.menu}
 
   # Method · Docs.copy
-  # Copy the requested code sample to the clipboard and reflect the result in the page.
-  # In the body    window.getSelection().selectAllChildren block
-  # Example    @copy source, id
+  # Send the original source to the clipboard. If browser permission is absent, select
+  # its text for manual copying.
+  # Example    @copy source, 'example' marks that one panel as copied.
   copy: (source, id) =>
     attempt
       waitForIt navigator.clipboard.writeText source
       @setState copied: id
       clearTimeout @timer
       # Function · reset
-      # Schedule the state change for reset through Kofu so the component refreshes after the
-      # interaction.
-      # Example    reset()
+      # Clear the confirmation after a short delay. Cancelling the old timer prevents a
+      # second copy from losing its message too soon.
+      # Example    A second click restarts the 1.7 second interval.
       reset = => @setState copied: ''
       @timer = setTimeout reset, 1700
     onFail error
@@ -250,122 +247,112 @@ blueprint Docs inheritsFrom Komponent
       window.getSelection().selectAllChildren block
 
   # Method · Docs.snippet
-  # Present a highlighted code example with the control for copying its source.
-  # First step    copy = => @copy source, id
-  # Example    @snippet @props.data.snippets[chosen], "#{chosen}.mamba", 'example'
+  # Render a named sample with a unique selection target. Keep source separate from
+  # colored markup so copying returns runnable text.
+  # Example    @snippet source, 'Counter.mamba', 'example'
   snippet: (source, title, id) ->
     # Function · copy
-    # In Docs.snippet, copy evaluates @copy source, id.
-    # Example    @copy source, id
+    # Capture both the source and target ID for this sample’s button.
+    # Example    Clicking Copy on sample 2 leaves sample 1 alone.
     copy = => @copy source, id
     # Callback · div
-    # Build the view around “Copied” inside Docs.snippet and keep its nested content in render order.
-    # Condition    if @state.copied is id
-    # Example    div '.codebox', => …
+    # Keep the filename, status and code together even when an article has several
+    # examples.
+    # Example    A reader can identify which file a sample belongs to before copying.
     div '.codebox', =>
       # Callback · div
-      # Build the view around “Copied” inside copy and keep its nested content in render order.
-      # In the body    button '.icon.copy', {onclick: copy, 'aria-label': "Copy #{title}"}
-      # Example    div '.file', => …
+      # Announce successful copying in the toolbar of the matching code block only.
+      # Example    Copying a file briefly adds 'Copied' beside its name.
       div '.file', =>
         span title
         if @state.copied is id
           span '.done', {role: 'status'}, 'Copied'
         button '.icon.copy', {onclick: copy, 'aria-label': "Copy #{title}"}
       # Callback · pre
-      # Make the highlighted code region keyboard focusable so long lines can be scrolled.
-      # Example    code -> highlight source
+      # Preserve indentation in a preformatted region. Keyboard users can focus the block
+      # to scroll long lines.
+      # Example    A nested loop stays visibly indented.
       pre {id, tabindex: 0}, -> code -> highlight source
 
   # Method · Docs.lab
-  # Apply the Docs lab transition through the component's state API so the next presentation sees the
-  # updated values.
-  # In the body    komponent widgets[chosen], {key: chosen}
-  # Example    @lab()
+  # Use a single selection for the source pane and the live component so they change
+  # together.
+  # Example    Choosing List replaces both Counter.mamba and the running counter.
   lab: ->
     chosen = @state.selected
     # Function · tab
-    # Apply the tab transition through the component's state API so the next presentation sees the
-    # updated values.
-    # In the body    button {onclick: choose, 'aria-pressed': chosen is name}, name
-    # Example    tab name
+    # Present one example selector and let assistive technology identify which example
+    # is pressed.
+    # Example    tab 'List' is active when the list is on screen.
     tab = (name) =>
       # Function · choose
-      # Schedule the state change for choose through Kofu so the component refreshes after the
-      # interaction.
-      # Example    choose()
+      # Remember the chosen example name for the next render.
+      # Example    Selecting Toggle loads the switch and its source.
       choose = => @setState selected: name
       button {onclick: choose, 'aria-pressed': chosen is name}, name
     # Callback · section
-    # Build the view around “Live preview” inside Docs.lab and keep its nested content in render order.
-    # In the body    komponent widgets[chosen], {key: chosen}
-    # Example    section '#lab', => …
+    # Make the lab an anchor target for links directly to the working examples.
+    # Example    A link ending in #lab lands on the example selector.
     section '#lab', =>
       # Callback · div
-      # In tab, the callback evaluates tab name forEvery name in Object.keys(widgets).
-      # Example    div '.tabs', -> …
+      # Use the widget registry for labels, keeping selectors aligned with available
+      # examples.
+      # Example    Registering a new widget also gives it a selector.
       div '.tabs', ->
         tab name forEvery name in Object.keys(widgets)
       # Callback · div
-      # Place the selected MambaScript source beside its interactive example so readers can compare
-      # them.
-      # In the body    komponent widgets[chosen], {key: chosen}
-      # Example    div '.pair', => …
+      # Pair the selected source with its running output to support reading, prediction
+      # and experimentation.
+      # Example    Change a counter by clicking the button described in its source.
       div '.pair', =>
         @snippet @props.data.snippets[chosen], "#{chosen}.mamba", 'example'
         # Callback · div
-        # Build the view around “Live preview” inside choose and keep its nested content in render
-        # order.
-        # In the body    komponent widgets[chosen], {key: chosen}
-        # Example    div '.demo', -> …
+        # Separate the working component from the code pane and label it explicitly.
+        # Example    A reader can click Reverse only in the preview.
         div '.demo', ->
           # Callback · div
-          # In choose, the callback evaluates span '.live', 'Live preview'.
-          # Example    div '.file', -> …
+          # Distinguish the interactive pane from the adjacent filename and copy control.
+          # Example    'Live preview' identifies the view that accepts clicks.
           div '.file', ->
             span '.live', 'Live preview'
           # Callback · div
-          # In choose, the callback evaluates komponent widgets[chosen], {key: chosen}.
-          # Example    div '.stage', -> …
+          # Use the selected name as the component key so different examples do not inherit
+          # one another’s local state.
+          # Example    The List order cannot become the Toggle value.
           div '.stage', ->
             komponent widgets[chosen], {key: chosen}
 
   # Method · Docs.actions
-  # Build the view around “Get started” inside Docs and keep its nested content in render order.
-  # In the body    a '.secondary', {href: '/examples/'}, 'Explore examples'
-  # Example    @actions()
+  # Give first-time readers a guided route and experienced readers an immediate
+  # example.
+  # Example    @actions() offers setup alongside a working lab.
   actions: ->
     # Callback · div
-    # Build the view around “Get started” inside Docs.actions and keep its nested content in render
+    # Keep the two entry points together and put the guided path first in keyboard
     # order.
-    # In the body    a '.secondary', {href: '/examples/'}, 'Explore examples'
-    # Example    div '.actions', -> …
+    # Example    Explore examples goes directly to /examples/.
     div '.actions', ->
       a '.primary', {href: '/docs/'}, 'Get started'
       a '.secondary', {href: '/examples/'}, 'Explore examples'
 
   # Method · Docs.home
-  # Group the a, h1, span view calls under Docs so Kofu attaches their output to the same parent.
-  # In the body    a {href: '/docs/actions/'}, 'Call a server function →'
-  # Example    @home()
+  # Introduce the framework, show a live sample, then offer focused next steps.
+  # Example    A visitor can try the counter before reading about components.
   home: ->
     # Callback · section
-    # Group the a, h1, span view calls under Docs.home so Kofu attaches their output to the same
-    # parent.
-    # In the body    img '.art', {src: '/stack.svg', alt: '', width: 620, height: 460}
-    # Example    section '.hero', => …
+    # Pair the introductory copy with a decorative stack illustration. The text explains
+    # the framework on its own.
+    # Example    The heading and actions remain available if images are disabled.
     section '.hero', =>
       # Callback · div
-      # Group the a, h1, span view calls under Docs.home so Kofu attaches their output to the same
-      # parent.
-      # In the body    @actions()
-      # Example    div '.lead', => …
+      # Keep the version, purpose and first two actions together so readers can check the
+      # release before installing.
+      # Example    The release badge opens the changelog.
       div '.lead', =>
-        a '.badge', {href: '/releases/'}, '2.0 · In development'
+        a '.badge', {href: '/releases/'}, 'Kofu 2.0.2 · Release notes'
         # Callback · h1
-        # Group the span view calls under Docs.home so Kofu attaches their output to the same parent.
-        # In the body    span '.accent', 'in MambaScript.'
-        # Example    h1 -> …
+        # Style the language name independently while preserving a single top-level heading.
+        # Example    Screen readers encounter one heading for the two lines.
         h1 ->
           span 'Full-stack apps,'
           span '.accent', 'in MambaScript.'
@@ -374,108 +361,178 @@ blueprint Docs inheritsFrom Komponent
       img '.art', {src: '/stack.svg', alt: '', width: 620, height: 460}
     @lab()
     # Callback · nav
-    # Group the a view calls under Docs.home so Kofu attaches their output to the same parent.
-    # In the body    a {href: '/docs/actions/'}, 'Call a server function →'
-    # Example    nav '.topics', -> …
+    # Turn the example into a path to the concepts behind it.
+    # Example    Choose the server-function guide to learn where a request goes.
     nav '.topics', ->
+      a {href: '/docs/frameworks/'}, 'How frameworks work →'
       a {href: '/docs/components/'}, 'Build a component →'
-      a {href: '/docs/routing/'}, 'Load a page →'
       a {href: '/docs/actions/'}, 'Call a server function →'
 
+  # Method · Docs.trace
+  # Let readers step through a process at their own pace. Selected guides also include
+  # a full illustration for studying the entire sequence.
+  # Example    On hydration, the image shows the counter before and after a click.
+  trace: (item, index) ->
+    labels = item[5]
+    selected = @state.phase
+    picture = {11: 'server-rendering', 12: 'hydration', 15: 'framework-strategies'}[index]
+    # Function · station
+    # Build one step selector. Label zero is the diagram title, so the visible step text
+    # starts at position plus one.
+    # Example    station 0 displays 01 and the first checkpoint name.
+    station = (position) =>
+      # Callback · Select checkpoint
+      # Save the zero-based step rather than its translated label.
+      # Example    The third button sets phase to 2.
+      choose = => @setState phase: position
+      # Callback · Checkpoint label
+      # Keep the ordinal and explanation together in one button.
+      # Example    Readers hear 01 with the first step name.
+      button {type: 'button', 'aria-pressed': selected is position, onclick: choose}, ->
+        span "0#{position + 1}"
+        strong labels[position + 1]
+    if picture
+      # Callback · Diagram zoom
+      # Link the responsive thumbnail to its full-size vector illustration.
+      # Example    Open a diagram to inspect small labels without losing detail.
+      a '.illustration', {href: "/#{picture}.svg"}, ->
+        img {src: "/#{picture}.svg", alt: "Open the complete #{item[1]} diagram"}
+    # Callback · Step explorer
+    # Pair all four selectors with one caption that announces each new step.
+    # Example    A single click updates the highlighted station and its text.
+    div '.pathway', ->
+      # Callback · Diagram heading
+      # Name the sequence before offering individual controls.
+      # Example    The title comes from the first item in labels.
+      div '.pathhead', ->
+        strong labels[0]
+        span 'Choose a step'
+      # Callback · Checkpoint controls
+      # Offer four consistent, keyboard-activated steps.
+      # Example    Index 3 opens the final step.
+      div '.stations', ->
+        station n forEvery n in [0, 1, 2, 3]
+      p {'aria-live': 'polite'}, item[6][selected]
+
+  # Method · Docs.practice
+  # Show an exercise before its explanation. Readers compare their prediction with the
+  # model answer and can hide it to try again.
+  # Example    The first click reveals the answer and a second hides it.
+  practice: (exercise) ->
+    visible = @state.revealed
+    # Callback · Reveal answer
+    # Flip the disclosure state for the current exercise.
+    # Example    Hiding the answer leaves the question visible.
+    toggle = => @setState revealed: not visible
+    # Callback · Exercise
+    # Expose the reveal state as well as the answer to screen readers.
+    # Example    The button reads Hide answer while the solution is open.
+    div '.practice', ->
+      strong 'Try it yourself'
+      p exercise[0]
+      button {type: 'button', onclick: toggle, 'aria-expanded': visible}, if visible then 'Hide answer' otherwise 'Check my answer'
+      if visible
+        p '.solution', exercise[1]
+
   # Method · Docs.article
-  # Build the view around “Documentation” inside Docs and keep its nested content in render order.
-  # In the body    a '.next', {href: following[0]}, "#{following[1]} →"
-  # Example    @article index
+  # Turn one catalogue page into a guided sequence of explanation, diagram, examples
+  # and practice.
+  # Example    @article 8 includes the live component lab.
   article: (index) ->
     item = pages[index]
     # Function · sidebar
-    # Group the a view calls under Docs.article so Kofu attaches their output to the same parent.
-    # In the body    a {href: page[0], 'aria-current': current}, page[1]
-    # Example    sidebar page
+    # Mark the current item by its catalogue record so duplicate words in titles cannot
+    # highlight the wrong guide.
+    # Example    On the API page, only the API link is current.
     sidebar = (page) ->
       current = if page is item then 'page' otherwise 'false'
       a {href: page[0], 'aria-current': current}, page[1]
     # Function · block
-    # Group the section, h2, p view calls under Docs.article so Kofu attaches their output to the same
-    # parent.
-    # In the body    @snippet source, part[3], "sample-#{i}"
-    # Example    block part, i
+    # Present a section and its optional source. Resolve the Counter marker from the
+    # actual demo so the tutorial cannot drift from the example.
+    # Example    A section containing '@Counter' receives the real Counter.mamba text.
     block = (part, i) =>
       # Callback · section
-      # Group the h2, p view calls under block so Kofu attaches their output to the same parent.
-      # In the body    p part[1]
-      # Example    section -> …
+      # Keep each explanation with its optional primary references before rendering the
+      # associated code.
+      # Example    A framework comparison can link to the original guide.
       section ->
         h2 part[0]
         p part[1]
+        if part[4]
+          a '.official', {href: part[4]}, 'Read the official guide ↗'
+        if part[5]
+          a '.official', {href: part[5]}, 'Read about Astro islands ↗'
       if part[2]
         source = if part[2] is '@Counter' then @props.data.snippets.Counter otherwise part[2]
         @snippet source, part[3], "sample-#{i}"
     # Callback · div
-    # Build the view around “Documentation” inside Docs.article and keep its nested content in render
-    # order.
-    # In the body    a '.next', {href: following[0]}, "#{following[1]} →"
-    # Example    div '.article', => …
+    # Keep navigation and the article in separate columns at wide widths, both inside
+    # the same reading area.
+    # Example    Choosing a sidebar link opens another article.
     div '.article', =>
       # Callback · nav
-      # Build the view around “Documentation” inside block and keep its nested content in render order.
-      # In the body    sidebar page forEvery page in entries
-      # Example    nav '.side', {'aria-label': 'Documentation'}, -> …
+      # List every guide except the homepage in a named navigation landmark.
+      # Example    The API reference remains reachable from the component guide.
       nav '.side', {'aria-label': 'Documentation'}, ->
         strong 'Documentation'
         sidebar page forEvery page in entries
       # Callback · div
-      # Group the a, h1, p view calls under block so Kofu attaches their output to the same parent.
-      # In the body    a '.next', {href: following[0]}, "#{following[1]} →"
-      # Example    div '.body', => …
+      # Lead with the page goal. Follow the illustrated steps with examples, an exercise
+      # and a next-page link.
+      # Example    The final article loops back to the first guide.
       div '.body', =>
-        a '.back', {href: '/'}, 'Kofu  /  2.0 development'
+        a '.back', {href: '/'}, 'Kofu  /  2.0.2'
         h1 item[1]
         p '.intro', item[2]
+        @trace item, index
         if index is 8
           @lab()
         item[3].forEach block
+        @practice item[4]
         if index is 9
           # Callback · div
-          # Group the a view calls under block so Kofu attaches their output to the same parent.
-          # Example    div '.legacy', -> …
+          # Offer additional learning paths alongside the release history.
+          # Example    The first-component link opens the corresponding MambaScript lesson.
           div '.legacy', ->
-            a {href: 'https://mambascript.org/ecosystem/kofujs/'}, 'Preview setup ↗'
+            a {href: 'https://mambascript.org/ecosystem/kofujs/'}, 'Kofu and MambaScript ↗'
             a {href: 'https://mambascript.org/learn/4-10-the-illusionist-s-primer/'}, 'Build your first component ↗'
         following = nextPage(index) or pages[1]
         a '.next', {href: following[0]}, "#{following[1]} →"
 
   # Method · Docs.present
-  # Describe the Docs view for Kofu. Rendering collects its child nodes and reactive reads.
-  # In the body    span 'MIT License'
-  # Example    @present()
+  # Use the server-selected index to display the same initial content during
+  # hydration.
+  # Example    Page zero shows the lab homepage and pages above zero show articles.
   present: ->
     index = @props.data.index
     # Callback · div
-    # Apply the selected theme around the shared header, page content and footer.
-    # In the body    span 'MIT License'
-    # Example    div {className: if @state.dark then 'site dark' otherwise 'site'}, => …
+    # Apply one theme to the entire document shell so navigation and examples stay
+    # visually consistent.
+    # Example    Choosing light removes the dark class.
     div {className: if @state.dark then 'site dark' otherwise 'site'}, =>
       @top index
       # Callback · main
-      # Route index zero to the landing page and all article indices to the documentation reader.
-      # Condition    if index is 0 then @home() otherwise @article index
-      # Example    main '.wrap', => …
+      # Give the active content a single main landmark, keeping navigation outside it.
+      # Example    An article opens directly into its guide rather than repeating the
+      # homepage.
       main '.wrap', =>
         if index is 0 then @home() otherwise @article index
       # Callback · footer
-      # Offer links to the language and source repository below the documentation.
-      # In the body    span 'MIT License'
-      # Example    footer '.wrap', -> …
+      # Credit the maintainer and provide direct routes to the language, source and
+      # license information.
+      # Example    The GitHub link opens the Kofu repository.
       footer '.wrap', ->
         mark()
         a {href: 'https://mambascript.org/'}, 'MambaScript ↗'
         a {href: repo}, 'GitHub ↗'
+        a {href: 'https://codecomeup.com/'}, 'Code Come Up by Big Poppa Code'
         span 'MIT License'
 
 # Function · record
-# In Site, record evaluates route item[0], Docs.
-# Example    record item
+# Pair the catalogue URL with the shared Docs component. The exported route list
+# uses the same order as the page data.
+# Example    record pages[1] creates the route for /docs/.
 record = (item) -> route item[0], Docs
 routes = _.map pages, record
 share {pages, routes, Docs}

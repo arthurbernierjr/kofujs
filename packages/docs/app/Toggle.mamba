@@ -1,30 +1,27 @@
 # Kofu · Toggle.mamba
-# Build the Kofu documentation toggle module for the preview site.
+# Drive a button’s label and accessibility state with the same value.
 
 grab {Komponent} from '@kofu/core'
 grab {button} from '@kofu/view'
 
 # Blueprint · Toggle
-# Build the Kofu documentation toggle module for the preview site.
-# Methods    state, flip, present
-# Example    make Toggle
+# Remember a choice between clicks without a second value for the text.
+# Example    Press the button twice to return to its original setting.
 blueprint Toggle inheritsFrom Komponent
   # Method · Toggle.state
-  # In Toggle, Toggle.state evaluates active: no.
-  # Example    @state()
+  # Start with an unpressed button.
+  # Example    Change no to yes to start with 'On'.
   state: ->
     active: no
 
   # Method · Toggle.flip
-  # Schedule the state change for Toggle flip through Kofu so the component refreshes after the
-  # interaction.
-  # Example    @flip()
+  # Invert the current choice and ask Kofu to refresh this view.
+  # Example    @flip() turns an active button off.
   flip: => @setState active: not @state.active
 
   # Method · Toggle.present
-  # Describe the Toggle view for Kofu. Rendering collects its child nodes and reactive reads.
-  # In the body    button {onclick: @flip, 'aria-pressed': @state.active}, label
-  # Example    @present()
+  # Read active once for the label and again for assistive technology.
+  # Example    When active is yes, the label is 'On' and aria-pressed is true.
   present: ->
     label = if @state.active then 'On' otherwise 'Off'
     button {onclick: @flip, 'aria-pressed': @state.active}, label

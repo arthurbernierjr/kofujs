@@ -1,0 +1,56 @@
+{
+  "name": "kofu",
+  "displayName": "Kofu for MambaScript",
+  "description": "Build Kofu pages, server actions and stores with linked snippets, API hints and quick navigation between client and server files.",
+  "version": "2.0.2",
+  "publisher": "arthurbernierjr",
+  "license": "MIT",
+  "icon": "icon.png",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/arthurbernierjr/kofujs",
+    "directory": "editor"
+  },
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Snippets",
+    "Programming Languages"
+  ],
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "onLanguage:mamba"
+  ],
+  "extensionDependencies": [
+    "arthurbernierjr.language-mambascript"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "kofu.insert",
+        "title": "Kofu: Insert Recipe"
+      },
+      {
+        "command": "kofu.open",
+        "title": "Kofu: Open Project File"
+      }
+    ],
+    "snippets": [
+      {
+        "language": "mamba",
+        "path": "./snippets/kofu.json"
+      }
+    ]
+  },
+  "scripts": {
+    "build": "mamba -c --cjs --strict src/extension.mamba -o dist",
+    "test": "mamba --strict test/snippets.mamba",
+    "vscode:prepublish": "npm run build && npm test",
+    "package": "vsce package --no-dependencies"
+  },
+  "devDependencies": {
+    "mambascript": "2.0.2",
+    "@vscode/vsce": "4.1.1"
+  }
+}

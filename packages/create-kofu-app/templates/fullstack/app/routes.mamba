@@ -1,6 +1,6 @@
 # Kofu · routes.mamba
-# Starter routes module for the fullstack template. The generator copies this file into the new
-# application.
+# Opening / loads a greeting before rendering Home. Kofu passes the
+# result to the page as @props.data. Start in Home.state to see it used.
 
 grab {route} from '@kofu/router'
 grab {greet} from '../api/greeting.server'

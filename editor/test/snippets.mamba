@@ -1,0 +1,32 @@
+# Expand each live recipe and check the default text plus a changed
+# placeholder. Mirrors must follow their initial definition in both cases.
+grab assert from 'node:assert/strict'
+grab compiler from 'mambascript'
+grab recipes from '../snippets/kofu.json'
+
+# expand resolves our simple named stops. Example    A renamed blueprint
+# also changes its export. Unknown or dangling stops fail validation.
+expand = (recipe, edit) ->
+  names = {}
+  source = recipe.body.join '\n'
+  # replaceStop sees each occurrence in editor order.
+  # Example    The name chosen in the first stop reappears in share.
+  replaceStop = (match, index, value) ->
+    if value exists
+      names[index] = if edit and index is '1' then value + 'X' otherwise value
+    assert.ok Object.hasOwn names, index
+    names[index]
+  source.replace('$0', '').replace /\$\{(\d+)(?::([^}]+))?\}/g, replaceStop
+
+# validate runs both parsers in strict mode. Example    kfpage builds
+# from the exact default text a learner inserts into app/Home.mamba.
+validate = (recipe) ->
+  source = expand recipe, no
+  assert.doesNotMatch source, /@kofu\/|\$\{/
+  forEvery variant in [source, expand(recipe, yes)]
+    compile = (parser) -> compiler.cs2js variant, {parser, typeCheck: 'error', bare: yes}
+    assert.equal compile('fast'), compile('peg'), recipe.prefix
+
+assert.equal Object.keys(recipes).length, 18
+validate recipe forEvery recipe in Object.values recipes
+present '18 recipes passed both parsers with defaults and sample edits.'

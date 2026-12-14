@@ -1,6 +1,6 @@
 {
   "name": "@kofu/server",
-  "version": "2.0.2-candidate-1",
+  "version": "2.0.2",
   "private": true,
   "exports": {
     ".": "./dist/index.js",
@@ -38,7 +38,7 @@
     "@kofu/view": "file:../view",
     "esbuild": "0.25.12",
     "express": "5.3.0",
-    "mambascript": "2.0.1"
+    "mambascript": "2.0.2"
   },
   "devDependencies": {
     "c8": "^11.0.0",

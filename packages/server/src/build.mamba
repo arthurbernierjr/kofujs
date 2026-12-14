@@ -68,6 +68,8 @@ actionPlugin = (manifest) ->
         return
       if parts[0] is 'node_modules'
         owner = parts[parts.lastIndexOf('node_modules') + 1]
+        if owner is '@codecomeup' and parts[parts.lastIndexOf('node_modules') + 2] is 'kofu'
+          forbidden()
         unless owner in ['kofujs', '@kofu', 'mongodb']
           return
       forbidden()
@@ -90,8 +92,8 @@ actionPlugin = (manifest) ->
       contents: clientModule args.pluginData
       loader: 'js'
       resolveDir: __dirname
-    builder.onResolve {filter: /^@kofu\/server\/client$/}, loadClient
-    builder.onResolve {filter: /^(?:(?:@kofu|kofujs)\/server(?:\/.*)?|(?:@kofu|kofujs)\/core\/render|(?:@kofu|kofujs)\/view\/html|mongodb(?:\/.*)?|node:.*)$/}, forbidden
+    builder.onResolve {filter: /^(?:@kofu|@codecomeup\/kofu|kofujs)\/server\/client$/}, loadClient
+    builder.onResolve {filter: /^(?:(?:@kofu|@codecomeup\/kofu|kofujs)\/server(?:\/.*)?|(?:@kofu|@codecomeup\/kofu|kofujs)\/core\/render|(?:@kofu|@codecomeup\/kofu|kofujs)\/view\/html|mongodb(?:\/.*)?|node:.*)$/}, forbidden
     builder.onResolve {filter: /\.server(?:\.mamba)?$/}, resolve
     builder.onLoad {filter: /.*/, namespace: 'kofu-actions'}, generate
     builder.onLoad {filter: /\.server\.mamba$/}, forbidden

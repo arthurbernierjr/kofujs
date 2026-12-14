@@ -1,7 +1,7 @@
 # Kofu · stock.server.mamba
 # Support the Inventory project through its stock.server module.
 
-grab {serverFn, problem} from 'kofujs/server'
+grab {serverFn, problem} from '@codecomeup/kofu/server'
 stock = {balance: 12, log: []}
 # Callback · serverFn
 # In stock server, the callback evaluates stock.

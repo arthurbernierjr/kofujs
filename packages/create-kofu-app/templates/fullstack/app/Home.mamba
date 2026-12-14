@@ -1,27 +1,24 @@
 # Kofu · Home.mamba
-# Starter Home module for the fullstack template. The generator copies this file into the new
-# application.
+# Follow a click from the button to ask, then back to the heading.
+# Edit the two replies in api/greeting.server.mamba.
 
 grab {Komponent} from '@kofu/core'
 grab {main, span, h1, p, button} from '@kofu/view'
 grab {greet} from '../api/greeting.server'
 
 # Blueprint · Home
-# Starter Home module for the fullstack template. The generator copies this file into the new
-# application.
-# Methods    state, ask, present
-# Example    make Home
+# Show the greeting the route loaded, then let the reader request another.
+# Example    Visiting / displays the first message before any click.
 blueprint Home inheritsFrom Komponent
   # Method · Home.state
-  # In Home, Home.state evaluates {message: @props.data, busy: no}.
-  # Example    @state()
+  # Start with the route data so the first browser view matches the server HTML.
+  # Example    The button starts enabled because busy is false.
   state: -> {message: @props.data, busy: no}
 
   # Method · Home.ask
-  # Apply the Home ask transition through the component's state API so the next presentation sees the
-  # updated values.
-  # In the body    @setState busy: no
-  # Example    @ask()
+  # Disable the button while the request is in flight. Show the reply on
+  # success or a retry message on failure. Both paths re-enable the button.
+  # Example    A click sends 'again' to greet on the server.
   ask: =>
     @setState busy: yes
     attempt
@@ -33,14 +30,13 @@ blueprint Home inheritsFrom Komponent
       @setState busy: no
 
   # Method · Home.present
-  # Describe the Home view for Kofu. Rendering collects its child nodes and reactive reads.
-  # In the body    button {onclick: @ask, disabled: @state.busy}, 'Say hello'
-  # Example    @present()
+  # Describe the current heading and button each time state changes.
+  # Example    When the reply arrives, the heading shows the new message.
   present: ->
     # Callback · main
-    # Build the view around “KOFU” inside Home.present and keep its nested content in render order.
-    # In the body    button {onclick: @ask, disabled: @state.busy}, 'Say hello'
-    # Example    main => …
+    # Read the component through @ inside the bound arrow. The live region
+    # lets a screen reader announce the response without moving focus.
+    # Example    Activate the button with Enter and listen for the heading.
     main =>
       span 'KOFU'
       h1 {'aria-live': 'polite'}, @state.message

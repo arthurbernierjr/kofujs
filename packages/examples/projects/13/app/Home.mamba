@@ -2,7 +2,7 @@
 # Render the Short links project. The route provides props to Home and Kofu binds the same view in the
 # browser.
 
-grab {main, form, p, h1, h2, button, a} from 'kofujs/view'
+grab {main, form, p, h1, h2, button, a} from '@codecomeup/kofu/view'
 grab {Studio} from './studio'
 grab {shorten} from '../api/links.server'
 

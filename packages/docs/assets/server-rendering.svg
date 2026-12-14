@@ -1,0 +1,173 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-labelledby="title detail">
+<title id="title">How the first page arrives</title>
+<desc id="detail">The browser requests /counter. Kofu matches a route and loads the attendance count. The server sends HTML and initial data. The browser can display zero before the app starts.</desc>
+<defs>
+  <linearGradient id="paper" x1="0" y1="0" x2="1" y2="1">
+    <stop stop-color="#141416"/><stop offset=".62" stop-color="#0b0b0e"/><stop offset="1" stop-color="#12100d"/>
+  </linearGradient>
+  <radialGradient id="halo">
+    <stop stop-color="#ffcf64" stop-opacity=".13"/><stop offset="1" stop-color="#ffcf64" stop-opacity="0"/>
+  </radialGradient>
+  <linearGradient id="metal" x1="0" y1="0" x2="1" y2=".7">
+    <stop stop-color="#ffeabc"/><stop offset=".58" stop-color="#f6c865"/><stop offset="1" stop-color="#bd8431"/>
+  </linearGradient>
+  <linearGradient id="pane" x1="0" y1="0" x2="1" y2="1">
+    <stop stop-color="#242428"/><stop offset="1" stop-color="#101012"/>
+  </linearGradient>
+  <pattern id="dots" width="32" height="32" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1.25" fill="#f4d993" opacity=".19"/></pattern>
+  <pattern id="trim" width="55" height="26" patternUnits="userSpaceOnUse"><path d="M0 1v18M14 1v8M28 1v8M42 1v8" stroke="#b69a5d" stroke-width="2"/></pattern>
+  <style>
+    text{font-family:'DM Sans',Arial,sans-serif;fill:#faf4e7}
+    .type,.code,.tag,.symbol{font-family:'Liberation Mono',monospace}
+    .title{font-size:66px;font-weight:700;letter-spacing:-2px}
+    .sub{font-size:32px;fill:#ccc7bc}
+    .compact{display:none}
+    .large{font-size:84px;font-weight:700;letter-spacing:-2px}
+    .brief{font-size:60px}
+    .mobile-step{font-size:66px;font-weight:700}
+    @media(max-width:625px){
+      .desktop,.details,.full-art{display:none}
+      .compact{display:inline}
+      text.code{display:none}
+      text.value{font-size:110px}
+    }
+    .tag{font-size:24px;font-weight:600;letter-spacing:2px}
+    .code{font-size:26px}
+    .type{font-size:30px}
+    .symbol{font-size:48px}
+    .value{font-size:92px;font-weight:650}
+    .lead{font-size:38px;font-weight:700;letter-spacing:-1px}
+    .body{font-size:31px;fill:#d1cabf}
+    .gold{stroke:#f8d477}
+    .ice{stroke:#8dddfa}
+    text.ice{fill:#8dddfa;stroke:none}
+    text.gold{fill:#f8d477;stroke:none}
+    text.ink{fill:#161207}
+    .track,.pulse{fill:none;stroke-linecap:round;stroke-width:3}
+    .track{opacity:.7}
+    .pulse{opacity:0;stroke-dasharray:.24 1.1;stroke-width:7}
+    @media(prefers-reduced-motion:no-preference){
+      .pulse{animation:travel 1.2s linear 1}
+      .bloom{animation:light 1.4s ease-out 1}
+      .delay1{animation-delay:.35s}
+      .delay2{animation-delay:1.35s}
+      .delay3{animation-delay:2.35s}
+      .delay4{animation-delay:3.25s}
+    }
+    @keyframes travel{0%{stroke-dashoffset:.24;opacity:0}15%,80%{opacity:1}100%{stroke-dashoffset:-1;opacity:0}}
+    @keyframes light{0%,100%{opacity:1}35%{opacity:.3}}
+  </style>
+</defs>
+<rect width="1600" height="900" rx="30" fill="url(#paper)"/>
+<rect x="1" y="1" width="1598" height="898" rx="29" fill="none" stroke="#524329" stroke-width="2"/>
+<g class="desktop">
+<g transform="translate(63 42) scale(.65)">
+  <path fill="#f8d477" d="M3 7 18 2v49L3 57zM21 25 39 5h18L35 29l23 25H38L21 34z"/>
+  <path fill="#b89548" d="M21 25 35 29 58 54H38L21 34z"/>
+</g>
+<text x='116' y='70' class='tag gold' text-anchor='start'>KOFU   /   FIELD GUIDE</text>
+<rect x="1115" y="50" width="262" height="23" fill="url(#trim)" opacity=".8"/>
+<text x='1534' y='70' class='tag gold' text-anchor='end'>01 / 03</text>
+<text x='64' y='154' class='title' text-anchor='start'>How the first page arrives</text>
+<text x='66' y='211' class='sub' text-anchor='start'>Server-side rendering (SSR) turns data into a page before it reaches your browser.</text>
+</g>
+<rect x="35" y="245" width="1530" height="405" fill="url(#dots)"/>
+<ellipse cx="800" cy="448" rx="520" ry="260" fill="url(#halo)"/>
+
+<g transform="translate(266 446)">
+  <rect x="-179" y="-151" width="358" height="302" rx="26" fill="url(#pane)" stroke="#847358" stroke-width="3"/>
+  <path d="M-179-88H179" stroke="#59544a" stroke-width="2"/>
+  <circle cx="-141" cy="-119" r="7" fill="#f7d474"/>
+  <circle cx="-116" cy="-119" r="7" fill="#8a7d64"/>
+  <circle cx="-91" cy="-119" r="7" fill="#8a7d64"/>
+  <text x='58' y='-110' class='code' text-anchor='middle'>/counter</text>
+  <rect x="-134" y="-52" width="180" height="19" rx="9" fill="#525057"/>
+<rect x="-134" y="-9" width="267" height="19" rx="9" fill="#38373c"/>
+<rect x="-134" y="34" width="221" height="19" rx="9" fill="#38373c"/>
+<rect x="-134" y="77" width="136" height="19" rx="9" fill="#38373c"/>
+
+</g>
+<g transform="translate(0 446)">
+  <path d="M472 0H604" class="track gold"/>
+<path d="M472 0H604" pathLength="1" class="pulse gold delay1"/>
+  <path d="M589 -12l15 12-15 12" fill="none" class="gold" stroke-width="5"/>
+  <text x='538' y='-25' class='code gold' text-anchor='middle'>GET</text>
+</g>
+<g transform="translate(800 400)">
+  <g transform="translate(0 78)">
+  <path d="M-164 0v39L0 112l164-73V0Z" fill="#342916" stroke="#c29a52" stroke-width="2"/>
+  <path d="M-164 0V39L0 112V73Z" fill="#72582d"/>
+  <path d="M-164 0 0-73 164 0 0 73Z" fill="url(#metal)" stroke="#ffdf91" stroke-width="3"/>
+  <path d="M-150 17l40 18m-15-7-25-11M-95 42l35 16" stroke="#201a12" stroke-width="7"/>
+  <circle class="bloom delay3" cx="133" cy="34" r="8" fill="#99e6ff"/>
+  <circle cx="109" cy="45" r="5" fill="#776343"/>
+</g>
+  <g transform="translate(0 10)">
+  <path d="M-164 0v39L0 112l164-73V0Z" fill="#342916" stroke="#c29a52" stroke-width="2"/>
+  <path d="M-164 0V39L0 112V73Z" fill="#72582d"/>
+  <path d="M-164 0 0-73 164 0 0 73Z" fill="url(#metal)" stroke="#ffdf91" stroke-width="3"/>
+  <path d="M-150 17l40 18m-15-7-25-11M-95 42l35 16" stroke="#201a12" stroke-width="7"/>
+  <circle class="bloom delay2" cx="133" cy="34" r="8" fill="#99e6ff"/>
+  <circle cx="109" cy="45" r="5" fill="#776343"/>
+</g>
+  <g transform="translate(0 -58)">
+  <path d="M-164 0v39L0 112l164-73V0Z" fill="#342916" stroke="#c29a52" stroke-width="2"/>
+  <path d="M-164 0V39L0 112V73Z" fill="#72582d"/>
+  <path d="M-164 0 0-73 164 0 0 73Z" fill="url(#metal)" stroke="#ffdf91" stroke-width="3"/>
+  <path d="M-150 17l40 18m-15-7-25-11M-95 42l35 16" stroke="#201a12" stroke-width="7"/>
+  <circle class="bloom delay1" cx="133" cy="34" r="8" fill="#99e6ff"/>
+  <circle cx="109" cy="45" r="5" fill="#776343"/>
+</g>
+  <g transform="translate(0 -58) matrix(.85 .37 -.85 .37 0 0)">
+    <path d="M-44-35-18-46V31L-44 44ZM-9-6 17-38H47L12 0 48 37H16L-9 9Z" fill="#332711"/>
+  </g>
+</g>
+<g transform="translate(0 446)">
+  <path d="M996 0H1128" class="track ice"/>
+<path d="M996 0H1128" pathLength="1" class="pulse ice delay3"/>
+  <path d="M1113 -12l15 12-15 12" fill="none" class="ice" stroke-width="5"/>
+  <text x='1062' y='-25' class='code ice' text-anchor='middle'>HTML</text>
+</g>
+<g transform="translate(1334 446)">
+  <rect x="-179" y="-151" width="358" height="302" rx="26" fill="url(#pane)" stroke="#847358" stroke-width="3"/>
+  <path d="M-179-88H179" stroke="#59544a" stroke-width="2"/>
+  <circle cx="-141" cy="-119" r="7" fill="#f7d474"/>
+  <circle cx="-116" cy="-119" r="7" fill="#8a7d64"/>
+  <circle cx="-91" cy="-119" r="7" fill="#8a7d64"/>
+  <text x='58' y='-110' class='code' text-anchor='middle'>/counter</text>
+  <text x='0' y='-32' class='code' text-anchor='middle'>ATTENDANCE</text>
+<text x='-54' y='75' class='value' text-anchor='middle'>0</text>
+<g class="bloom delay4">
+  <rect x="23" y="0" width="92" height="92" rx="18" fill="#f8d477"/>
+  <path d="M69 22v48M45 46h48" stroke="#181410" stroke-width="7" stroke-linecap="round"/>
+</g>
+
+</g>
+<g class="details">
+<path d="M57 667h418" stroke="#635238" stroke-width="2"/>
+<text x='266' y='727' class='lead' text-anchor='middle'>1. Request</text>
+<text x='266' y='773' class='body' text-anchor='middle'>A visitor opens /counter.</text>
+<text x='266' y='814' class='body' text-anchor='middle'>The browser asks the</text>
+<text x='266' y='855' class='body' text-anchor='middle'>server for that page.</text>
+</g>
+<g class="details">
+<path d="M591 667h418" stroke="#635238" stroke-width="2"/>
+<text x='800' y='727' class='lead' text-anchor='middle'>2. Render</text>
+<text x='800' y='773' class='body' text-anchor='middle'>Kofu finds the route,</text>
+<text x='800' y='814' class='body' text-anchor='middle'>loads the count and turns</text>
+<text x='800' y='855' class='body' text-anchor='middle'>the page into HTML.</text>
+</g>
+<g class="details">
+<path d="M1125 667h418" stroke="#635238" stroke-width="2"/>
+<text x='1334' y='727' class='lead' text-anchor='middle'>3. Display</text>
+<text x='1334' y='773' class='body' text-anchor='middle'>The browser reads the</text>
+<text x='1334' y='814' class='body' text-anchor='middle'>HTML and shows zero.</text>
+<text x='1334' y='855' class='body' text-anchor='middle'>The script can load next.</text>
+</g>
+<g class="compact"><text x='800' y='108' class='large' text-anchor='middle'>Server-side rendering</text>
+<text x='800' y='200' class='brief' text-anchor='middle'>Kofu builds HTML on the server.</text>
+<text x='266' y='721' class='mobile-step gold' text-anchor='middle'>Request</text>
+<text x='800' y='721' class='mobile-step gold' text-anchor='middle'>Render</text>
+<text x='1334' y='721' class='mobile-step ice' text-anchor='middle'>Display</text>
+<text x='800' y='838' class='brief' text-anchor='middle'>The first page shows a count of zero.</text></g>
+</svg>

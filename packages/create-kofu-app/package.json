@@ -5,9 +5,9 @@
     "create-kofu-app": "./src/create.mamba"
   },
   "dependencies": {
-    "mambascript": "2.0.1"
+    "mambascript": "2.0.2"
   },
-  "version": "2.0.2-candidate-1",
+  "version": "2.0.2",
   "license": "MIT",
   "engines": {
     "node": ">=22.15"

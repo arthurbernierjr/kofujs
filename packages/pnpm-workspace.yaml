@@ -13,7 +13,7 @@ overrides:
   '@kofu/core': 'workspace:*'
   '@kofu/router': 'workspace:*'
   '@kofu/view': 'workspace:*'
-  'mambascript': '2.0.1'
+  'mambascript': '2.0.2'
   'express': '5.3.0'
   'mongodb': '7.9.1'
   # Keep coverage file discovery on patched releases until test-exclude

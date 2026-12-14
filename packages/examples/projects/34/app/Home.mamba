@@ -2,7 +2,7 @@
 # Render the Live chat project. The route provides props to Home and Kofu binds the same view in the
 # browser.
 
-grab {main, section, div, form, p, h1, button, span} from 'kofujs/view'
+grab {main, section, div, form, p, h1, button, span} from '@codecomeup/kofu/view'
 grab {Studio} from './studio'
 grab {send} from '../api/chat.server'
 

@@ -12,7 +12,7 @@
     "@kofu/view": "workspace:*",
     "@kofu/server": "workspace:*",
     "express": "5.3.0",
-    "mambascript": "2.0.1"
+    "mambascript": "2.0.2"
   },
   "devDependencies": {
     "@kofu/cli": "workspace:*"

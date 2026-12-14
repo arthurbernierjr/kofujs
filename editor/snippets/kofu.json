@@ -1,0 +1,334 @@
+{
+  "Home page": {
+    "prefix": "kfpage",
+    "description": "Replace app/Home.mamba with a working page. Click the button twice to check local state.",
+    "body": [
+      "grab {Komponent} from '@codecomeup/kofu/core'",
+      "grab {main, span, h1, p, button} from '@codecomeup/kofu/view'",
+      "",
+      "blueprint Home inheritsFrom Komponent",
+      "  state: ->",
+      "    count: 0",
+      "  add: => @setState count: @state.count + 1",
+      "",
+      "  present: ->",
+      "    main =>",
+      "      span 'KOFU'",
+      "      h1 '${1:Hello, Kofu.}'",
+      "      p 'Edit app/Home.mamba to start building.'",
+      "      button {onclick: @add}, \"${2:Count }#{@state.count}\"",
+      "",
+      "share {Home}",
+      "$0"
+    ]
+  },
+  "Action with busy state": {
+    "prefix": "kfactionpage",
+    "description": "Use with kfgreet in api/greeting.server.mamba. Handles busy, failure and completion states.",
+    "body": [
+      "grab {Komponent} from '@codecomeup/kofu/core'",
+      "grab {main, span, h1, p, button} from '@codecomeup/kofu/view'",
+      "grab {greet} from '../api/greeting.server'",
+      "",
+      "blueprint Home inheritsFrom Komponent",
+      "  state: -> {message: @props.data, busy: no}",
+      "",
+      "  ask: =>",
+      "    @setState busy: yes",
+      "    attempt",
+      "      message = waitForIt greet 'again'",
+      "      @setState {message}",
+      "    onFail error",
+      "      @setState message: '${1:Try again.}'",
+      "    regardless",
+      "      @setState busy: no",
+      "",
+      "  present: ->",
+      "    main =>",
+      "      span 'KOFU'",
+      "      h1 {'aria-live': 'polite'}, @state.message",
+      "      p 'Edit the greeting in api/greeting.server.mamba.'",
+      "      button {onclick: @ask, disabled: @state.busy}, '${2:Say hello}'",
+      "",
+      "share {Home}",
+      "$0"
+    ]
+  },
+  "Counter": {
+    "prefix": "kfcounter",
+    "description": "Save as Counter.mamba beside Home. Step forward and back with an announced result.",
+    "body": [
+      "grab {Komponent} from '@codecomeup/kofu/core'",
+      "grab {button, div, span} from '@codecomeup/kofu/view'",
+      "",
+      "blueprint ${1:Counter} inheritsFrom Komponent",
+      "  state: ->",
+      "    ${2:count}: 0",
+      "",
+      "  step: (delta) => @setState ${2}: @state.${2} + delta",
+      "",
+      "  present: ->",
+      "    div '.${2}er', =>",
+      "      button {onclick: => @step(-1)}, '−'",
+      "      span {'aria-live': 'polite'}, @state.${2}",
+      "      button {onclick: => @step 1}, '+'",
+      "",
+      "share {${1}}",
+      "$0"
+    ]
+  },
+  "Toggle": {
+    "prefix": "kftoggle",
+    "description": "Create an accessible pressed button. Change the label pair to match the control.",
+    "body": [
+      "grab {Komponent} from '@codecomeup/kofu/core'",
+      "grab {button} from '@codecomeup/kofu/view'",
+      "",
+      "blueprint ${1:Toggle} inheritsFrom Komponent",
+      "  state: ->",
+      "    active: no",
+      "",
+      "  flip: => @setState active: not @state.active",
+      "",
+      "  present: ->",
+      "    label = if @state.active then '${2:On}' otherwise '${3:Off}'",
+      "    button {onclick: @flip, 'aria-pressed': @state.active}, label",
+      "",
+      "share {${1}}",
+      "$0"
+    ]
+  },
+  "Make one small edit": {
+    "prefix": "kfgreet",
+    "description": "Save in api/greeting.server.mamba. Change the first and returning greetings.",
+    "body": [
+      "grab {serverFn} from '@codecomeup/kofu/server'",
+      "",
+      "greet = serverFn (input) ->",
+      "  if input is 'again' then '${1:Hello again.}' otherwise '${2:Hello from Kofu.}'",
+      "",
+      "share {greet}",
+      "$0"
+    ]
+  },
+  "Compose a page": {
+    "prefix": "kfcompose",
+    "description": "Render kfcounter inside app/Home.mamba. Keep the component in app/Counter.mamba.",
+    "body": [
+      "grab {Komponent} from '@codecomeup/kofu/core'",
+      "grab {main, h1, komponent} from '@codecomeup/kofu/view'",
+      "grab {Counter} from './Counter'",
+      "",
+      "blueprint Home inheritsFrom Komponent",
+      "  present: ->",
+      "    main ->",
+      "      h1 '${1:Attendance}'",
+      "      komponent Counter",
+      "",
+      "share {Home}",
+      "$0"
+    ]
+  },
+  "Declare the route": {
+    "prefix": "kfroutes",
+    "description": "Use in app/routes.mamba with Home and the greeting action. The loader supplies initial data.",
+    "body": [
+      "grab {route} from '@codecomeup/kofu/router'",
+      "grab {greet} from '../api/greeting.server'",
+      "grab {Home} from './Home'",
+      "",
+      "routes = [route '/', Home, loader: greet]",
+      "share {routes}",
+      "$0"
+    ]
+  },
+  "Hydrate the result": {
+    "prefix": "kfhydrate",
+    "description": "Use in client.mamba. Connect the server HTML to routes and browser events.",
+    "body": [
+      "grab {hydrate} from '@codecomeup/kofu/core'",
+      "grab {routes} from './app/routes'",
+      "grab '${1:./app/style.css}'",
+      "",
+      "hydrate {routes}",
+      "$0"
+    ]
+  },
+  "Nest pages under a layout": {
+    "prefix": "kfnested",
+    "description": "Set up a nested book route with typed parameters and a named link.",
+    "body": [
+      "grab {Komponent, Link, Outlet} from '@codecomeup/kofu/core'",
+      "grab {route} from '@codecomeup/kofu/router'",
+      "grab {main, h1} from '@codecomeup/kofu/view'",
+      "",
+      "blueprint ${1:Library} inheritsFrom Komponent",
+      "  present: ->",
+      "    main =>",
+      "      Link @props.router, {name: 'book', params: {id: 7}}, '${2:Book seven}'",
+      "      Outlet @props",
+      "",
+      "blueprint Book inheritsFrom Komponent",
+      "  present: -> h1 \"Book #{@props.params.id}\"",
+      "",
+      "routes = [",
+      "  route '/', ${1}, [",
+      "    route 'books/:id', Book, {name: 'book', params: {id: 'Int'}, search: {page: 'Int'}}",
+      "  ]",
+      "]",
+      "share {routes}",
+      "$0"
+    ]
+  },
+  "Navigate by name": {
+    "prefix": "kfnavigate",
+    "description": "Pass the router and a book id from kfnested to this navigation helper.",
+    "body": [
+      "${1:openBook} = (router, id :: Int) ->",
+      "  router.navigate {name: 'book', params: {id}, search: {page: 1}}",
+      "",
+      "share {${1}}",
+      "$0"
+    ]
+  },
+  "Validate the input": {
+    "prefix": "kfaction",
+    "description": "Save in api/welcome.server.mamba. Reject blank input before composing the response.",
+    "body": [
+      "grab {serverFn, problem} from '@codecomeup/kofu/server'",
+      "",
+      "welcome = serverFn (name) ->",
+      "  unless _.isString(name) and name.trim().length",
+      "    panic problem 400, '${1:Enter a name.}'",
+      "  '${2:Welcome, }' + name.trim()",
+      "",
+      "share {welcome}",
+      "$0"
+    ]
+  },
+  "Call the action": {
+    "prefix": "kfcall",
+    "description": "Call kfaction from an app module. Replace the test input and handle a failure.",
+    "body": [
+      "grab {welcome} from '../api/welcome.server'",
+      "",
+      "${1:sayHello} = ->",
+      "  attempt",
+      "    waitForIt welcome '${2:Ari}'",
+      "  onFail error",
+      "    error.message",
+      "",
+      "share {${1}}",
+      "$0"
+    ]
+  },
+  "Validate before updating": {
+    "prefix": "kfmodel",
+    "description": "Model a task and a typed collection. Choose the message shown for an empty title.",
+    "body": [
+      "grab {Model, Collection} from '@codecomeup/kofu/core'",
+      "",
+      "blueprint Task inheritsFrom Model",
+      "  validate: (item) ->",
+      "    unless _.isString(item.title) and item.title.trim().length",
+      "      '${1:Enter a title.}'",
+      "",
+      "blueprint Tasks inheritsFrom Collection",
+      "  model: Task",
+      "",
+      "share {Task, Tasks}",
+      "$0"
+    ]
+  },
+  "Share state between components": {
+    "prefix": "kfstore",
+    "description": "Create a cart per request. Derive its price and batch a reset.",
+    "body": [
+      "grab {createStore, derived, batch} from '@codecomeup/kofu/core'",
+      "",
+      "${1:makeCart} = ->",
+      "  quantity = createStore 1",
+      "  cents = createStore ${2:395}",
+      "  total = derived [quantity, cents], (count, price) -> count * price",
+      "  reset = ->",
+      "    batch ->",
+      "      quantity.set 1",
+      "      cents.set ${2}",
+      "  {quantity, cents, total, reset}",
+      "",
+      "share {${1}}",
+      "$0"
+    ]
+  },
+  "Cache a read": {
+    "prefix": "kfquery",
+    "description": "Provide ./menu-api and a server menu service. Cache a public result per scope.",
+    "body": [
+      "grab {fetchMenu} from './menu-api'",
+      "",
+      "${1:loadMenu} = (input, context, scope) ->",
+      "  read = (signal) ->",
+      "    if context then context.menu.list signal otherwise fetchMenu signal",
+      "  scope.queries.fetch ['menu'], read, {staleTime: ${2:30000}, transfer: yes}",
+      "",
+      "share {${1}}",
+      "$0"
+    ]
+  },
+  "Persist a record over HTTP": {
+    "prefix": "kfcollection",
+    "description": "Mirror your own REST endpoint across a model and its collection.",
+    "body": [
+      "grab {Model, Collection} from '@codecomeup/kofu/core'",
+      "",
+      "blueprint Task inheritsFrom Model",
+      "  url: '${1:/api/tasks}'",
+      "",
+      "blueprint Tasks inheritsFrom Collection",
+      "  url: '${1}'",
+      "  model: Task",
+      "  comparator: '${2:title}'",
+      "",
+      "share {Task, Tasks}",
+      "$0"
+    ]
+  },
+  "Todo with MongoDB": {
+    "prefix": "kftodo",
+    "description": "Use with the Todo setDone action. Send the last known revision with a change.",
+    "body": [
+      "grab {Model} from '@codecomeup/kofu/core'",
+      "grab {setDone} from '../../api/todos.server'",
+      "",
+      "blueprint Todo inheritsFrom Model",
+      "  ${1:toggle}: ->",
+      "    id = @get 'id'",
+      "    revision = @get 'revision'",
+      "    done = not @get 'done'",
+      "    saved = waitForIt setDone {id, revision, done}",
+      "    @set saved",
+      "",
+      "share {Todo}",
+      "$0"
+    ]
+  },
+  "Two tabs, one task": {
+    "prefix": "kfrefresh",
+    "description": "Use beside Todo with a listTodos action. Replace stale rows with a fresh list.",
+    "body": [
+      "grab {Collection} from '@codecomeup/kofu/core'",
+      "grab {Todo} from './Todo'",
+      "grab {listTodos} from '../../api/todos.server'",
+      "",
+      "blueprint ${1:TodoList} inheritsFrom Collection",
+      "  model: Todo",
+      "",
+      "  ${2:refresh}: ->",
+      "    todos = waitForIt listTodos()",
+      "    @reset todos",
+      "",
+      "share {${1}}",
+      "$0"
+    ]
+  }
+}

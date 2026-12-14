@@ -2,7 +2,7 @@
 # Render the Inventory project. The route provides props to Home and Kofu binds the same view in the
 # browser.
 
-grab {main, aside, section, div, p, h1, h2, button, span} from 'kofujs/view'
+grab {main, aside, section, div, p, h1, h2, button, span} from '@codecomeup/kofu/view'
 grab {Studio} from './studio'
 grab {readStock, change} from '../api/stock.server'
 

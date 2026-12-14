@@ -2,7 +2,7 @@
 # Render the Portfolio builder project. The route provides props to Home and Kofu binds the same view
 # in the browser.
 
-grab {main, section, div, form, p, h1, h2, button} from 'kofujs/view'
+grab {main, section, div, form, p, h1, h2, button} from '@codecomeup/kofu/view'
 grab {Studio, download} from './studio'
 
 initial = [{title: 'Northwind', detail: 'An illustrated atlas of imagined islands.'}, {title: 'Night Shift', detail: 'Visual identity for an independent cinema.'}]

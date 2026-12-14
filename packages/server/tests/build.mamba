@@ -57,7 +57,7 @@ blocked = ->
     # Example    attemptBuild()
     attemptBuild = -> probe name, manifest
     waitForIt assert.rejects attemptBuild, /Server-only module/
-  forEvery name in ['@kofu/server', '@kofu/server/build', 'node:crypto', 'mongodb', './database/Todos', './server', '@kofu/core/render', '@kofu/view/html', 'kofujs/server', 'kofujs/server/build', 'kofujs/core/render']
+  forEvery name in ['@kofu/server', '@kofu/server/build', 'node:crypto', 'mongodb', './database/Todos', './server', '@kofu/core/render', '@kofu/view/html', 'kofujs/server', 'kofujs/server/build', 'kofujs/core/render', '@codecomeup/kofu/server', '@codecomeup/kofu/core/render']
     waitForIt reject name
 
 # Test · Unregistered server files cannot fall back to ordinary compilation
@@ -98,6 +98,10 @@ test 'the browser accepts only public app sources and dependencies', ->
     put 'shared/labels.json'
     put 'node_modules/labels/index.json'
     put 'node_modules/kofujs/dist/server/private.json'
+    # Only Kofu owns the internal framework files. Separate packages under
+    # the same npm organization can still provide public browser modules.
+    put 'node_modules/@codecomeup/kofu/dist/server/private.json'
+    put 'node_modules/@codecomeup/labels/index.json'
     put 'config/settings.json'
     put 'lib/constants.json'
     put 'app-private/labels.json'
@@ -110,6 +114,8 @@ test 'the browser accepts only public app sources and dependencies', ->
       waitForIt probe name, manifest, directory
     waitForIt reject path.resolve('../core/dist/browser/render.js')
     waitForIt reject './node_modules/kofujs/dist/server/private.json'
+    waitForIt reject './node_modules/@codecomeup/kofu/dist/server/private.json'
+    waitForIt probe './node_modules/@codecomeup/labels/index.json', manifest, directory
     forEvery name in ['./config/settings.json', './lib/constants.json', './app-private/labels.json', './settings.json', '../sibling.json', './app/linked.json', './app/page.css']
       waitForIt reject name
   regardless

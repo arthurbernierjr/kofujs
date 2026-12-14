@@ -112,6 +112,7 @@ browserAliases = ->
   'kofujs/view': view
   'kofujs/router': router
   'kofujs': core
+  '@codecomeup/kofu': core
 
 # Function · buildEntries
 # Generate the server and browser graphs with different import permissions. Browser code receives

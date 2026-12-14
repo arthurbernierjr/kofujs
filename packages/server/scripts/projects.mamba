@@ -19,7 +19,8 @@ run = ->
   base = mkdtempSync path.join(tmpdir(), 'kofu-apps-')
   attempt
     version = require('../package.json').version
-    execFileSync 'unzip', ['-q', path.resolve("../dist/kofujs-#{version}.zip")], {cwd: base}
+    bundle = if process.env.KOFU_REGISTRY is '1' then 'codecomeup-kofu' otherwise 'kofujs'
+    execFileSync 'unzip', ['-q', path.resolve("../dist/#{bundle}-#{version}.zip")], {cwd: base}
     port = waitForIt freePort()
     env = {PORT: String(port), KOFU_SESSION_KEY: randomBytes(32).toString('hex'), KOFU_ORIGIN: "http://127.0.0.1:#{port}"}
     ids = process.argv.slice 2

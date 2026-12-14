@@ -2,8 +2,8 @@
 # Goat Cafe uses this auth module in the Kofu comparison with the reference client.
 # Entry points and helpers    logo, blank
 
-grab {Komponent} from 'kofujs/core'
-grab {div, main, label, input, h1, h2, form, button, p} from 'kofujs/view'
+grab {Komponent} from '@codecomeup/kofu/core'
+grab {div, main, label, input, h1, h2, form, button, p} from '@codecomeup/kofu/view'
 grab {login, signUp} from '../utilities/users-service'
 grab brand from '../components/Logo/Logo.module.scss'
 grab styles from '../pages/AuthPage/AuthPage.module.scss'

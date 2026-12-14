@@ -1,7 +1,7 @@
 # Kofu · routes.mamba
 # Support the Inventory project through its routes module.
 
-grab {route} from 'kofujs/router'
+grab {route} from '@codecomeup/kofu/router'
 grab {readStock} from '../api/stock.server'
 grab {Home} from './Home'
 routes = [route '/', Home, {loader: readStock}]

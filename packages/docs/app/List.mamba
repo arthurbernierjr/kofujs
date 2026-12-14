@@ -1,42 +1,40 @@
 # Kofu · List.mamba
-# Build the Kofu documentation list module for the preview site.
+# Follow a color through a reorder to see why identity and position differ.
 
 grab {Komponent} from '@kofu/core'
 grab {div, button, ul, li} from '@kofu/view'
 
 # Blueprint · List
-# Build the Kofu documentation list module for the preview site.
-# Methods    state, flip, present
-# Example    make List
+# A single flag controls the order. Each color keeps its own key.
+# Example    Click Reverse. Sky moves from last to first.
 blueprint List inheritsFrom Komponent
   # Method · List.state
-  # In List, List.state evaluates reverse: no.
-  # Example    @state()
+  # Keep only the sorting choice in state. The color names stay fixed.
+  # Example    Set reverse to yes to show Sky first on the initial page.
   state: ->
     reverse: no
 
   # Method · List.flip
-  # Schedule the state change for List flip through Kofu so the component refreshes after the
-  # interaction.
-  # Example    @flip()
+  # Invert the order flag. Kofu then presents the list again.
+  # Example    Call @flip() twice to restore the original order.
   flip: => @setState reverse: not @state.reverse
 
   # Method · List.present
-  # Describe the List view for Kofu. Rendering collects its child nodes and reactive reads.
-  # In the body    button {onclick: @flip}, 'Reverse'
-  # Example    @present()
+  # Build a fresh array before reversing it. Repeated renders with the
+  # same flag will produce the same order.
+  # Example    With reverse set, the list reads Sky, Indigo, Cobalt.
   present: ->
     colors = ['Cobalt', 'Indigo', 'Sky']
     if @state.reverse
       colors.reverse()
-    # Callback · div
-    # Build the view around “Reverse” inside List.present and keep its nested content in render order.
-    # In the body    button {onclick: @flip}, 'Reverse'
-    # Example    div => …
+    # Callback · List controls
+    # Keep the button outside the list so only colors are list items.
+    # Example    The Reverse button stays below the colors after a reorder.
     div =>
-      # Callback · ul
-      # In List.present, the callback evaluates li {key: name}, name forEvery name in colors.
-      # Example    li {key: name}, name forEvery name in colors
+      # Callback · Color rows
+      # Use each unique name as its stable key. If two rows can have the
+      # same name, give each a separate ID and use that instead.
+      # Example    Cobalt keeps its key even when it moves to the bottom.
       ul -> li {key: name}, name forEvery name in colors
       button {onclick: @flip}, 'Reverse'
 

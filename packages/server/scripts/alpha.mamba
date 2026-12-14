@@ -9,7 +9,11 @@ grab {tmpdir} from 'node:os'
 grab {cs2js} from 'mambascript'
 
 base = path.resolve __dirname, '../..'
-out = path.join base, 'dist/alpha'
+# A public build uses an explicit version, its own output folder, and
+# the compiler installed for that release. Local rehearsals stay private.
+registry = process.argv.includes '--registry'
+framework = if registry then '@codecomeup/kofu' otherwise 'kofujs'
+out = path.join base, if registry then 'dist/registry' otherwise 'dist/alpha'
 # Function · read
 # Read the file synchronously so alpha checks the stored contents before the fixture is removed.
 # Example    read(path.join(base, dir, 'package.json'))
@@ -19,6 +23,9 @@ read = (file) -> readFileSync file, 'utf8'
 # Example    config('core')
 config = (dir) -> JSON.parse read(path.join(base, dir, 'package.json'))
 version = config('core').version
+if registry
+  unless /^\d+\.\d+\.\d+$/.test(version) and require('mambascript/package.json').version is version
+    panic make Error 'Build the stable workspace with its matching MambaScript compiler.'
 mkdirSync out, {recursive: yes}
 
 # Function · pack
@@ -37,13 +44,14 @@ pack = (name) ->
       mkdirSync path.dirname(target), {recursive: yes}
       writeFileSync target, contents, {mode}
     manifest =
-      name: name
+      name: if registry then (if name is 'kofujs' then framework otherwise '@codecomeup/create-kofu-app') otherwise name
       version: version
       license: 'MIT'
       engines: config('core').engines
       repository: 'github:arthurbernierjr/kofujs'
-      private: yes
-      publishConfig: {access: 'public', tag: 'next'}
+      private: not registry
+      homepage: 'https://kofu.codecomeup.com/'
+      publishConfig: {access: 'public', tag: (if registry then 'latest' otherwise 'next')}
       dependencies: {}
       bin: {}
     # Public subpaths use Node package self-references. Source aliases in
@@ -63,7 +71,9 @@ pack = (name) ->
       # Example    add 'mambascript' accepts the stable pin or this build.
       add = (id) ->
         spec = pkg.dependencies[id]
-        manifest.dependencies[id] = if id is 'mambascript' then "#{spec} || #{version}" otherwise spec
+        if id is 'mambascript'
+          spec = if registry then "^#{version}" otherwise "#{spec} || #{version}"
+        manifest.dependencies[id] = spec
       add id forEvery id in Object.keys(pkg.dependencies or {}) when not id.startsWith '@kofu/'
       # Function · compile
       # Compile the package source file to JavaScript for the unified distribution.
@@ -71,6 +81,10 @@ pack = (name) ->
       # Example    compile file
       compile = (file) ->
         src = read path.join(base, dir, 'src', file)
+        # Resolve workspace imports through the public package exports.
+        # Local aliases inside the server builder must still work in tests.
+        if registry
+          src = src.replaceAll("'@kofu/", "'#{framework}/")
         js = cs2js src, {modules: 'cjs', bare: yes, typeCheck: 'error', filename: file}
         js = js.replaceAll("require('@kofu/", "require('kofujs/")
         js = js.replaceAll("require.resolve('@kofu/", "require.resolve('kofujs/")
@@ -125,26 +139,27 @@ pack = (name) ->
       # Example    template file
       template = (file) ->
         src = read path.join(base, 'create-kofu-app/templates', file)
-        write "templates/#{file}", src.replaceAll("'@kofu/", "'kofujs/")
+        write "templates/#{file}", src.replaceAll("'@kofu/", "'#{framework}/")
       template file forEvery file in ['common/main.mamba', 'common/client.mamba', 'common/app/style.css', 'common/README.md', 'fullstack/api/greeting.server.mamba']
       forEvery kind in ['basic', 'fullstack']
         template "#{kind}/app/Home.mamba"
         template "#{kind}/app/routes.mamba"
     write 'package.json', JSON.stringify(manifest, nothing, 2) + '\n'
-    write 'README.md', "# #{name}\n\n#{manifest.description}\n\n" + read(path.join(base, 'ALPHA.md'))
+    guide = if registry then 'QUICKSTART.md' otherwise 'ALPHA.md'
+    write 'README.md', "# #{manifest.name}\n\n#{manifest.description}\n\n" + read(path.join(base, guide))
     copyFileSync path.join(base, '../LICENSE'), path.join(work, 'LICENSE')
     args = ['pack', '--ignore-scripts', '--json', '--pack-destination', out]
     result = JSON.parse execFileSync('npm', args, {cwd: work, encoding: 'utf8'})
     {filename, integrity} = result[0]
     present filename
-    {name, filename, integrity}
+    {name: manifest.name, filename, integrity}
   regardless
     rmSync work, {recursive: yes, force: yes}
 
 packages = ['kofujs', 'create-kofu-app'].map pack
 writeFileSync path.join(out, 'release.json'), JSON.stringify({version, packages}, nothing, 2) + '\n'
-copyFileSync path.join(base, 'ALPHA.md'), path.join(out, 'README.md')
-archive = path.join base, "dist/kofujs-#{version}.zip"
+copyFileSync path.join(base, (if registry then 'QUICKSTART.md' otherwise 'ALPHA.md')), path.join(out, 'README.md')
+archive = path.join base, (if registry then "dist/codecomeup-kofu-#{version}.zip" otherwise "dist/kofujs-#{version}.zip")
 # Callback · packages.map
 # In alpha, the callback evaluates item.filename.
 # Example    item.filename

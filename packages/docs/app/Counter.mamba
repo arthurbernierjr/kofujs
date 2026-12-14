@@ -1,44 +1,42 @@
 # Kofu · Counter.mamba
-# Build the Kofu documentation counter module for the preview site.
+# Follow a click from a button to a number on the screen.
 
 grab {Komponent} from '@kofu/core'
 grab {button, div, span} from '@kofu/view'
 
 # Blueprint · Counter
-# Build the Kofu documentation counter module for the preview site.
-# Methods    state, step, present
-# Example    make Counter
+# Each counter owns its count. Two counters can change independently.
+# Example    Click + twice on the first. The second stays at zero.
 blueprint Counter inheritsFrom Komponent
   # Method · Counter.state
-  # In Counter, Counter.state evaluates count: 0.
-  # Example    @state()
+  # Give a new counter its starting value.
+  # Example    Change 0 to 10 to start at ten.
   state: ->
     count: 0
 
   # Method · Counter.step
-  # Schedule the state change for Counter step through Kofu so the component refreshes after the
-  # interaction.
-  # Example    @step(-1)
+  # Add a signed amount to the count. The bound arrow keeps @ tied
+  # to this counter when a button calls the method.
+  # Example    @step 2 takes a count of three to five.
   step: (delta) => @setState count: @state.count + delta
 
   # Method · Counter.present
-  # Describe the Counter view for Kofu. Rendering collects its child nodes and reactive reads.
-  # First step    button {onclick: => @step(-1)}, '−'
-  # Example    @present()
+  # Read the current count to describe the controls and their result.
+  # Example    After +, the middle number goes from 0 to 1.
   present: ->
-    # Callback · div
-    # Group the button, @step, span view calls under Counter.present so Kofu attaches their output to
-    # the same parent.
-    # Example    div '.counter', => …
+    # Callback · Counter controls
+    # Keep both buttons beside one number. The live region lets a screen
+    # reader announce a new count without moving focus.
+    # Example    Click − and listen for the new value.
     div '.counter', =>
-      # Function · onclick
-      # In Counter.present, onclick evaluates @step(-1).
-      # Example    onclick()
+      # Callback · Decrement
+      # Subtract one on each click.
+      # Example    0 becomes −1.
       button {onclick: => @step(-1)}, '−'
       span {'aria-live': 'polite'}, @state.count
-      # Function · onclick
-      # In Counter.present, onclick evaluates @step 1.
-      # Example    onclick()
+      # Callback · Increment
+      # Add one on each click.
+      # Example    −1 becomes 0.
       button {onclick: => @step 1}, '+'
 
 share {Counter}

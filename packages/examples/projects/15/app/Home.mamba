@@ -3,7 +3,7 @@
 # the browser.
 # Entry points and helpers    blank
 
-grab {main, section, div, form, p, h1, h2, button, span, pre} from 'kofujs/view'
+grab {main, section, div, form, p, h1, h2, button, span, pre} from '@codecomeup/kofu/view'
 grab {Studio, toggle} from './studio'
 
 samples = [

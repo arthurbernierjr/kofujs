@@ -2,7 +2,7 @@
 # Render the Image caption editor project. The route provides props to Home and Kofu binds the same
 # view in the browser.
 
-grab {main, section, div, h1, input, button, span, label, textarea, img} from 'kofujs/view'
+grab {main, section, div, h1, input, button, span, label, textarea, img} from '@codecomeup/kofu/view'
 grab {Studio} from './studio'
 
 # Blueprint · Home

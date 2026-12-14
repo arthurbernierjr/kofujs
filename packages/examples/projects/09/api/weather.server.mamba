@@ -1,7 +1,7 @@
 # Kofu · weather.server.mamba
 # Support the Weather project through its weather.server module.
 
-grab {serverFn, problem} from 'kofujs/server'
+grab {serverFn, problem} from '@codecomeup/kofu/server'
 grab {setTimeout} from 'node:timers/promises'
 data = {Seabrook: {temp: 13, sky: 'Mist'}, Fairhaven: {temp: 22, sky: 'Clear'}, Hillcrest: {temp: 18, sky: 'Showers'}}
 # Callback · serverFn

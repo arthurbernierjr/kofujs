@@ -8,30 +8,55 @@
   [
     "/docs/",
     "Getting started",
-    "Explore a MambaScript component in your browser. Kofu 2 is in development and the current npm packages use the earlier API.",
+    "A framework is a set of tools and conventions for building an app. Kofu connects what a person sees in the browser to the code that runs on the server. You write both halves in MambaScript. Build a greeting, change it, then follow a click through both halves.",
     [
       [
-        "Try a component",
-        "Open Examples, choose Counter and click the plus sign. The component changes its count and Kofu updates the number on screen. Copy the source to see how the event reaches the component.",
-        "@Counter",
-        "Counter.mamba"
+        "Start with a working page",
+        "Install Node.js 22.15 or newer. In a terminal, a window for typing commands, run these lines in order. The first creates a new folder. The next two enter it and download the libraries your app needs. The fourth sets the local port in a new .env file. The last starts your app.",
+        "npx @codecomeup/create-kofu-app@2.0.2 hello --template fullstack\ncd hello\nnpm install\nnode -e \"require('node:fs').writeFileSync('.env', 'PORT=3000\\\\n', {flag:'wx'})\"\nnpm run dev",
+        "Terminal"
       ],
       [
-        "Trace a request",
-        "In the full-stack starter, the initial greeting comes from the server. The same server function answers a click after the browser takes over. Here’s how the greeting changes with the request.",
-        "grab {serverFn} from 'kofujs/server'\n\ngreet = serverFn (input) ->\n  if input is 'again' then 'Welcome back.' otherwise 'Hello, world.'\n\nshare {greet}",
+        "Follow the greeting",
+        "Open the address the terminal prints. You should see “Hello from Kofu.” Click Say hello. The button asks the server for a second message and the page changes to “Hello again.” If the port is busy, change PORT in .env and restart. If the folder already exists, choose a different name."
+      ],
+      [
+        "Make one small edit",
+        "Open api/greeting.server.mamba and change “Hello again.” to “Good to see you.” Save, wait for the rebuild, refresh and click again. The word share lets other files import greet. The input is the value the caller supplies.",
+        "grab {serverFn} from '@codecomeup/kofu/server'\n\ngreet = serverFn (input) ->\n  if input is 'again' then 'Hello again.' otherwise 'Hello from Kofu.'\n\nshare {greet}",
         "api/greeting.server.mamba"
       ],
       [
-        "Build from source",
-        "For contributors, the workspace guide covers dependencies, local builds and the acceptance tests. The imports in these examples use the proposed version 2 package layout."
+        "Find your way around",
+        "main.mamba starts the server. app/routes.mamba chooses a component and loads its data. app/Home.mamba describes the heading and button. client.mamba starts the browser code. The api folder holds callable server functions. Use Ctrl+C in the terminal to stop the development server."
+      ],
+      [
+        "Build the same idea yourself",
+        "Give the button a new label and have the server return a third greeting for the input “morning”. Change the argument in Home.ask. Verify the first greeting still appears before the click. A common mistake is editing only the heading, which leaves the server response unchanged."
       ]
+    ],
+    [
+      "What should change on the first visit if you only edit the “again” branch?",
+      "The first greeting stays the same. Only the next button click sends “again”. Try changing the initial branch too and predict both messages before refreshing."
+    ],
+    [
+      "Greeting",
+      "New project",
+      "Open page",
+      "Say hello",
+      "Updated text"
+    ],
+    [
+      "The generator writes files into an empty folder.",
+      "The first request calls the route loader.",
+      "Clicking the button invokes greet with the value again.",
+      "The server reply becomes the new heading."
     ]
   ],
   [
     "/docs/components/",
     "Components",
-    "A Komponent describes one part of a page. Give it data through props, keep local changes in state and describe the result in present.",
+    "A component is one reusable part of a page, like a counter. Its props are inputs supplied by a parent. Its state is information it remembers between interactions. In Kofu a blueprint describes how to create one instance, and present describes the elements it should show.",
     [
       [
         "Build a counter",
@@ -42,36 +67,53 @@
       [
         "Compose a page",
         "Use a tag block to group children. Pass a component to komponent to include it. Keep the same key when an item moves so an open editor stays with the correct row.",
-        "grab {Komponent} from 'kofujs/core'\ngrab {main, h1, komponent} from 'kofujs/view'\ngrab {Counter} from './Counter'\n\nblueprint Home inheritsFrom Komponent\n  present: ->\n    main ->\n      h1 'Attendance'\n      komponent Counter\n\nshare {Home}",
+        "grab {Komponent} from '@codecomeup/kofu/core'\ngrab {main, h1, komponent} from '@codecomeup/kofu/view'\ngrab {Counter} from './Counter'\n\nblueprint Home inheritsFrom Komponent\n  present: ->\n    main ->\n      h1 'Attendance'\n      komponent Counter\n\nshare {Home}",
         "Home.mamba"
       ],
       [
         "Choose the right lifecycle hook",
         "Use komponentGenesis to initialize models and subscriptions. Browser APIs belong in komponentDidMount. Clean up timers and external resources in komponentWillUnmount. Kofu releases subscriptions registered with listenTo."
       ]
+    ],
+    [
+      "Change the counter to count by five. Where does the change belong?",
+      "Change the arguments passed to step to 5 and −5. One click in each direction should return to zero. Now add a Reset handler that sets count to zero."
+    ],
+    [
+      "Counter",
+      "Click +",
+      "step(1)",
+      "setState",
+      "present"
+    ],
+    [
+      "The browser reports a click to the handler.",
+      "A bound method reads the current count.",
+      "Kofu queues a change for the component.",
+      "The next description supplies the new number."
     ]
   ],
   [
     "/docs/routing/",
     "Routes and loaders",
-    "Share one route tree between the server and the browser. Each route pairs a page with a path. A layout chooses where its child appears.",
+    "A route connects a URL to a page. A loader is a function Kofu runs to get the data for that page before showing it. Start with the greeting route and then follow the same process for a URL with a task ID.",
     [
       [
         "Declare the route",
         "The fullstack starter uses greet for the first request. The page receives the result as @props.data. The same function can be called again from an event handler.",
-        "grab {route} from 'kofujs/router'\ngrab {greet} from '../api/greeting.server'\ngrab {Home} from './Home'\n\nroutes = [route '/', Home, loader: greet]\nshare {routes}",
+        "grab {route} from '@codecomeup/kofu/router'\ngrab {greet} from '../api/greeting.server'\ngrab {Home} from './Home'\n\nroutes = [route '/', Home, loader: greet]\nshare {routes}",
         "app/routes.mamba"
       ],
       [
         "Hydrate the result",
         "The server sends HTML and a JSON snapshot. Hydration reuses matching DOM nodes and attaches handlers without a second loader request. A missing or malformed snapshot triggers the browser loader.",
-        "grab {hydrate} from 'kofujs/core'\ngrab {routes} from './app/routes'\ngrab './app/style.css'\n\nhydrate {routes}",
+        "grab {hydrate} from '@codecomeup/kofu/core'\ngrab {routes} from './app/routes'\ngrab './app/style.css'\n\nhydrate {routes}",
         "client.mamba"
       ],
       [
         "Nest pages under a layout",
         "Use relative paths for children. Static paths take priority over parameters. Link preloads on hover or focus and handles ordinary clicks through browser history. Outlet renders the active child.",
-        "grab {Komponent, Link, Outlet} from 'kofujs/core'\ngrab {route} from 'kofujs/router'\ngrab {main, h1} from 'kofujs/view'\n\nblueprint Library inheritsFrom Komponent\n  present: ->\n    main =>\n      Link @props.router, {name: 'book', params: {id: 7}}, 'Book seven'\n      Outlet @props\n\nblueprint Book inheritsFrom Komponent\n  present: -> h1 \"Book #{@props.params.id}\"\n\nroutes = [\n  route '/', Library, [\n    route 'books/:id', Book, {name: 'book', params: {id: 'Int'}, search: {page: 'Int'}}\n  ]\n]\nshare {routes}",
+        "grab {Komponent, Link, Outlet} from '@codecomeup/kofu/core'\ngrab {route} from '@codecomeup/kofu/router'\ngrab {main, h1} from '@codecomeup/kofu/view'\n\nblueprint Library inheritsFrom Komponent\n  present: ->\n    main =>\n      Link @props.router, {name: 'book', params: {id: 7}}, 'Book seven'\n      Outlet @props\n\nblueprint Book inheritsFrom Komponent\n  present: -> h1 \"Book #{@props.params.id}\"\n\nroutes = [\n  route '/', Library, [\n    route 'books/:id', Book, {name: 'book', params: {id: 'Int'}, search: {page: 'Int'}}\n  ]\n]\nshare {routes}",
         "app/routes.mamba"
       ],
       [
@@ -88,17 +130,34 @@
         "Handle a slow page",
         "Set pending, error or notFound on a route or the router. Use a final * child for unmatched descendants. Kofu ignores late navigation results. A loader receives input, trusted server context on the server, and a third argument with the store, query client, parent result and abort signal."
       ]
+    ],
+    [
+      "A visitor opens a receipt by its URL. Where should its data load?",
+      "Read the ID in a route loader. Check access on the server and return the public receipt. Test a direct page load, a link and the Back button."
+    ],
+    [
+      "Route",
+      "URL",
+      "Match",
+      "Load",
+      "Page"
+    ],
+    [
+      "A link or direct visit supplies the address.",
+      "The router selects matching route definitions.",
+      "The loader resolves data for the matched page.",
+      "The page reads its result through props."
     ]
   ],
   [
     "/docs/actions/",
     "Server functions",
-    "Call a named server function from a browser event. Kofu sends the input to the server and supplies the request context there.",
+    "A server action lets a button ask the server to do work. The browser sends a request and waits for a reply. The implementation stays on the server. Treat each exported action as a public entry point and check who is allowed to do what.",
     [
       [
         "Validate the input",
         "Put public actions in top-level api/*.server.mamba files. Every named export in these modules must be a serverFn. Validate values at runtime and keep private helpers unexported.",
-        "grab {serverFn, problem} from 'kofujs/server'\n\nwelcome = serverFn (name) ->\n  unless _.isString(name) and name.trim().length\n    panic problem 400, 'Enter a name.'\n  'Welcome, ' + name.trim()\n\nshare {welcome}",
+        "grab {serverFn, problem} from '@codecomeup/kofu/server'\n\nwelcome = serverFn (name) ->\n  unless _.isString(name) and name.trim().length\n    panic problem 400, 'Enter a name.'\n  'Welcome, ' + name.trim()\n\nshare {welcome}",
         "api/welcome.server.mamba"
       ],
       [
@@ -111,17 +170,34 @@
         "Protect private data",
         "Only return fields that may reach the caller. Derive identity from trusted request context and check each operation against it. When a write loses its response, reload the saved data before retrying. Kofu never replays mutations automatically."
       ]
+    ],
+    [
+      "What happens if a client sends an empty name without using your form?",
+      "The server rejects it before doing the work. Try a string of spaces too. A client-side check improves feedback while a server check enforces the rule."
+    ],
+    [
+      "Action",
+      "Call",
+      "Request",
+      "Check",
+      "Reply"
+    ],
+    [
+      "The view calls a generated client function.",
+      "A request carries the input across the network.",
+      "Server code validates it and checks access.",
+      "The caller receives public data or a handled error."
     ]
   ],
   [
     "/docs/models/",
     "Models and collections",
-    "Use a Model for a record with rules. Use a Collection for an ordered set of records with stable IDs.",
+    "A model represents one record, like a task. A collection manages a group of those models. When a title changes, the model can notify both the list and a summary. Store the title once so both views stay in sync.",
     [
       [
         "Validate before updating",
         "Validation runs on the complete record. Returning a message rejects the change. When an update succeeds, listeners can respond to the change event.",
-        "grab {Model, Collection} from 'kofujs/core'\n\nblueprint Task inheritsFrom Model\n  validate: (item) ->\n    unless _.isString(item.title) and item.title.trim().length\n      'Enter a title.'\n\nblueprint Tasks inheritsFrom Collection\n  model: Task\n\nshare {Task, Tasks}",
+        "grab {Model, Collection} from '@codecomeup/kofu/core'\n\nblueprint Task inheritsFrom Model\n  validate: (item) ->\n    unless _.isString(item.title) and item.title.trim().length\n      'Enter a title.'\n\nblueprint Tasks inheritsFrom Collection\n  model: Task\n\nshare {Task, Tasks}",
         "app/Tasks.mamba"
       ],
       [
@@ -135,7 +211,7 @@
       [
         "Share state between components",
         "Keep one store per application or request. Read with get inside present. Kofu schedules an update when that store changes and releases the subscription on unmount. Use a derived value to avoid saving a second copy of a calculation.",
-        "grab {createStore, derived, batch} from 'kofujs/core'\n\nmakeCart = ->\n  quantity = createStore 1\n  cents = createStore 395\n  total = derived [quantity, cents], (count, price) -> count * price\n  reset = ->\n    batch ->\n      quantity.set 1\n      cents.set 395\n  {quantity, cents, total, reset}\n\nshare {makeCart}",
+        "grab {createStore, derived, batch} from '@codecomeup/kofu/core'\n\nmakeCart = ->\n  quantity = createStore 1\n  cents = createStore 395\n  total = derived [quantity, cents], (count, price) -> count * price\n  reset = ->\n    batch ->\n      quantity.set 1\n      cents.set 395\n  {quantity, cents, total, reset}\n\nshare {makeCart}",
         "app/cart.mamba"
       ],
       [
@@ -147,9 +223,26 @@
       [
         "Persist a record over HTTP",
         "Your backend can use any language. A collection reads a JSON array. A model uses the same base URL, appending the encoded id for existing records. Override sync to adapt an API that uses different paths or response shapes.",
-        "grab {Model, Collection} from 'kofujs/core'\n\nblueprint Task inheritsFrom Model\n  url: '/api/tasks'\n\nblueprint Tasks inheritsFrom Collection\n  url: '/api/tasks'\n  model: Task\n  comparator: 'title'\n\nshare {Task, Tasks}",
+        "grab {Model, Collection} from '@codecomeup/kofu/core'\n\nblueprint Task inheritsFrom Model\n  url: '/api/tasks'\n\nblueprint Tasks inheritsFrom Collection\n  url: '/api/tasks'\n  model: Task\n  comparator: 'title'\n\nshare {Task, Tasks}",
         "app/Tasks.mamba"
       ]
+    ],
+    [
+      "Two views display one task. How do you prevent conflicting titles?",
+      "Keep one model as the source of truth. Have both components listen for changes and release their listeners when removed. Test renaming from either view."
+    ],
+    [
+      "Task",
+      "Draft",
+      "Validate",
+      "Save",
+      "Notify"
+    ],
+    [
+      "The editor keeps unsaved text locally.",
+      "Model validation checks the proposed change.",
+      "A successful response confirms the stored value.",
+      "Listeners see the model change."
     ]
   ],
   [
@@ -157,6 +250,12 @@
     "CLI and builds",
     "The kofu command ships with the framework. Run the scripts in your generated app directory.",
     [
+      [
+        "Create a project",
+        "The command line interface (CLI) translates typed commands into build steps. Pick basic for a page with local state. Pick fullstack for a loader and a callable server function. Enter the generated folder, install dependencies and set PORT in .env before running the dev script.",
+        "npx @codecomeup/create-kofu-app@2.0.2 desk --template basic\ncd desk\nnpm install",
+        "Terminal"
+      ],
       [
         "Development",
         "The CLI looks for main.mamba and client.mamba. It watches MambaScript and CSS files. A successful rebuild restarts the server. Refresh your browser to see changes. A compile error leaves the previous build available.",
@@ -173,43 +272,77 @@
         "Sessions",
         "Use the exact browser origin without a trailing slash. Use HTTPS outside local development. Supply a persistent signing secret generated from at least 32 random bytes. Changing the secret invalidates existing anonymous sessions. Keep secrets out of version control."
       ]
+    ],
+    [
+      "A production build succeeds but npm start fails. What do you inspect first?",
+      "Check the runtime dependencies and environment. A build can finish without the runtime port, public origin or signing key. Keep secrets in runtime configuration."
+    ],
+    [
+      "Build",
+      "Sources",
+      "Compiler",
+      "Bundles",
+      "Run"
+    ],
+    [
+      "The app has browser and server entry files.",
+      "MambaScript turns source files into JavaScript.",
+      "The bundler separates public assets from server code.",
+      "Node starts the compiled server entry."
     ]
   ],
   [
     "/api/",
     "API reference",
-    "Kofu 2 groups its application APIs under the kofujs package. Import the subpath for the part of the application you’re writing.",
+    "Kofu 2 groups its application APIs under @codecomeup/kofu. Import the subpath for the part of the application you’re writing.",
     [
       [
-        "kofujs/core",
+        "@codecomeup/kofu/core",
         "Komponent owns props and state. setState merges changes and schedules a render. mount creates a browser root. hydrate adopts server HTML. Events, Model and Collection handle subscriptions and records.",
-        "grab {Komponent, Events, Model, Collection, mount, hydrate} from 'kofujs/core'",
+        "grab {Komponent, Events, Model, Collection, mount, hydrate} from '@codecomeup/kofu/core'",
         "MambaScript"
       ],
       [
-        "kofujs/view",
+        "@codecomeup/kofu/view",
         "Call tags with attributes and text or a synchronous block of children. Use className for a CSS class, onclick for a handler and key for stable sibling identity.",
-        "grab {main, h1, div, p, button, input, komponent} from 'kofujs/view'",
+        "grab {main, h1, div, p, button, input, komponent} from '@codecomeup/kofu/view'",
         "MambaScript"
       ],
       [
-        "kofujs/router",
+        "@codecomeup/kofu/router",
         "route defines a route tree. matcher validates path and search values. Router owns navigation, loader state, a query client and a store. Link and Outlet are available from the core module.",
-        "grab {Router, route, matcher, redirect} from 'kofujs/router'\ngrab {Link, Outlet, QueryClient, createStore, derived, batch} from 'kofujs/core'",
+        "grab {Router, route, matcher, redirect} from '@codecomeup/kofu/router'\ngrab {Link, Outlet, QueryClient, createStore, derived, batch} from '@codecomeup/kofu/core'",
         "MambaScript"
       ],
       [
-        "kofujs/server",
+        "@codecomeup/kofu/server",
         "serve connects Express to the route list and a request context factory. anonymousViewer reads a browser identity inside that factory. serverFn defines an action. problem creates an error with a public 4xx status and message.",
-        "grab {serve, anonymousViewer, serverFn, problem} from 'kofujs/server'",
+        "grab {serve, anonymousViewer, serverFn, problem} from '@codecomeup/kofu/server'",
         "MambaScript"
       ],
       [
-        "kofujs/core/render",
+        "@codecomeup/kofu/core/render",
         "render accepts a component type and props. It returns escaped HTML and releases subscriptions. Use it in server code only.",
-        "grab {render} from 'kofujs/core/render'",
+        "grab {render} from '@codecomeup/kofu/core/render'",
         "MambaScript"
       ]
+    ],
+    [
+      "Which import should a browser component avoid?",
+      "Render helpers, database clients and request handlers belong on the server. Use view tags, components and the client proxy generated for a named server action."
+    ],
+    [
+      "Layers",
+      "Router",
+      "Core",
+      "View",
+      "DOM"
+    ],
+    [
+      "Resolve the route and its data.",
+      "A component reads the data and local state.",
+      "Tags describe the required elements.",
+      "The browser updates real elements."
     ]
   ],
   [
@@ -220,13 +353,13 @@
       [
         "Todo with MongoDB",
         "The page loader returns only the current viewer’s tasks. TodoList turns those records into models. Checking a box sends one write with the task ID and revision. After confirmation the model updates and the page recomputes the count.",
-        "grab {Model} from 'kofujs/core'\ngrab {setDone} from '../../api/todos.server'\n\nblueprint Todo inheritsFrom Model\n  toggle: ->\n    id = @get 'id'\n    revision = @get 'revision'\n    done = not @get 'done'\n    saved = waitForIt setDone {id, revision, done}\n    @set saved\n\nshare {Todo}",
+        "grab {Model} from '@codecomeup/kofu/core'\ngrab {setDone} from '../../api/todos.server'\n\nblueprint Todo inheritsFrom Model\n  toggle: ->\n    id = @get 'id'\n    revision = @get 'revision'\n    done = not @get 'done'\n    saved = waitForIt setDone {id, revision, done}\n    @set saved\n\nshare {Todo}",
         "app/models/Todo.mamba · simplified"
       ],
       [
         "Two tabs, one task",
         "Open the same edit in two tabs. Save a new title in one and try to save the older draft in the other. The server rejects the stale revision. Reloading the list preserves the draft and shows the newer title. Cancel and edit again to start from the latest revision.",
-        "grab {Collection} from 'kofujs/core'\ngrab {Todo} from './Todo'\ngrab {listTodos} from '../../api/todos.server'\n\nblueprint TodoList inheritsFrom Collection\n  model: Todo\n\n  refresh: ->\n    todos = waitForIt listTodos()\n    @reset todos\n\nshare {TodoList}",
+        "grab {Collection} from '@codecomeup/kofu/core'\ngrab {Todo} from './Todo'\ngrab {listTodos} from '../../api/todos.server'\n\nblueprint TodoList inheritsFrom Collection\n  model: Todo\n\n  refresh: ->\n    todos = waitForIt listTodos()\n    @reset todos\n\nshare {TodoList}",
         "app/models/TodoList.mamba · simplified"
       ],
       [
@@ -237,25 +370,354 @@
         "Goat Cafe",
         "The menu, cart, and order history use the same REST services as the original client. Choose Seafood, change an order, visit previous orders, then go Back. Kofu keeps the selected category and the cart together. Opening a receipt by URL loads it directly."
       ]
+    ],
+    [
+      "Can a successful save in one tab silently overwrite the other?",
+      "A revision check rejects the stale write. Compare the two titles before retrying. Now repeat the experiment with a deletion."
+    ],
+    [
+      "Todo",
+      "Read",
+      "Edit",
+      "Write",
+      "Reload"
+    ],
+    [
+      "Load the tasks for the current viewer.",
+      "Keep the draft and its starting revision.",
+      "Ask the server for a conditional write.",
+      "Fetch a fresh list after a conflict."
     ]
   ],
   [
     "/releases/",
     "Releases",
-    "Kofu 2 is a development preview. Use the matching kofujs and create-kofu-app archives for these lessons. The earlier npm releases use a different API.",
+    "Kofu 2.0.2 brings components, routing, data and server actions together in @codecomeup/kofu. Code Come Up maintains the framework and its starter alongside MambaScript.",
     [
       [
-        "What works in development",
-        "Kofu now runs MambaScript components on the server and in the browser. The alpha includes route loaders, hydration, server functions, models, collections and a CLI. The companion generator offers basic and fullstack starters."
+        "Choose the right package",
+        "Start a new project with @codecomeup/create-kofu-app. Use the basic template for a counter or fullstack to connect a page to a server action. Each project gets its own kofu command through the framework dependency.",
+        "npx @codecomeup/create-kofu-app@2.0.2 my-app --template basic",
+        "Terminal"
       ],
       [
         "Moving from version 1",
-        "Keep existing applications pinned while evaluating the alpha in a separate directory. Start with one page, replace JSX with view tags and move browser-only work into komponentDidMount. This release changes the component API and build process."
+        "The unscoped kofujs package is the earlier framework. Keep your existing project intact and generate a new one alongside it. Port one route, replace JSX with view tags, and move browser-only work into komponentDidMount. Confirm that the initial HTML and the first interactive render agree before moving a second route."
       ],
       [
-        "Alpha limits",
-        "Declare routes in MambaScript. Use Link for client navigation and anchors for document loads. Rendering runs synchronously after route loaders finish. Refresh after a development rebuild."
+        "What the framework handles",
+        "Route loaders finish before synchronous rendering. Link takes over ordinary in-app clicks. An ordinary anchor can still load a new document. Save and refresh after a development rebuild. Kofu leaves database schema, user authentication and authorization to the application."
       ]
+    ],
+    [
+      "How can you tell which generation is installed?",
+      "Run npm ls @codecomeup/kofu mambascript in the project folder and inspect the versions. An older project may use the unscoped kofujs package."
+    ],
+    [
+      "Install",
+      "Generator",
+      "Project",
+      "Build",
+      "Server"
+    ],
+    [
+      "Choose the scoped command for version 2.",
+      "Install dependencies inside the generated folder.",
+      "Compile the browser and server entries.",
+      "Start with the required runtime settings."
+    ]
+  ],
+  [
+    "/docs/events/",
+    "Events and reactivity",
+    "An event is a signal that something happened. Reactivity means the interface can respond when the data it uses changes. Imagine a shopping bag with a count in both the header and the checkout page.",
+    [
+      [
+        "Start with one source of truth",
+        "Create a store for a single app instance. Its get method reads the current value. Its set method replaces the value. Read the count in present so Kofu knows the component depends on this store. In a server-rendered app create one store per request to avoid sharing one shopper’s data with another.",
+        "grab {createStore} from '@codecomeup/kofu/core'\n\nmakeBag = ->\n  count = createStore 0\n  add = -> count.set count.get() + 1\n  {count, add}\n\nbag = makeBag()\nbag.add()\npresent bag.count.get()",
+        "bag.mamba"
+      ],
+      [
+        "Watch an event become a render",
+        "A click calls an event handler. When the handler changes state, Kofu schedules a render. The next present reads the updated value. A single click on this counter adds one. The bound arrow keeps @ pointing at the counter when the browser calls the handler.",
+        "@Counter",
+        "Counter.mamba"
+      ],
+      [
+        "Choose who owns the value",
+        "A dropdown’s open state usually belongs to that dropdown. A count used by two distant components can belong to a store. A record with a title, validation and a save operation is a good fit for a model. Listen to a model with listenTo so the component can release the listener when it leaves the page."
+      ]
+    ],
+    [
+      "Add a second display of the bag count. How many count stores do you need?",
+      "One shared store. Read it inside both present methods and change it once. Try removing the second display and confirm the first still updates."
+    ],
+    [
+      "Store",
+      "Event",
+      "Write",
+      "Notify",
+      "Render"
+    ],
+    [
+      "A click calls the add function.",
+      "The store receives a new value.",
+      "The change reaches subscribers.",
+      "Readers show the latest count."
+    ]
+  ],
+  [
+    "/docs/rendering/",
+    "Server rendering",
+    "Server-side rendering (SSR) means the server sends HTML with the first useful content already inside. The browser can draw it before downloading the code for a button or a filter.",
+    [
+      [
+        "Read the first response",
+        "In the full-stack starter, open the page source and search for “Hello from Kofu.” Finding it in the document shows that the server already chose the route, waited for its loader and rendered the page. The Elements panel shows the current page, which can include changes made later by JavaScript."
+      ],
+      [
+        "Separate rendering from data access",
+        "The renderer turns a component and its props into markup. A route loader supplies the props first. This example renders a small receipt line without a browser. Text passed to a view tag is treated as text. Keep private data out of props intended for the browser.",
+        "grab {Komponent} from '@codecomeup/kofu/core'\ngrab {render} from '@codecomeup/kofu/core/render'\ngrab {p} from '@codecomeup/kofu/view'\n\nblueprint Receipt inheritsFrom Komponent\n  present: -> p @props.label\n\npresent render Receipt, {label: 'Paid'}",
+        "receipt.mamba"
+      ],
+      [
+        "Design for the first paint",
+        "If the route needs ten records, return just the fields visible on that page. Fetch independent data together when possible. Move work that needs a real window or a focused input to the browser lifecycle. A slow loader delays the first response."
+      ]
+    ],
+    [
+      "What still works with JavaScript disabled?",
+      "The server can send the first greeting and ordinary links still work. The interactive button needs the browser code. Reload with JavaScript enabled and click to compare."
+    ],
+    [
+      "First visit",
+      "Request",
+      "Loader",
+      "HTML",
+      "Paint"
+    ],
+    [
+      "The visitor opens a URL.",
+      "The matching loader resolves the page data.",
+      "Kofu renders the component to markup.",
+      "The browser displays the initial page."
+    ]
+  ],
+  [
+    "/docs/hydration/",
+    "Hydration",
+    "Hydration connects browser behavior to HTML that already exists. Imagine receiving a calculator with all the right digits on its display. The next job is connecting the buttons without clearing the display.",
+    [
+      [
+        "Use the same starting data",
+        "The server sends the page and a snapshot of public route data. The client reads the snapshot and starts the same route. A valid matching snapshot avoids repeating the first loader call. A missing or invalid one requires another read.",
+        "grab {hydrate} from '@codecomeup/kofu/core'\ngrab {routes} from './app/routes'\ngrab './app/style.css'\n\nhydrate {routes}",
+        "client.mamba"
+      ],
+      [
+        "Keep the first render predictable",
+        "Random numbers, local clocks and browser-only storage can produce different text on the two sides. Pass an initial value from the loader. Apply a personal preference after the page has mounted. Stable keys let the framework recognize rows when they move."
+      ],
+      [
+        "Check what the browser did",
+        "Open Network in your browser’s developer tools and refresh. Look for the document and browser bundle. Check whether a second fetch repeated a loader. Then click the greeting button. The action should produce a new request without a second document load."
+      ]
+    ],
+    [
+      "Why might a clock show two times during startup?",
+      "The server and browser sampled different instants. Serialize the initial instant and use it for the first render. Start the ticking clock after mount and stop it on unmount."
+    ],
+    [
+      "Handoff",
+      "Markup",
+      "Snapshot",
+      "Hydrate",
+      "Click"
+    ],
+    [
+      "The browser already has real elements.",
+      "The client reads the public data used for rendering.",
+      "Kofu attaches behavior to the matching tree.",
+      "The first interaction updates the page in place."
+    ]
+  ],
+  [
+    "/docs/database/",
+    "Database integration",
+    "A database keeps records after the server restarts. Kofu can call your database through a server action. The Todo application uses MongoDB. Its browser receives task records and never needs a database connection string.",
+    [
+      [
+        "Divide the responsibilities",
+        "A server-only module connects to MongoDB and supplies a repository, an object that knows how to read and write tasks. The request context gives the action access to that repository and the current viewer. The action validates input and decides which operation is allowed."
+      ],
+      [
+        "Give each viewer their own list",
+        "The list action takes the viewer from trusted server context. A caller cannot select a different owner by changing a browser field. Your application is responsible for establishing that identity and checking permissions.",
+        "grab {serverFn} from '@codecomeup/kofu/server'\n\nlistTodos = serverFn (input, ctx) ->\n  ctx.todos.list ctx.viewerId\n\nshare {listTodos}",
+        "api/todos.server.mamba"
+      ],
+      [
+        "Make a write conditional",
+        "Imagine two tabs both editing revision 4. Match the task ID, viewer and expected revision in one database operation. The first save advances the revision to 5. The second can no longer match revision 4. This server-only example assumes the action already validated the ID, revision and Boolean value.",
+        "complete = (rows, owner, item) ->\n  match = {_id: item.id, owner, revision: item.revision}\n  update = {$set: {done: item.done}, $inc: {revision: 1}}\n  rows.findOneAndUpdate match, update, {returnDocument: 'after'}",
+        "database/complete.mamba"
+      ],
+      [
+        "Handle an older draft",
+        "When the update returns no record, the action can report a conflict. Reload the current list, retain the unsaved draft and offer a choice. A blind retry could erase the other tab’s edit. For a REST backend, keep the same checks in that backend and adapt the model’s sync method."
+      ]
+    ],
+    [
+      "A task changed from revision 4 to 5. Can a revision 4 update still match?",
+      "No. The database checks all three fields together. Reload the item and ask the user to reconcile the draft. Try a second test with the wrong owner."
+    ],
+    [
+      "Save",
+      "Task ID",
+      "Owner",
+      "Revision",
+      "Update"
+    ],
+    [
+      "Identify the record to update.",
+      "Restrict the operation to the current viewer.",
+      "Require the original revision to still match.",
+      "Write and increment together, or report a conflict."
+    ]
+  ],
+  [
+    "/docs/internals/",
+    "Framework internals",
+    "A web page is a tree. The browser exposes that tree through the Document Object Model (DOM). Kofu keeps a description of the page in memory so it can decide which real nodes need to change.",
+    [
+      [
+        "Describe the next frame",
+        "A view tag returns a description of an element, including its tag, properties and children. A komponent call describes a child instance. During present the runtime also tracks which stores were read. Updating a store can then schedule work for its readers."
+      ],
+      [
+        "Match children by identity",
+        "Suppose a list contains tasks A, B and C. You focus the input in B, then move C to the front. Kofu looks up sibling keys before patching the DOM. A stable key identifies B even at its new position. An array index identifies a position and can attach a draft to the wrong task after a move."
+      ],
+      [
+        "Commit the change",
+        "The renderer can reuse an unchanged keyed description. It still checks live controls and listeners. A DOM patch applies the differences. Removed component instances release listeners and run cleanup. If rendering throws, tracking and staged changes need to be restored before the next render."
+      ],
+      [
+        "Follow the source",
+        "Start in core/src/Root.mamba for update scheduling. Tree.mamba handles instance identity and sibling reconciliation. Dom.mamba handles elements and controls. In the server package, entries.mamba builds separate dependency graphs and build.mamba replaces server action calls in browser code with client requests."
+      ]
+    ],
+    [
+      "Move the last row to the front. Which key keeps a draft with its task?",
+      "A stable task ID. Test it by entering a partial title and moving the row. Index keys could associate that title with a different record."
+    ],
+    [
+      "Patch",
+      "Read",
+      "Describe",
+      "Match",
+      "Commit"
+    ],
+    [
+      "Track the stores read by the view.",
+      "Produce the next description of its children.",
+      "Find previous siblings by their keys.",
+      "Apply the changes and release removed instances."
+    ]
+  ],
+  [
+    "/docs/frameworks/",
+    "How frameworks work",
+    "A website starts with a document. The browser turns its HTML into a tree of objects called the DOM. A framework helps your code keep that tree in step with changing data. Follow one click that adds a book to a bag. An empty bag should now show one book.",
+    [
+      [
+        "React · render and commit",
+        "A state setter queues an update. React calls the affected components to compute their next descriptions. A render can be repeated or discarded, so leave external work out of that calculation. During the commit, React applies the needed DOM changes. A new description of the bag can result in just the count text changing.",
+        null,
+        null,
+        "https://react.dev/learn/render-and-commit"
+      ],
+      [
+        "Preact · components and signals",
+        "Preact also turns components into a virtual tree and compares the next description with the last one. You can use component state and hooks. With Preact Signals, a read can instead establish a subscription. Passing a signal directly as text lets Preact update that binding without calling the whole component again.",
+        null,
+        null,
+        "https://preactjs.com/guide/v10/components/"
+      ],
+      [
+        "Vue · reactive dependencies",
+        "Vue compiles a template into a render function. Reading a reactive count while rendering connects the component to that count. A later write schedules an update. Compiler hints can tell the runtime which parts of the virtual tree are dynamic so it can concentrate on the number.",
+        null,
+        null,
+        "https://vuejs.org/guide/extras/rendering-mechanism.html"
+      ],
+      [
+        "Angular · bindings and signals",
+        "Angular compiles component templates into instructions. A binding connects an expression to a property or text node. When the template reads a count signal, Angular tracks that dependency. Updating the signal marks the relevant view for checking. Its bindings update the display.",
+        null,
+        null,
+        "https://angular.dev/guide/signals"
+      ],
+      [
+        "Svelte · compiled updates",
+        "A Svelte component describes markup and reactive state in a source file. Its compiler produces JavaScript for creating and updating DOM nodes. With $state, the runtime tracks the state read by a reactive expression. The count binding can update without diffing a new general-purpose virtual tree.",
+        null,
+        null,
+        "https://svelte.dev/docs/svelte/$state"
+      ],
+      [
+        "Kofu · present and patch",
+        "A MambaScript blueprint can extend Komponent. An event handler calls @setState or changes a store read during present. Kofu schedules work, builds the next view description and uses keyed reconciliation and DOM patches to retain stable elements. Inspect the live counter on the Examples page to follow the same process."
+      ],
+      [
+        "Where the first page comes from",
+        "A component system answers how the count changes. An application framework also helps decide which route owns it, where its data loads and how much code reaches the browser. The following examples describe common configurations. A single application can combine strategies."
+      ],
+      [
+        "Next.js · server and client components",
+        "In the App Router, a server component can fetch the book catalogue and pass serializable data to a client component. The server can send initial HTML and a React Server Component payload. The browser reconciles the tree and hydrates interactive client components such as the bag button. Server component code stays out of that client bundle.",
+        null,
+        null,
+        "https://nextjs.org/docs/app/getting-started/server-and-client-components"
+      ],
+      [
+        "Nuxt · universal Vue rendering",
+        "Nuxt can render Vue on the server, include fetched data in a payload, then hydrate the app in the browser. A later navigation can fetch the new page’s data without replacing the document. Route rules also let a team pre-render a catalogue and give a frequently changing account page different behavior.",
+        null,
+        null,
+        "https://nuxt.com/docs/4.x/guide/concepts/rendering"
+      ],
+      [
+        "React Router and Astro · choose what runs",
+        "React Router framework mode supports client rendering, server rendering and pre-rendering routes. A loader can provide route data before the page renders. Astro can send a static product description with an isolated interactive bag widget. A client directive determines when that island loads and hydrates.",
+        null,
+        null,
+        "https://reactrouter.com/start/framework/rendering",
+        "https://docs.astro.build/en/concepts/islands/"
+      ],
+      [
+        "Kofu · trace both halves",
+        "The server matches a route, waits for its loader and returns HTML with public data. The browser reconnects the view with hydrate. A later server action travels as a request to a named function. View identity stays in the browser and authorization stays on the server. Try describing the same bag feature with the button disabled until a save finishes."
+      ]
+    ],
+    [
+      "Which decisions must you make before choosing a framework for the bag?",
+      "Decide where the first count comes from, who owns it, which interactions require JavaScript and where a write is authorized. Draw the same flow once with server HTML and once with an empty client shell."
+    ],
+    [
+      "Bag count",
+      "Click",
+      "State",
+      "View",
+      "DOM"
+    ],
+    [
+      "A visitor adds one book.",
+      "An event handler updates the bag count.",
+      "The framework identifies the affected display.",
+      "The count changes from zero to one."
     ]
   ]
 ]

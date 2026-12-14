@@ -1,6 +1,8 @@
-# Kofu workspace
+# Contribute to Kofu 2.0.2
 
-This private workspace contains the MambaScript implementation of Kofu and the [full Todo application](core/tests/fixtures/todos). The app uses MongoDB, Express, server functions, server rendering and browser hydration. Its own [package scripts](core/tests/fixtures/todos/package.json) exercise the local CLI.
+Building an application? Start with the [public quickstart](QUICKSTART.md). Use `npx @codecomeup/create-kofu-app@2.0.2 hello --template fullstack` in a fresh directory. The generated app depends on `@codecomeup/kofu@2.0.2`. Its imports use public paths such as `@codecomeup/kofu/core`.
+
+This contributor workspace uses private `@kofu/` aliases to link the framework modules during development. It contains the MambaScript implementation of Kofu and the [full Todo application](core/tests/fixtures/todos). The app uses MongoDB, Express, server functions, server rendering and browser hydration. Its own [package scripts](core/tests/fixtures/todos/package.json) exercise the local CLI.
 
 ## Install and build
 
@@ -20,7 +22,7 @@ From the same directory, `npm run verify` also exercises the full Todo applicati
 
 Use `npm run test:parity` in `packages` to compare strict CommonJS and ESM output from both parsers. By default this uses the installed compiler. To test a candidate, set `KOFU_COMPILER` to the absolute path of its trusted local package root. This selects the compiler for the comparison only. The packaged application tests still exercise the installed version.
 
-## Preview Kofu 2
+## Preview the documentation and local packages
 
 Run these commands from the repository root after installing the workspace dependencies. The build requires zip. The tests also use unzip, Playwright Chromium and a disposable MongoDB instance.
 
@@ -29,7 +31,7 @@ npm --prefix packages run launch:build
 npm --prefix packages/docs start
 ```
 
-Open the printed address for the [Kofu docs](docs), live MambaScript examples and the API guide. The [two-package preview](ALPHA.md) stays local. The static site is in `packages/docs/dist/site`. Run `npm --prefix packages run test:alpha` with `TEST_MONGO_URI` set to exercise the local ZIP. See the [compatibility checks](COMPATIBILITY.md).
+Open the printed address for the [Kofu docs](docs), live MambaScript examples and the API guide. The [two-package preview](ALPHA.md) uses separate, private test archives. Registry builds use [the public package names](API.md#public-imports). The static site is in `packages/docs/dist/site`. Run `npm --prefix packages run test:alpha` with `TEST_MONGO_URI` set to exercise the local ZIP. See the [compatibility checks](COMPATIBILITY.md).
 
 ## Production validation
 
@@ -39,7 +41,7 @@ Follow the [deployment rehearsal](DEPLOYMENT.md) to verify a production-only Tod
 
 Run `npm --prefix packages run benchmark` from the repository root after installing Chromium. See [measurement procedures and results](PERFORMANCE.md) and the [HTTP server defaults](API.md#serving-requests).
 
-## Try the separate workspace packages locally
+## Exercise the split packages locally
 
 See the [application API](API.md). After the workspace build, run these commands from the repository root to create a new project from local packages. Choose a new directory and keep the tarballs available for subsequent installs.
 

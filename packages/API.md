@@ -1,12 +1,20 @@
-## Build your first Kofu app
+# Kofu 2.0.2 application API
 
-Use Node 22.15 or newer. With the matching generator installed, run `create-kofu-app my-app --template basic` for a page with local state or `create-kofu-app my-app --template fullstack` for a loader and a server action. Choose a new directory. Run `npm install` there, set `PORT` in the environment, and run `npm run dev`. Open the address printed by the CLI. Change a MambaScript or CSS file and refresh after the rebuild.
+Use Node.js 22.15 or newer. To create a project in a new folder, follow the [quickstart](QUICKSTART.md). The command below starts a page that keeps its own state. Choose `--template fullstack` to try a page with a loader and a server action.
+
+```sh
+npx @codecomeup/create-kofu-app@2.0.2 my-app --template basic
+cd my-app
+npm install
+```
+
+Create a `.env` file in the new project with `PORT=3000` or choose another available local port. Run `npm run dev` and open the address printed by the CLI. Save a change in `app/Home.mamba`, wait for the rebuild and refresh to see the result.
 
 ## Define a page
 
 ```coffee
-grab {Komponent} from '@kofu/core'
-grab {main, h1, button} from '@kofu/view'
+grab {Komponent} from '@codecomeup/kofu/core'
+grab {main, h1, button} from '@codecomeup/kofu/view'
 
 blueprint Home inheritsFrom Komponent
   state: ->
@@ -25,14 +33,20 @@ Use one root element per component. A bound callback retains the component as it
 
 Give repeated elements stable keys, as in `li {key: row.id}, span(row.title)`. When you change a selection or reorder a list, Kofu still runs the parent’s `present` method. It reuses the last virtual node for each unchanged keyed HTML row with simple attributes and plain text or unkeyed elements inside. A changed label or class rebuilds that row. Components, event handlers, live form controls and insertion hooks still go through the normal update cycle. Keys need to be unique among siblings. The number `1` and the string `'1'` identify different rows.
 
-| Package | Application API |
+## Public imports
+
+Install `@codecomeup/kofu@2.0.2` once. Each path below selects a part of that package. The generator is a separate tool for creating new projects.
+
+| Import path or command | Application API |
 | --- | --- |
-| @kofu/core | Extend `Komponent`. Use `setState` for UI changes, `Events` for subscriptions, `Model` for validated records and `Collection` for keyed membership. `mount` creates a browser root. `hydrate {routes}` attaches to server HTML. |
-| @kofu/view | Compose tags and child components with synchronous blocks. Use event attributes such as `onclick` and accessible attributes such as `aria-pressed`. |
-| @kofu/router | `route '/', Home, loader: loadHome` defines a page. Omit the loader for a page without server data. `matcher routes` returns a pathname lookup function. |
-| @kofu/server | Wrap public actions with `serverFn`. `serve {routes, context}` mounts the page and action middleware in Express. `anonymousViewer request` returns an opaque browser identity inside context. |
-| @kofu/cli | Run `kofu dev` or `kofu build` in the directory containing `main.mamba` and `client.mamba`. |
-| create-kofu-app | Creates a new application without installing packages or modifying existing directories. |
+| `@codecomeup/kofu/core` | Extend `Komponent`. Use `setState` for UI changes, `Events` for subscriptions, `Model` for validated records and `Collection` for keyed membership. `mount` creates a browser root. `hydrate {routes}` attaches to server HTML. |
+| `@codecomeup/kofu/view` | Compose tags and child components with synchronous blocks. Use event attributes such as `onclick` and accessible attributes such as `aria-pressed`. |
+| `@codecomeup/kofu/router` | `route '/', Home, loader: loadHome` defines a page. Omit the loader for a page without server data. `matcher routes` returns a pathname lookup function. |
+| `@codecomeup/kofu/server` | Wrap public actions with `serverFn`. `serve {routes, context}` mounts the page and action middleware in Express. `anonymousViewer request` returns an opaque browser identity inside context. |
+| `@codecomeup/kofu/core/render` | Turn a component and its props into HTML with `render` on the server. |
+| `@codecomeup/kofu/server/build` | Use `buildApp` or `actionPlugin` in a custom build. Keep both out of browser code. |
+| `kofu` command | The framework includes this CLI. In your generated project, `npm run dev` and `npm run build` invoke it next to `main.mamba` and `client.mamba`. |
+| `npx @codecomeup/create-kofu-app@2.0.2` | Create a new application. Choose an unused folder and run `npm install` inside it. |
 
 ## Update one component
 
@@ -41,8 +55,8 @@ A component’s `setState` and `rePresent()` schedule that component. A store ch
 A parent that presents again normally refreshes its children. If you know which props affect a child, define `shouldPresent` on that child. Return `no` when the previous view and event handlers can be reused. For example, changing a selection only changes the appearance of the old and new selections.
 
 ```coffee
-grab {Komponent} from '@kofu/core'
-grab {li} from '@kofu/view'
+grab {Komponent} from '@codecomeup/kofu/core'
+grab {li} from '@codecomeup/kofu/view'
 
 blueprint MenuItem inheritsFrom Komponent
   shouldPresent: (next) ->
@@ -60,7 +74,7 @@ The hook receives incoming props while `@props` still holds the previous ones. A
 Place named server functions in top-level `api/*.server.mamba` modules. Each named export is callable from the browser. Keep helpers private. For example, in `api/greeting.server.mamba` write the following.
 
 ```coffee
-grab {serverFn} from '@kofu/server'
+grab {serverFn} from '@codecomeup/kofu/server'
 
 greet = serverFn (input) ->
   if input is 'again' then 'Hello again.' otherwise 'Hello from Kofu.'
@@ -112,7 +126,7 @@ Supply a `ready` callback to `serve` to enable two read-only endpoints. A GET to
 
 The callback receives an AbortSignal. Set `readyTimeoutMs` between 1 and 30000 milliseconds to change the one-second default. Concurrent callers share one check. If a timed-out check ignores cancellation, the probe stays unavailable until the check settles. Bound dependency operations in the adapter too. Install these routes behind your internal health monitor. See the [Todo example](core/tests/fixtures/todos/server.mamba) and [deployment rehearsal](DEPLOYMENT.md).
 
-This alpha supports nested routes and synchronous rendering. Development rebuilds restart the server. Refresh the browser to see changes. Low-level renderer, compiler adapter and action registry interfaces can change between alpha versions.
+Kofu supports nested routes. Resolve data in loaders before rendering, then describe the view synchronously. Use the documented imports when writing applications. The low-level renderer, compiler adapter and action registry are implementation details.
 
 ## Routing and shared state
 

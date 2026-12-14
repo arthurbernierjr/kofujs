@@ -1,6 +1,6 @@
-# Kofu 2 compatibility and release criteria
+# Kofu 2.0.2 compatibility and verification
 
-Kofu 2 is a development build. The [MambaScript framework specification](https://mambascript.org/ecosystem/kofujs/) describes a target. Use the [workspace API](API.md) to see what applications can call today.
+The [quickstart](QUICKSTART.md) uses `@codecomeup/create-kofu-app@2.0.2` and `@codecomeup/kofu@2.0.2`. The [application API](API.md) lists the public imports. The earlier unscoped `kofujs` package uses a different API. When migrating, keep the old application running and verify one route at a time against the same backend behavior.
 
 ## What can replace React today?
 
@@ -42,7 +42,7 @@ The JWT exercise runs the printed server against isolated MongoDB. The spellbook
 
 ## 99 application checks
 
-The original 20 applications below and 79 [focused interaction labs](examples/projects/README.md#focused-interaction-labs) run in the alpha suite.
+The original 20 applications below and 79 [focused interaction labs](examples/projects/README.md#focused-interaction-labs) run in the project suite. Each project has a separate acceptance test. The [Todo app](core/tests/fixtures/todos) and [Goat Cafe client](examples/cafe) run separately.
 
 Goat Cafe, Todo, the docs and the starters are separate checks. Each numbered application must build from a fresh generator install and pass its own browser test. Use original implementations, fictional data and local adapters. The IDs correspond to the project list, not the recording order.
 
@@ -78,4 +78,4 @@ Install the workspace and Chromium as described in [the setup guide](README.md).
 - `npm --prefix packages run verify` runs automated behavior checks for the implemented examples.
 - `npm --prefix packages/server run test:course` runs all nine lessons with the archive from `npm --prefix packages run launch:build`. Append `-- 4.12` to run one lesson.
 - `npm --prefix packages run readiness` checks project coverage and runs the required course proofs. It fails on missing work or reintroduced React dependencies.
-- `npm --prefix packages run release:check` requires both and enforces the core size and hydration budgets. No command publishes packages. A passing run still requires review of the evidence, performance results, remaining compatibility limits, naming and registry permissions.
+- `npm --prefix packages run release:check` requires both and enforces the core size and hydration budgets. No command publishes packages. Inspect the recorded behavior and benchmark results alongside the compatibility limits above. The private workspace preview uses local package aliases. Verify registry installs separately in a fresh project with `npm ls @codecomeup/kofu mambascript` and `npm run build`.

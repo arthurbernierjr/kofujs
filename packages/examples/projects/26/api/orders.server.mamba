@@ -1,7 +1,7 @@
 # Kofu · orders.server.mamba
 # Support the Offline store project through its orders.server module.
 
-grab {serverFn, problem} from 'kofujs/server'
+grab {serverFn, problem} from '@codecomeup/kofu/server'
 available = 1
 receipts = make Map()
 # Callback · serverFn

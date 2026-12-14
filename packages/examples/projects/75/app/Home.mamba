@@ -2,7 +2,7 @@
 # Render the Music queue project. The route provides props to Home and Kofu binds the same view in the
 # browser.
 
-grab {main, aside, section, div, p, h1, h2, button} from 'kofujs/view'
+grab {main, aside, section, div, p, h1, h2, button} from '@codecomeup/kofu/view'
 grab {Studio} from './studio'
 
 tracks = [

@@ -1,6 +1,6 @@
 {
   "name": "@kofu/view",
-  "version": "2.0.2-candidate-1",
+  "version": "2.0.2",
   "private": true,
   "exports": {
     ".": "./dist/index.js",

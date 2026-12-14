@@ -137,3 +137,28 @@ h2{font-size:27px;margin:40px 0 14px}
 .primary{--icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.9%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M3%2012h17m-7-7%207%207-7%207%22%2F%3E%3C%2Fsvg%3E")}
 .badge{--icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.9%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22m9%205%207%207-7%207%22%2F%3E%3C%2Fsvg%3E")}
 .git{--icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.9%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20fill%3D%22black%22%20stroke%3D%22none%22%20d%3D%22M12%20.5a11.8%2011.8%200%200%200-3.7%2023c.6.1.8-.3.8-.6v-2c-3.4.7-4-1.5-4-1.5-.6-1.4-1.4-1.8-1.4-1.8-1.1-.7.1-.7.1-.7%201.2.1%201.9%201.2%201.9%201.2%201.1%201.8%202.8%201.3%203.5%201%20.1-.7.4-1.2.8-1.5-2.7-.3-5.5-1.3-5.5-6a5%205%200%200%201%201.3-3.3c-.1-.3-.5-1.6.2-3.3%200%200%201-.3%203.3%201.2a12%2012%200%200%201%206%200C17.5%204.7%2018.5%205%2018.5%205c.7%201.7.3%203%20.2%203.3a5%205%200%200%201%201.3%203.3c0%204.7-2.8%205.7-5.5%206%20.5.4.8%201.1.8%202.2v3.1c0%20.3.2.7.8.6A11.8%2011.8%200%200%200%2012%20.5Z%22%2F%3E%3C%2Fsvg%3E")}
+
+/* Illustrated reading path. Each station remains a native button. */
+.side{max-height:calc(100vh - 60px);overflow:auto;scrollbar-width:thin}
+.side a{padding:7px 10px}
+.illustration{display:block;border-radius:18px;overflow:hidden;margin:30px 0 0;background:#0d0c0b}
+.illustration img{display:block;width:100%;height:auto}
+.pathway,.practice{background:radial-gradient(ellipse at right top,var(--tint),transparent 68%),var(--wash);border:1px solid var(--line);border-radius:17px;padding:clamp(14px,3vw,27px);margin:27px 0 36px}
+.pathhead,.stations{display:flex;justify-content:space-between;align-items:center}
+.pathhead,.practice>strong{font:600 12px/1.45 ui-monospace,monospace;color:var(--accent);text-transform:uppercase;letter-spacing:.1em}
+.pathhead span{font-weight:400;text-transform:none;color:var(--muted);letter-spacing:0}
+.stations{position:relative;gap:3%;margin:20px 0;background:linear-gradient(var(--accent),var(--accent)) center/95% 1px no-repeat}
+.stations button,.practice button{border:1px solid var(--line);border-radius:11px;color:var(--ink);padding:14px 8px;background:var(--paper);font:inherit;cursor:pointer}
+.stations button{flex:1;min-width:0;transition:background .18s ease-in-out}
+.stations span,.stations strong{display:block}
+.stations span{font:12px ui-monospace,monospace;margin-bottom:7px;opacity:.8}
+.stations strong{font-size:clamp(13px,1.3vw,16px);letter-spacing:0;overflow-wrap:anywhere}
+.stations button[aria-pressed=true],.practice button{background:var(--accent);color:var(--paper)}
+.stations button:hover,.practice button:hover{border-color:var(--accent)}
+.pathway p{min-height:3.4em}
+.practice button{margin:18px 0 0;padding:9px 16px;font-weight:620;font-size:15px}
+.practice p{margin-top:13px}
+.practice .solution{padding-top:16px;border-top:1px solid var(--line)}
+.official{display:inline-block;color:var(--accent);margin:10px 18px 0 0;text-decoration:underline;text-underline-offset:4px}
+.body h2{overflow-wrap:anywhere}
+@media(max-width:560px){.stations{display:grid;grid-template-columns:1fr 1fr;gap:9px;background:none}.stations button{padding:10px 6px}.pathhead{font-size:11px}.pathway p{min-height:5.1em}}

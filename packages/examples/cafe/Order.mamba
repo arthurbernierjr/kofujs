@@ -2,7 +2,7 @@
 # Goat Cafe uses this order module in the Kofu comparison with the reference client.
 # Entry points and helpers    money, date, message, detail, receipts
 
-grab {div, button, span, section, p} from 'kofujs/view'
+grab {div, button, span, section, p} from '@codecomeup/kofu/view'
 grab ticket from '../components/OrderDetail/OrderDetail.module.scss'
 grab line from '../components/LineItem/LineItem.module.scss'
 grab list from '../components/OrderList/OrderList.module.scss'

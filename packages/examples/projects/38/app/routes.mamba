@@ -1,7 +1,7 @@
 # Kofu · routes.mamba
 # Support the Cinema seats project through its routes module.
 
-grab {route} from 'kofujs/router'
+grab {route} from '@codecomeup/kofu/router'
 grab {seating} from '../api/cinema.server'
 grab {Home} from './Home'
 routes = [route '/', Home, {loader: seating}]

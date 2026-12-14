@@ -1,7 +1,7 @@
 # Kofu · Lab.mamba
 # Support common with the lab module.
 
-grab {main, section, div, h1, p, button} from 'kofujs/view'
+grab {main, section, div, h1, p, button} from '@codecomeup/kofu/view'
 grab {Studio} from './studio'
 
 # Blueprint · Lab

@@ -1,34 +1,33 @@
 # Kofu · Home.mamba
-# Starter Home module for the basic template. The generator copies this file into the new application.
+# This page counts clicks in the browser. Edit the number added in add,
+# save, refresh and predict what the first click will show.
 
 grab {Komponent} from '@kofu/core'
 grab {main, span, h1, p, button} from '@kofu/view'
 
 # Blueprint · Home
-# Starter Home module for the basic template. The generator copies this file into the new application.
-# Methods    state, add, present
-# Example    make Home
+# Keep the count with the page that displays it. Each instance starts fresh.
+# Example    Refreshing the page resets the count.
 blueprint Home inheritsFrom Komponent
   # Method · Home.state
-  # In Home, Home.state evaluates count: 0.
-  # Example    @state()
+  # Choose the starting value when Kofu creates the component.
+  # Example    Start at 10 and the first click takes the count to 11.
   state: ->
     count: 0
   # Method · Home.add
-  # Schedule the state change for Home add through Kofu so the component refreshes after the
-  # interaction.
-  # Example    @add()
+  # Update state so Kofu can refresh the button label. The bound arrow
+  # keeps @ pointing to this component when the button calls add.
+  # Example    Click twice from zero and the label shows two.
   add: => @setState count: @state.count + 1
 
   # Method · Home.present
-  # Describe the Home view for Kofu. Rendering collects its child nodes and reactive reads.
-  # In the body    button {onclick: @add}, "Count #{@state.count}"
-  # Example    @present()
+  # Describe the page from its current state. Leave changes to the click handler.
+  # Example    After one click, the label reflects the new count.
   present: ->
     # Callback · main
-    # Build the view around “KOFU” inside Home.present and keep its nested content in render order.
-    # In the body    button {onclick: @add}, "Count #{@state.count}"
-    # Example    main => …
+    # Group the heading and controls inside one main element. The button
+    # calls add only when activated.
+    # Example    Press Enter on the focused button to advance the count.
     main =>
       span 'KOFU'
       h1 'Hello, Kofu.'

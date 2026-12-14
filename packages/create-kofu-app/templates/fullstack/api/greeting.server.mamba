@@ -1,14 +1,13 @@
 # Kofu · greeting.server.mamba
-# Starter greeting.server module for the fullstack template. The generator copies this file into the
-# new application.
+# The route and the button both call this function. Edit the first reply
+# below to change what appears after a click, then refresh and try it.
 
 grab {serverFn} from '@kofu/server'
 
-# Callback · serverFn
-# Check input is 'again' then 'Hello again.' otherwise 'Hello from Kofu.' before continuing in
-# greeting.server.
-# Condition    if input is 'again' then 'Hello again.' otherwise 'Hello from Kofu.'
-# Example    greet = serverFn (input) -> …
+# Server function · greet
+# The route loader supplies the initial heading. A click sends a new input
+# from Home.ask. Only the reply travels back to the page.
+# Example    greet 'again' selects the first branch of the conditional.
 greet = serverFn (input) ->
   if input is 'again' then 'Hello again.' otherwise 'Hello from Kofu.'
 

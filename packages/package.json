@@ -1,9 +1,10 @@
 {
   "name": "kofu-workspace",
-  "version": "2.0.2-candidate-1",
+  "version": "2.0.2",
   "private": true,
   "packageManager": "pnpm@10.28.2",
   "scripts": {
+    "pack:registry": "npm --prefix server run pack:alpha -- --registry",
     "build": "npm --prefix core run build && npm --prefix server run build",
     "test": "npm run test:unit && npm run test:projects",
     "launch:build": "npm run build && npm --prefix server run pack:alpha && npm --prefix docs run build",

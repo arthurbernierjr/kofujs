@@ -2,9 +2,9 @@
 # Goat Cafe uses this client module in the Kofu comparison with the reference client.
 # Entry points and helpers    account, loadMenu, loadHistory, signedIn, guest
 
-grab {Komponent, hydrate, Link, Outlet, createStore} from 'kofujs/core'
-grab {route, redirect} from 'kofujs/router'
-grab {main, header, aside, div, h1, p, button, ul, li, span} from 'kofujs/view'
+grab {Komponent, hydrate, Link, Outlet, createStore} from '@codecomeup/kofu/core'
+grab {route, redirect} from '@codecomeup/kofu/router'
+grab {main, header, aside, div, h1, p, button, ul, li, span} from '@codecomeup/kofu/view'
 grab {getUser, logOut} from '../utilities/users-service'
 grab {getAll} from '../utilities/items-api'
 grab * as orders from '../utilities/orders-api'

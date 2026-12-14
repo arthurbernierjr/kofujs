@@ -3,8 +3,8 @@
 # browser.
 # Entry points and helpers    blank
 
-grab {Komponent} from 'kofujs/core'
-grab {main, h1, h2, div, p, span, button, section, komponent} from 'kofujs/view'
+grab {Komponent} from '@codecomeup/kofu/core'
+grab {main, h1, h2, div, p, span, button, section, komponent} from '@codecomeup/kofu/view'
 grab {score, questions} from './score'
 
 # Blueprint · Question

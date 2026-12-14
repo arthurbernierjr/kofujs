@@ -1,7 +1,7 @@
 # Kofu · routes.mamba
 # Support the Offline store project through its routes module.
 
-grab {route} from 'kofujs/router'
+grab {route} from '@codecomeup/kofu/router'
 grab {stock} from '../api/orders.server'
 grab {Home} from './Home'
 routes = [route '/', Home, {loader: stock}]

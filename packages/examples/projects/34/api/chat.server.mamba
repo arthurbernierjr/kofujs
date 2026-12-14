@@ -1,7 +1,7 @@
 # Kofu · chat.server.mamba
 # Support the Live chat project through its chat.server module.
 
-grab {serverFn, problem} from 'kofujs/server'
+grab {serverFn, problem} from '@codecomeup/kofu/server'
 grab {append} from '../shared/channel'
 grab {randomUUID} from 'node:crypto'
 names = make Map()

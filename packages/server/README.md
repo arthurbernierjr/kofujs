@@ -1,19 +1,19 @@
-# Kofu applications and server functions
+# Kofu 2.0.2 applications and server functions
 
-This private package builds both entry points, renders pages, serves assets, and transports server function calls. The app owns the routes, context and data store. The [todo API](../core/tests/fixtures/todos/api/todos.server.mamba) is the reference consumer.
+Application code imports `@codecomeup/kofu/server`. This workspace module builds the browser and server entry points, renders pages, serves assets and transports server function calls. The app owns the routes, context and data store. The [todo API](../core/tests/fixtures/todos/api/todos.server.mamba) is the reference consumer.
 
 See the [workspace guide](../README.md) to install the CLI and run the Todo application through its own npm scripts.
 
 ## Build and run the Todo application directly
 
-After installing the two packages as described under Verification, run these commands from the repository root. Before starting Node, supply `PORT`, `MONGO_URI` with a database name, `KOFU_ORIGIN` matching the exact browser origin and a persistent, randomly generated `KOFU_SESSION_KEY` through the runtime environment. The app listens on loopback.
+After installing the [workspace](#verification), run these commands from the repository root. Before starting Node, supply `PORT`, `MONGO_URI` with a database name, `KOFU_ORIGIN` matching the exact browser origin and a persistent, randomly generated `KOFU_SESSION_KEY` through the runtime environment. The app listens on loopback.
 
 ```sh
 npm --prefix packages/server run build:todo
 node packages/server/dist/todos/main.js
 ```
 
-[The build script](scripts/todo.mamba) calls `buildApp` from `@kofu/server/build` with the application root and output directory. The server bundle uses CommonJS and requires Express and MongoDB at runtime. The browser uses an ES module and the stylesheet imported by [client.mamba](../core/tests/fixtures/todos/client.mamba). The server exposes only the two client assets. Keep the output directory private, including the external source maps.
+[The build script](scripts/todo.mamba) calls `buildApp` with the application root and output directory. A custom build outside the workspace imports this function from `@codecomeup/kofu/server/build`. The server bundle uses CommonJS and requires Express and MongoDB at runtime. The browser uses an ES module and the stylesheet imported by [client.mamba](../core/tests/fixtures/todos/client.mamba). The server exposes only the two client assets. Keep the output directory private, including the external source maps.
 
 [The shared router](../router/src/route.mamba) matches exact page paths. The [Todo route](../core/tests/fixtures/todos/app/routes.mamba) associates `/` with TodoPage and listTodos. In the built application, `serve {routes, context}` resolves the viewer before calling the route loader with the trusted request context. The [page handler](src/serve.mamba) renders the result into the first HTML response. It also serializes the path and loader result as an inert JSON snapshot. **Return only public, JSON-compatible fields from the loader.** In the Todo app the public rows contain id, title, done and revision. Keep database documents, owner identifiers and credentials out of that result.
 
@@ -24,7 +24,7 @@ The browser entry calls `hydrate {routes}` to reuse the existing DOM and data. O
 ## Direct calls and browser calls
 
 ```coffee
-grab {serverFn} from '@kofu/server'
+grab {serverFn} from '@codecomeup/kofu/server'
 
 listTodos = serverFn (input, ctx) ->
   ctx.todos.list ctx.viewerId
@@ -37,8 +37,8 @@ In a server process, call `listTodos input, context` directly. In browser code, 
 For a custom host using the transport separately, register the actual named exports and pass the same manifest to the browser plugin.
 
 ```coffee
-grab {anonymousViewer, createManifest, serve} from '@kofu/server'
-grab {actionPlugin} from '@kofu/server/build'
+grab {anonymousViewer, createManifest, serve} from '@codecomeup/kofu/server'
+grab {actionPlugin} from '@codecomeup/kofu/server/build'
 
 file = require.resolve './api/todos.server.mamba'
 functions = require file
@@ -64,12 +64,11 @@ The host supplies its Express app, repository, canonical origin and secret. The 
 
 ## Verification
 
-From the Kofu repository root, use Node 22.15 or newer.
+Start in the Kofu repository root with Node.js 22.15 or newer and pnpm 10.28.2.
 
 ```sh
-npm ci --prefix packages/core --ignore-scripts
-npm ci --prefix packages/server --ignore-scripts
-npm test
+pnpm --dir packages install --frozen-lockfile --ignore-scripts
+npm --prefix packages run test:unit
 ```
 
 The default suite needs loopback access for the HTTP checks. For the additional integration suite, install the matching Playwright Chromium browser and set TEST_MONGO_URI to a dedicated disposable MongoDB service. The tests create uniquely named databases and drop only those databases in cleanup. The clean workspace test also needs pnpm 10.28.2 and POSIX process groups. The full application test requires permission to profile its temporary database while it counts queries for one reload.

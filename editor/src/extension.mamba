@@ -1,0 +1,69 @@
+# Kofu editor commands run locally. Read only the recipe catalog and file
+# names, so opening a project never executes its server or build scripts.
+grab vscode from 'vscode'
+grab recipes from '../snippets/kofu.json'
+
+# hints gives context at the point of use. Example    Hover over Outlet
+# in a layout to see where Kofu inserts the selected child page.
+hints =
+  Komponent: 'Define a reusable page or control. Return a view from present and initialize local data in state.'
+  setState: 'Pass the fields that changed. For example, @setState busy: yes updates this component and schedules its next view.'
+  komponent: 'Place a child component in a view. Use a stable key for each item in a list so local state follows the item.'
+  Model: 'Keep one record here. A validate method can explain why a proposed change is invalid before it reaches the UI.'
+  Collection: 'Group related models. Set model to your blueprint and use reset to replace a set of rows.'
+  createStore: 'Create shared reactive data. Initialize a new store for each server request to isolate users.'
+  derived: 'Compute a value from stores. For a cart total, derive quantity times price instead of maintaining another counter.'
+  batch: 'Group related writes so subscribers see the completed change. Use this when resetting a form.'
+  route: 'Connect a URL to a component. Name the route to navigate without building a URL by hand.'
+  loader: 'Load data for the route before presenting the page. The component receives the result in @props.data.'
+  Outlet: 'Render the matched child inside its parent layout. Pass @props to preserve the current route.'
+  hydrate: 'Connect existing server HTML to the client. Keep the first view and its data consistent on both sides.'
+  serverFn: 'Declare actions in a .server.mamba module. Validate input and check the viewer before reading or changing private data.'
+  problem: 'Use panic problem 400 with a public explanation the caller can act on. Keep internal error details on the server.'
+
+# explain returns a short hint only for known words.
+# Example    Hover on serverFn to review the server-side checks.
+explain = (doc, point) ->
+  span = doc.getWordRangeAtPosition point
+  return unless span exists
+  word = doc.getText span
+  return unless Object.hasOwn hints, word
+  make vscode.Hover hints[word], span
+
+# insert chooses a complete example. Example    Search for kftoggle
+# and press Tab to move through the component name and label fields.
+insert = ->
+  editor = vscode.window.activeTextEditor
+  unless editor exists and editor.document.languageId is 'mamba'
+    return vscode.window.showInformationMessage 'Open a .mamba or .kofu file first.'
+  choices = []
+  forEvery own name, recipe of recipes
+    choices.push {label: recipe.prefix, description: name, detail: recipe.description, recipe}
+  choice = waitForIt vscode.window.showQuickPick choices, {matchOnDescription: yes, matchOnDetail: yes, placeHolder: 'Find a Kofu recipe by name or purpose'}
+  return unless choice exists and editor is vscode.window.activeTextEditor
+  snippet = make vscode.SnippetString choice.recipe.body.join '\n'
+  editor.insertSnippet snippet
+
+# openFile lists project files and their roles. Example    Search for
+# "server" to jump from a button to a .server.mamba handler.
+openFile = ->
+  files = waitForIt vscode.workspace.findFiles '**/*.{mamba,kofu}', '**/{node_modules,dist,.git,coverage}/**', 2000
+  unless files.length
+    return vscode.window.showInformationMessage 'Open a Kofu project folder to browse its source files.'
+  entries = []
+  forEvery uri in files
+    label = vscode.workspace.asRelativePath uri
+    description = if label.endsWith('.server.mamba') then 'Server action' otherwise 'Source'
+    entries.push {label, description, uri}
+  selected = waitForIt vscode.window.showQuickPick entries, {matchOnDescription: yes, placeHolder: 'Open a route, action, component or entry file'}
+  vscode.window.showTextDocument selected.uri if selected exists
+
+# activate registers commands and hover help. Disposing the extension
+# also removes these providers. Example    Kofu: Insert Recipe.
+activate = (context) ->
+  context.subscriptions.push vscode.commands.registerCommand 'kofu.insert', insert
+  context.subscriptions.push vscode.commands.registerCommand 'kofu.open', openFile
+  context.subscriptions.push vscode.languages.registerHoverProvider 'mamba', {provideHover: explain}
+  return
+
+share {activate}

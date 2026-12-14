@@ -1,6 +1,7 @@
 # Kofu · client.mamba
-# Starter client module for the common template. The generator copies this file into the new
-# application.
+# Start the browser half of the app. Hydration connects the button to
+# its handler while reusing matching HTML from the server. The CSS
+# import lets the build include the page styles.
 
 grab {hydrate} from '@kofu/core'
 grab {routes} from './app/routes'

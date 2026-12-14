@@ -2,8 +2,8 @@
 # Support common with the studio module.
 # Entry points and helpers    toggle, cents, money, download
 
-grab {Komponent} from 'kofujs/core'
-grab {header, span, div, label, input, textarea, button, p} from 'kofujs/view'
+grab {Komponent} from '@codecomeup/kofu/core'
+grab {header, span, div, label, input, textarea, button, p} from '@codecomeup/kofu/view'
 
 # Function · toggle
 # Return a list with the item added or removed according to its current membership.

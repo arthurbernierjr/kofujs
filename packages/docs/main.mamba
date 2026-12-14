@@ -1,5 +1,6 @@
 # Kofu · main.mamba
-# Build the Kofu documentation main module for the preview site.
+# Render each guide to static HTML. The same page index and sample text
+# reach the browser so interactive controls can hydrate without a second fetch.
 # Entry points and helpers    read, escapeText, publishPage, build, preview
 
 grab {rmSync, mkdirSync, copyFileSync, readFileSync, writeFileSync} from 'node:fs'
@@ -10,17 +11,18 @@ grab {pages, Docs} from './app/Site'
 
 output = path.join __dirname, 'site'
 # Function · read
-# Read the file synchronously so main checks the stored contents before the fixture is removed.
-# Example    read("app/#{widget}.mamba").trim().replaceAll '@kofu/', 'kofujs/'
+# Use the tested widget itself as the copyable example. A missing source
+# file should stop the build before a blank sample can reach a reader.
+# Example    read("app/#{widget}.mamba").trim().replaceAll '@kofu/', '@codecomeup/kofu/'
 read = (file) -> readFileSync file, 'utf8'
 # Function · escapeText
-# Escape text.
+# Encode attribute and title text before inserting it into the HTML shell.
 # Example    escapeText title
 escapeText = (text) -> text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;')
 
 # Function · publishPage
 # Render the selected documentation page and write its static output for hosting.
-# In the body    writeFileSync path.join(folder, 'index.html'), html
+# Encode angle brackets in embedded JSON so source samples cannot end the data script.
 # Example    publishPage page, index, snippets
 publishPage = (item, index, snippets) ->
   [url, heading, summary] = item
@@ -45,25 +47,26 @@ publishPage = (item, index, snippets) ->
 
 # Function · build
 # Assemble the documentation pages and browser assets into a deployable site.
-# In the body    present "Exported #{pages.length} pages to dist/site."
+# A clean export removes stale pages. Translate internal imports in the displayed
+# examples to the name that a reader can install from npm.
 # Example    build()
 build = ->
   rmSync output, {force: yes, recursive: yes}
   mkdirSync output, {recursive: yes}
   # Function · copy
-  # In build, copy evaluates copyFileSync source, path.join(output, name).
+  # Copy only the selected public assets. The browser gets the font license alongside the font.
   # Example    copy "assets/#{file}", file
   copy = (source, name) -> copyFileSync source, path.join(output, name)
-  copy "assets/#{file}", file forEvery file in ['k.svg', 'stack.svg']
+  copy "assets/#{file}", file forEvery file in ['k.svg', 'stack.svg', 'hydration.svg', 'server-rendering.svg', 'framework-strategies.svg']
   copy "dist/public/#{file}", file forEvery file in ['client.css', 'client.js']
   font = 'node_modules/@fontsource-variable/dm-sans'
   copy "#{font}/files/dm-sans-latin-wght-normal.woff2", 'dm-sans.woff2'
   copy "#{font}/LICENSE", 'dm-sans-license.txt'
   snippets = {}
   forEvery widget in ['Counter', 'Toggle', 'List']
-    snippets[widget] = read("app/#{widget}.mamba").trim().replaceAll '@kofu/', 'kofujs/'
+    snippets[widget] = read("app/#{widget}.mamba").trim().replaceAll '@kofu/', '@codecomeup/kofu/'
   # Function · each
-  # In build, each evaluates publishPage page, index, snippets.
+  # Preserve the page index from the catalog so the client selects the same article.
   # Example    each page, index
   each = (page, index) -> publishPage page, index, snippets
   pages.forEach each
@@ -77,11 +80,11 @@ preview = ->
   app = express()
   app.use express.static output
   # Callback · app.use
-  # In preview, the callback evaluates res.status(404).send 'Page not found'.
+  # Report missing pages as errors so a broken link cannot pass a preview check.
   # Example    res.status(404).send 'Page not found'
   app.use (req, res) -> res.status(404).send 'Page not found'
   # Function · ready
-  # Work with local state in preview.
+  # Print the assigned address only once the web server is ready to accept a connection.
   # Example    ready()
   ready = -> present "http://localhost:#{server.address().port}/"
   server = app.listen Number(process.env.PORT or 0), '127.0.0.1', ready
