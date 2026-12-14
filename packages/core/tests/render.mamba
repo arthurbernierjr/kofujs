@@ -993,3 +993,30 @@ test 'inherited attributes leave a keyed row untouched', ->
   assert.equal root.record.node.children[0], original
   assert.equal original.elm.hasAttribute('title'), no
   root.unmount()
+
+# Test · Ordered deletion
+# A failed adjacent subtree must leave the staged removal invisible.
+# Retry with a typed key collision, then remove the last item as well.
+# Example    Removing numeric 1 leaves string '1' and its DOM node intact.
+test 'a single removal reuses the index only after a successful render', ->
+  host = container()
+  a = li {key: 1}, 'A'
+  b = li {key: '1'}, 'B'
+  c = li {key: 2}, 'C'
+  root = mount Fixture, host, {row: [ul(a, b, c), ul(c)]}
+  siblings = root.record.output.children.get('tag:ul:0').children
+  original = siblings.get('string:1')
+  root.update {row: [ul(b, c), ul(c, c)]}
+  assert.throws root.flush, /Duplicate sibling key/
+  assert.equal siblings.size, 3
+  assert.equal host.textContent, 'ABCC'
+  root.update {row: [ul(b, c), ul(c)]}
+  root.flush()
+  assert.equal root.record.output.children.get('tag:ul:0').children, siblings
+  assert.equal siblings.has('number:1'), no
+  assert.equal siblings.get('string:1'), original
+  root.update {row: [ul(b), ul(c)]}
+  root.flush()
+  assert.equal siblings.size, 1
+  assert.equal host.querySelector('li'), original.node.elm
+  root.unmount()

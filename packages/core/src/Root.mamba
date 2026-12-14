@@ -12,8 +12,8 @@ roots = make WeakMap()
 
 # Function · detach
 # Release renderer ownership and listeners even if the unmount hook fails.
-# Example    detach node, instance
-detach = (node, instance) ->
+# Example    detach instance
+detach = (instance) ->
   releaseKomponent instance
   attempt
     if instance.komponentWillUnmount
@@ -63,9 +63,8 @@ blueprint Root
   # Find the live component responsible for a particular DOM node so event code can inspect its owner.
   # Example    root.instanceFor buttonNode
   instanceFor: (element) ->
-    forEvery {instance, node} from @members
-      if node.elm is element
-        return instance
+    forEvery entry from @members when entry.node.elm is element
+      return entry.instance
     nothing
 
   # Method · Root.flush
@@ -104,9 +103,8 @@ blueprint Root
     # Updating one leaf can otherwise keep every sibling by reference.
     lastId = @nextId orElse 0
     if @members.length + tree.created.length isnt tree.members.length
-      live = make Set (entry.instance forEvery entry from tree.members)
-      forEvery {instance, node} from @members when not live.has instance
-        detach node, instance
+      live = make Set tree.members.map (entry) -> entry.instance
+      detach entry.instance forEvery entry from @members when not live.has entry.instance
     if @record
       anchor = @record.node
     otherwise if adopting and @host.firstElementChild
@@ -118,9 +116,10 @@ blueprint Root
     @dom.commit anchor, record.node
     # Commit only the replaced records and appended suffix. Failed builds
     # discard these patches with their speculative tree.
-    forEvery [siblings, changes] from tree.patches
-      forEvery [key, child] from changes
-        siblings.set key, child
+    forEvery patch from tree.patches
+      siblings = patch[0]
+      forEvery pair from patch[1]
+        if pair[1] then siblings.set pair[0], pair[1] otherwise siblings.delete pair[0]
     # Unsubscribe stale sources before installing listeners for new reads.
     forEvery [source, stop] from @subscriptions when not tree.sources.has source
       stop()
@@ -170,9 +169,9 @@ blueprint Root
     @cleanup?()
     @queued = no
     errors = []
-    forEvery {instance, node} from @members
+    forEvery entry from @members
       attempt
-        detach node, instance
+        detach entry.instance
       onFail error
         errors.push error
     @members = []

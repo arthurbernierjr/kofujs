@@ -22,18 +22,21 @@ slotFor = (item, index :: Int) :: String ->
   "#{typeof key}:#{key}"
 
 # Function · keyedPrefix
-# A sibling map can grow in place only when all old records still occupy
-# the same keyed positions. Text and unkeyed children use the general path.
-# Example    [1, 2] can be reused for [1, 2, 3] but not [2, 1].
+# Retain the ordered map for a prefix or a single deletion. The slot
+# returned for a deletion is staged until every sibling has rendered.
+# Example    [a,b,c] to [a,c] returns b's slot. A move rebuilds the map.
 keyedPrefix = (previous, items, nodes) ->
-  return no if previous.size > items.length
+  gap = previous.size - items.length
+  return no if gap > 1
   forEvery record from previous.values()
     item = items[nodes.length]
-    return no unless item.kind and record.key exists and record.key is item.key
-    # Temporarily store matched records in the destination array. Each
-    # position gets its final virtual node during the build below.
-    nodes.push record
-  yes
+    if item?.kind and record.key exists and record.key is item.key
+      nodes.push record
+    otherwise if gap is 1 and not removed
+      removed = record.slot
+    otherwise
+      return no
+  removed or yes
 
 # Function · readView
 # Create the read-tracking callback only for a component that will present.
@@ -193,7 +196,10 @@ blueprint Tree
       nodes[index] = record.node
 
     if reuse
-      # Defer all edits until the whole render succeeds, including later siblings.
+      # Only a verified subsequence may remove a slot from the shared map.
+      if reuse isnt yes
+        children or= make Map()
+        children.set reuse, nothing
       @patches.push [previous, children] if children
       children = previous
 

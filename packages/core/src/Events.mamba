@@ -1,27 +1,22 @@
 # Kofu · Events.mamba
 # Index subscriptions by emitter and owner so removing a listener releases both references.
-# Entry points and helpers    groupsFor, ownedBy, namesOf, detach, subscribe
+# Entry points and helpers    bucket, namesOf, detach, subscribe
 
 # A subscription is indexed by the emitter and by the listening owner.
 # Removing it from either side drops both references.
 listeners = make WeakMap()
 owned = make WeakMap()
 
-# Function · groupsFor
-# Allocate a per-source map lazily so unrelated event emitters never share their subscribers.
-# Example    groupsFor source
-groupsFor = (source) ->
-  unless listeners.has source
-    listeners.set source, make Map()
-  listeners.get source
-
-# Function · ownedBy
-# Track the bindings held by one owner so its teardown can detach subscriptions from multiple sources.
-# Example    ownedBy(owner).delete binding
-ownedBy = (owner) ->
-  unless owned.has owner
-    owned.set owner, make Set()
-  owned.get owner
+# Function · bucket
+# Read an event index once. On first use allocate the collection needed
+# by this key. Weak owner indexes and per-event groups both hold sets.
+# Example    bucket listeners, source, Map returns a map of event groups.
+bucket = (index, key, Type = Set) ->
+  value = index.get key
+  unless value
+    value = make Type()
+    index.set key, value
+  value
 
 # Function · namesOf
 # Split event names into individual subscriptions so a caller can register several names together.
@@ -36,14 +31,14 @@ namesOf = (names :: String) ->
 # Example    detach binding
 detach = (binding) ->
   {source, name, owner} = binding
-  groups = groupsFor source
+  groups = bucket listeners, source, Map
   group = groups.get name
   if group
     group.delete binding
     unless group.size
       groups.delete name
   if owner
-    ownedBy(owner).delete binding
+    bucket(owned, owner).delete binding
 
 # Function · subscribe
 # Register the callback for the requested events while keeping enough information to unsubscribe it
@@ -52,21 +47,19 @@ detach = (binding) ->
 subscribe = (source, names, callback, owner, once) ->
   unless typeof callback is 'function'
     panic make TypeError 'An event handler must be a function.'
-  groups = groupsFor source
+  groups = bucket listeners, source, Map
   # Function · add
   # Create the listener group on first use and retain the binding under this event name.
   # Example    group.add binding
   add = (name) ->
-    unless groups.has name
-      groups.set name, make Set()
-    group = groups.get name
+    group = bucket groups, name
     forEvery existing from group
       if existing.callback is callback and existing.owner is owner
         return
     binding = {source, name, callback, owner, once}
     group.add binding
     if owner
-      ownedBy(owner).add binding
+      bucket(owned, owner).add binding
   add name forEvery name from namesOf(names)
   return
 
@@ -93,8 +86,8 @@ blueprint Events
   # Remove matching subscriptions from the emitter and listener indexes.
   # Example    model.off 'change', refresh
   off: (names, callback) ->
-    groups = groupsFor @
-    selected = if names exists then namesOf names otherwise Array.from groups.keys()
+    groups = bucket listeners, @, Map
+    selected = if names exists then namesOf names otherwise groups.keys()
     forEvery name from selected
       group = groups.get name
       if group
@@ -105,7 +98,7 @@ blueprint Events
   # Deliver an event and its arguments to registered listeners.
   # Example    model.trigger 'change', model
   trigger: (name :: String, args...) ->
-    group = groupsFor(@).get name
+    group = bucket(listeners, @, Map).get name
     if group
       # Snapshot the audience so reentrant additions wait for the next event.
       forEvery binding from Array.from(group) when group.has binding
@@ -132,7 +125,7 @@ blueprint Events
   # Example    view.stopListening()
   stopListening: (source, names, callback) ->
     selected = if names exists then namesOf names otherwise nothing
-    forEvery binding from ownedBy(@)
+    forEvery binding from bucket(owned, @)
       keepGoing if source and binding.source isnt source
       keepGoing if selected and not selected.includes binding.name
       detach binding unless callback and binding.callback isnt callback
@@ -142,7 +135,7 @@ blueprint Events
   # Count active listeners without triggering any callbacks.
   # Example    @listenerCount name
   listenerCount: (name :: String) :: Int ->
-    group = groupsFor(@).get name
+    group = bucket(listeners, @, Map).get name
     if group then group.size otherwise 0
 
 share {Events}
