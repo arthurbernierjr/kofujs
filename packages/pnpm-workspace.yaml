@@ -16,3 +16,8 @@ overrides:
   'mambascript': '2.0.1'
   'express': '5.3.0'
   'mongodb': '7.9.1'
+  # Keep coverage file discovery on patched releases until test-exclude
+  # accepts these major versions. No application dependency uses this path.
+  'test-exclude@8.0.0>glob': '14.0.6'
+  'test-exclude@8.0.0>minimatch': '11.0.10'
+  'glob@14.0.6>minimatch': '11.0.10'
