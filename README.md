@@ -1,3 +1,7 @@
+> **Deprecated branch**
+>
+> Development has moved to [`codex/2.x`](https://github.com/arthurbernierjr/kofujs/tree/codex/2.x). Use that branch for new work and pull requests. This branch remains available for existing links and older versions.
+
 # Kofujs
 ![kofulogo](https://user-images.githubusercontent.com/38284764/74117680-78a4f980-4b86-11ea-9e8c-fc42cc1a676a.png)
 #### KofuJS a slightly opinionated and elegant JS framework
