@@ -1,0 +1,39 @@
+# Kofu · Home.mamba
+# Render the Building repairs project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+
+grab {Lab} from './Lab'
+
+# Blueprint · Home
+# Render the Building repairs project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+# Methods    initial, summary, change
+# Example    make Home
+blueprint Home inheritsFrom Lab
+  number: '88'
+  title: 'Building repairs'
+  controls: ['Advance hour', 'Close ticket']
+  storage: 'memory'
+  # Method · Home.initial
+  # Create fresh state for this instance so a later mount starts with its own initial values.
+  # Example    @initial()
+  initial: -> {time: 0, closed: -1}
+  # Method · Home.summary
+  # Check s.closed < 0 then "Open · " + s.time otherwise "Closed · " + s.closed before continuing in
+  # Home.
+  # Condition    if s.closed < 0 then "Open · " + s.time otherwise "Closed · " + s.closed
+  # Example    @summary s
+  summary: (s) -> if s.closed < 0 then "Open · " + s.time otherwise "Closed · " + s.closed
+
+  # Method · Home.change
+  # Advance the clock or close the current window according to the selected action.
+  # Example    @change s, action
+  change: (s, action :: String) ->
+    consider action
+      when 'Advance hour'
+        s.time++
+      when 'Close ticket'
+        if s.closed < 0 then s.closed = s.time
+    s
+
+share {Home}

@@ -1,4 +1,9 @@
+# Kofu · app.mamba
+# Kofu server tests for app.
+# Entry points and helpers    remember, sameBox, verifyReload, independent, filters, exercise
+
 grab {test} from 'node:test'
+grab {spawnSync} from 'node:child_process'
 grab {profile} from '../bench/report'
 grab assert from 'node:assert/strict'
 grab {withApp, inspect} from './artifacts'
@@ -9,17 +14,34 @@ grab {workflows} from './workflows'
 
 # Deferred module scripts run after the parser reaches the interactive state.
 # Capture the actual checkbox before any application script can replace it.
+# Function · remember
+# Deferred module scripts run after the parser reaches the interactive state. Capture the actual
+# checkbox before any application script can replace it.
+# In the body    document.addEventListener 'readystatechange', capture
+# Example    remember()
 remember = ->
+  # Function · capture
+  # Save the checkbox as soon as the document becomes interactive to observe hydration.
+  # In the body    window.originalState = document.getElementById('kofu-data')?.textContent
+  # Example    capture()
   capture = ->
     if document.readyState is 'interactive'
       window.originalBox = document.querySelector 'input[type=checkbox]'
       window.originalState = document.getElementById('kofu-data')?.textContent
   document.addEventListener 'readystatechange', capture
 
+# Function · sameBox
+# Compare the live checkbox with the saved reference to distinguish reuse from replacement.
+# In the body    box and window.originalBox is box and not document.getElementById('kofu-data')
+# Example    sameBox()
 sameBox = ->
   box = document.querySelector 'input[type=checkbox]'
   box and window.originalBox is box and not document.getElementById('kofu-data')
 
+# Function · verifyReload
+# Reload the browser after a mutation and compare the visible state with the saved result.
+# First step    waitForIt page.addInitScript remember
+# Example    verifyReload db, page, first
 verifyReload = (db, page, task) ->
   waitForIt page.addInitScript remember
   # Profile only the unique disposable test database during this navigation.
@@ -29,6 +51,9 @@ verifyReload = (db, page, task) ->
     assert.equal response.status(), 200
     assert.match response.headers()['cache-control'], /no-store/
     assert.ok waitForIt page.evaluate sameBox
+    # Function · snapshot
+    # Decode the serialized data into a record before verifyReload reads its fields.
+    # Example    snapshot()
     snapshot = -> JSON.parse window.originalState
     state = waitForIt page.evaluate snapshot
     expected = {id: task._id, done: no, revision: 1, title: task.title}
@@ -38,6 +63,10 @@ verifyReload = (db, page, task) ->
   queries = db.collection 'system.profile'
   assert.equal (waitForIt queries.countDocuments {'command.find': 'todos'}), 1
 
+# Function · independent
+# Use separate browser sessions to verify that one viewer's data stays isolated from the other.
+# In the body    waitForIt other.close()
+# Example    independent browser, page, origin
 independent = (browser, page, origin) ->
   other = waitForIt browser.newPage()
   waitForIt other.goto origin
@@ -48,6 +77,10 @@ independent = (browser, page, origin) ->
   waitForIt other.getByText('0 of 1 done').waitFor {timeout: 5000}
   first = waitForIt page.context().storageState()
   second = waitForIt other.context().storageState()
+  # Function · view
+  # Open a separate browser context with the supplied session and check which tasks are visible.
+  # In the body    waitForIt reader.close()
+  # Example    view first, 'Read a chapter', '1 of 1 done', '#Notes'
   view = (storageState, expected, count, absent) ->
     reader = waitForIt browser.newPage {javaScriptEnabled: no, storageState}
     attempt
@@ -63,7 +96,13 @@ independent = (browser, page, origin) ->
       assert.equal (waitForIt box.isChecked()), count is '1 of 1 done'
     regardless
       waitForIt reader.close()
+  # Function · mine
+  # In independent, mine evaluates view first, 'Read a chapter', '1 of 1 done', '#Notes'.
+  # Example    mine()
   mine = -> view first, 'Read a chapter', '1 of 1 done', '#Notes'
+  # Function · theirs
+  # In independent, theirs evaluates view second, title, '0 of 1 done', 'Read a chapter'.
+  # Example    theirs()
   theirs = -> view second, title, '0 of 1 done', 'Read a chapter'
   waitForIt Promise.all [mine(), theirs(), mine(), theirs()]
   waitForIt other.reload()
@@ -73,8 +112,19 @@ independent = (browser, page, origin) ->
   waitForIt other.close()
 
 # The fixture adds URL filters to the original Todo contract.
+# Function · filters
+# The fixture adds URL filters to the original Todo contract.
+# First step    saved = -> window.taskShell = document.querySelector 'main'
+# Example    filters page, origin
 filters = (page, origin) ->
+  # Function · saved
+  # In filters, saved evaluates window.taskShell = document.querySelector 'main'.
+  # Example    saved()
   saved = -> window.taskShell = document.querySelector 'main'
+  # Function · same
+  # Evaluate window.taskShell is document.querySelector 'main' as the selection condition used by
+  # filters.
+  # Example    same()
   same = -> window.taskShell is document.querySelector 'main'
   waitForIt page.evaluate saved
   waitForIt page.waitForURL "#{origin}/tasks/done"
@@ -89,6 +139,10 @@ filters = (page, origin) ->
   invalid = waitForIt page.request.get "#{origin}/tasks/other"
   assert.equal invalid.status(), 400
 
+# Function · exercise
+# Exercise Todo persistence and browser interactions against the running app and real collection.
+# First step    rows = db.collection 'todos'
+# Example    exercise browser, db, env, restart
 exercise = (browser, db, env, restart) ->
   rows = db.collection 'todos'
   origin = env.KOFU_ORIGIN
@@ -104,16 +158,32 @@ exercise = (browser, db, env, restart) ->
   page.setDefaultTimeout 5000
   calls = []
   errors = []
+  # Function · record
+  # Record the order of POST actions separately from page and asset requests.
+  # In the body    calls.push request.url().split('/').pop()
+  # Example    record request
   record = (request) ->
     if request.method() is 'POST'
       calls.push request.url().split('/').pop()
+  # Function · logError
+  # Retain the failure for the final assertion, even if it occurs before the browser finishes the workflow.
+  # Example    logError error
   logError = (error) -> errors.push error.message
   page.on 'request', record
   page.on 'pageerror', logError
+  # Function · see
+  # Wait for the expected text to appear after the action, allowing time for asynchronous rendering.
+  # Example    see '0 of 0 done'
   see = (text) -> page.getByText(text, {exact: yes}).waitFor()
+  # Function · click
+  # Activate the control by its accessible role and name so the test also checks how users find it.
+  # Example    click '+ Add'
   click = (name) -> page.getByRole('button', {name, exact: yes}).click()
   waitForIt page.goto "#{origin}/?from=tasks"
   waitForIt see '0 of 0 done'
+  # Function · width
+  # In exercise, width evaluates getComputedStyle(element).maxWidth.
+  # Example    width element
   width = (element) -> getComputedStyle(element).maxWidth
   assert.equal (waitForIt page.locator('main').evaluate width), '680px'
   assert.deepEqual calls, []
@@ -157,6 +227,10 @@ exercise = (browser, db, env, restart) ->
 
   if process.argv[2] is 'alpha'
     cookies = waitForIt page.context().cookies()
+    # Function · pair
+    # Supply the fixed value "#{item.name}=#{item.value}" to isolate the behavior of width from varying
+    # input.
+    # Example    pair item
     pair = (item) -> "#{item.name}=#{item.value}"
     waitForIt profile 'Todo', origin, cookies.map(pair).join('; ')
   waitForIt independent browser, page, origin
@@ -177,8 +251,16 @@ exercise = (browser, db, env, restart) ->
   assert.deepEqual calls.slice(4), ['session', 'todos.renameTodo', 'session', 'todos.removeTodo']
   assert.deepEqual errors, []
 
+# Function · verify
+# Start the target server and provide the browser test with a restartable process.
+# In the body    waitForIt stop child
+# Example    verify browser, db, env, outdir
 verify = (browser, db, env, cwd, script) ->
   child = waitForIt launch cwd, env, script
+  # Function · restart
+  # Stop the original process before relaunching the same application against its existing data.
+  # First step    waitForIt stop child
+  # Example    restart()
   restart = ->
     waitForIt stop child
     child = waitForIt launch cwd, env, script
@@ -188,29 +270,104 @@ verify = (browser, db, env, cwd, script) ->
   regardless
     waitForIt stop child
 
+# Function · startupChecks
+# Exercise the bundled entry point against the disposable database. A bad
+# setting must be named without echoing any supplied URI or secret.
+# Example    startupChecks outdir, env checks a missing origin and short key.
+startupChecks = (outdir, env) ->
+  cases = [
+    ['KOFU_SESSION_KEY', 'short', 'session secret']
+    ['KOFU_SESSION_KEY', '', 'session secret']
+    ['KOFU_ORIGIN', '', 'valid origin']
+    ['KOFU_ORIGIN', 'http://shop.example', 'HTTPS origin']
+    ['PORT', 'invalid', 'valid PORT']
+    ['MONGO_URI', '', 'Set MONGO_URI']
+  ]
+  forEvery [setting, value, advice] in cases
+    settings = Object.assign {}, env
+    settings[setting] = value
+    reply = spawnSync process.execPath, ['main.js'], {cwd:outdir, env:settings, encoding:'utf8', timeout:10000}
+    assert.equal reply.status, 1
+    assert.ok reply.stderr.includes setting
+    assert.ok reply.stderr.includes advice
+    forEvery privateValue in [settings.KOFU_SESSION_KEY, settings.MONGO_URI, settings.KOFU_ORIGIN] when privateValue
+      assert.ok not reply.stderr.includes privateValue
+
+# Function · run
+# Inspect both build graphs before running the browser and database verification.
+# In the body    withRuntime check
+# Example    run outdir, graphs
 run = (outdir, graphs) ->
   inspect outdir, graphs
-  check = (browser, db, env) -> verify browser, db, env, outdir
+  # Function · check
+  # In run, check evaluates verify browser, db, env, outdir.
+  # Example    check browser, db, env
+  check = (browser, db, env) ->
+    startupChecks outdir, env unless process.env.KOFU_TODO_DIR
+    verify browser, db, env, outdir
   withRuntime check
 
+# Function · acceptance
+# In app, acceptance evaluates withApp run.
+# Example    acceptance()
 acceptance = -> withApp run
+# Function · workspace
+# The workspace step in app coordinates verify, cleanWorkspace and withRuntime.
+# In the body    withRuntime check
+# Example    workspace()
 workspace = ->
+  # Function · check
+  # Exercise the production entry point in the selected directory with the shared test services.
+  # In the body    cleanWorkspace env, browser, production
+  # Example    check browser, db, env
   check = (browser, db, env) ->
+    # Function · production
+    # In check, production evaluates verify browser, db, env, cwd, 'start'.
+    # Example    production cwd
     production = (cwd) -> verify browser, db, env, cwd, 'start'
     cleanWorkspace env, browser, production
   withRuntime check
 
+# Function · packages
+# The packages step in app coordinates verify, release and withRuntime.
+# In the body    withRuntime check
+# Example    packages()
 packages = ->
+  # Function · check
+  # Verify the application from the supplied production directory with a fresh browser and test
+  # database.
+  # In the body    release browser, env, production, process.argv[2] is 'alpha'
+  # Example    check browser, db, env
   check = (browser, db, env) ->
+    # Function · production
+    # In check, production evaluates verify browser, db, env, cwd, 'start'.
+    # Example    production cwd
     production = (cwd) -> verify browser, db, env, cwd, 'start'
     release browser, env, production, process.argv[2] is 'alpha'
   withRuntime check
 
 if process.argv[2] is 'alpha'
+  # Test · Kofu alpha ZIP runs both starters, workshops and the full Todo app
+  # Register packages as the handler for “Kofu alpha ZIP runs both starters, workshops and the full
+  # Todo app” so the runner waits for its result and reports failures under this case.
+  # Example    mamba --strict tests/app.mamba
   test 'Kofu alpha ZIP runs both starters, workshops and the full Todo app', packages
 otherwise if process.argv[2] is 'release'
+  # Test · Packed CLI, starters, workshops and the full Todo application run outside the workspace
+  # Register packages as the handler for “Packed CLI, starters, workshops and the full Todo application
+  # run outside the workspace” so the runner waits for its result and reports failures under this case.
+  # Example    mamba --strict tests/app.mamba
   test 'Packed CLI, starters, workshops and the full Todo application run outside the workspace', packages
 otherwise if process.argv[2] is 'workspace'
+  # Test · Clean install runs the original Todo scripts and all production workflows
+  # Register workspace as the handler for “Clean install runs the original Todo scripts and all
+  # production workflows” so the runner waits for its result and reports failures under this case.
+  # Example    mamba --strict tests/app.mamba
   test 'Clean install runs the original Todo scripts and all production workflows', workspace
 otherwise
+  # Test · Full Todo SSR reads once, hydrates in place, persists one write and isolates viewers
+  # Register acceptance as the handler for “Full Todo SSR reads once, hydrates in place, persists one
+  # write and isolates viewers” so the runner waits for its result and reports failures under this
+  # case.
+  # Example    mamba --strict tests/app.mamba
   test 'Full Todo SSR reads once, hydrates in place, persists one write and isolates viewers', acceptance

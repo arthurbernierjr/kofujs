@@ -1,18 +1,43 @@
+# Kofu · Home.mamba
+# Render the Portfolio builder project. The route provides props to Home and Kofu binds the same view
+# in the browser.
+
 grab {main, section, div, form, p, h1, h2, button} from 'kofujs/view'
 grab {Studio, download} from './studio'
 
 initial = [{title: 'Northwind', detail: 'An illustrated atlas of imagined islands.'}, {title: 'Night Shift', detail: 'Visual identity for an independent cinema.'}]
 
+# Blueprint · Home
+# Render the Portfolio builder project. The route provides props to Home and Kofu binds the same view
+# in the browser.
+# Methods    state, komponentDidMount, select, save, exportPage, tab
+# Example    make Home
 blueprint Home inheritsFrom Studio
+  # Method · Home.state
+  # Use {projects: initial, index: 0, title: initial[0].title, detail: initial[0].detail} to compute the
+  # value needed by Home.
+  # Example    @state()
   state: -> {projects: initial, index: 0, title: initial[0].title, detail: initial[0].detail}
+  # Method · Home.komponentDidMount
+  # Start @komponentDidMount() after the page has mounted so its browser dependencies are available.
+  # In the body    @select 0
+  # Example    @komponentDidMount()
   komponentDidMount: ->
     @setState projects: @restore 'folio', initial
     @select 0
 
+  # Method · Home.select
+  # Apply the Home select transition through the component's state API so the next presentation sees
+  # the updated values.
+  # In the body    @setState {index, title: row.title, detail: row.detail, notice: ''}
+  # Example    @select 0
   select: (index) =>
     row = @state.projects[index] or {title: '', detail: ''}
     @setState {index, title: row.title, detail: row.detail, notice: ''}
 
+  # Method · Home.save
+  # Cancel the browser’s default action so the application can handle this interaction without navigating away.
+  # Example    @save event
   save: (event) =>
     event.preventDefault()
     projects = @state.projects.slice()
@@ -20,36 +45,89 @@ blueprint Home inheritsFrom Studio
     if @persist 'folio', projects
       @setState {projects, notice: 'Project saved'}
 
+  # Method · Home.exportPage
+  # Capture the rendered portfolio and its document head for export as a standalone HTML page.
+  # In the body    download 'portfolio.html', make Blob [head, body], {type: 'text/html'}
+  # Example    @exportPage()
   exportPage: =>
     body = document.getElementById('folio').outerHTML
     head = '<!doctype html><meta charset="utf-8"><title>Selected work</title><style>body{max-width:720px;margin:8% auto;padding:20px;font:20px/1.6 system-ui;background:#efe9da;color:#17191b}section{border-top:1px solid;padding:25px 0}</style>'
     download 'portfolio.html', make Blob [head, body], {type: 'text/html'}
 
+  # Method · Home.tab
+  # Bind a project tab to its position so choosing it loads that project's values into the editor.
+  # In the body    button {key: String(i), onclick: choose, 'aria-pressed': i is @state.index}, row.title
+  # Example    @tab item, i
   tab: (row, i) =>
+    # Function · choose
+    # In Home.tab, choose evaluates @select i.
+    # Example    choose()
     choose = => @select i
     button {key: String(i), onclick: choose, 'aria-pressed': i is @state.index}, row.title
 
+  # Method · Home.present
+  # Describe the Home view for Kofu. Rendering collects its child nodes and reactive reads.
+  # In the body    button {onclick: @exportPage}, 'Export HTML'
+  # Example    @present()
   present: ->
     rows = @state.projects.slice()
     rows[@state.index] = {title: @state.title, detail: @state.detail}
+    # Function · card
+    # Group the section, h2, p view calls under Home.present so Kofu attaches their output to the same
+    # parent.
+    # In the body    p row.detail
+    # Example    card item
     card = (row) ->
+      # Callback · section
+      # Group the h2, p view calls under card so Kofu attaches their output to the same parent.
+      # In the body    p row.detail
+      # Example    section -> …
       section ->
         h2 row.title
         p row.detail
+    # Function · add
+    # In Home.present, add evaluates @select @state.projects.length.
+    # Example    add()
     add = => @select @state.projects.length
+    # Callback · main
+    # Build the view around “Portfolio builder” inside Home.present and keep its nested content in
+    # render order.
+    # In the body    button {onclick: @exportPage}, 'Export HTML'
+    # Example    main => …
     main =>
       @brand "Portfolio builder", "04"
       h1 'Publish your work'
+      # Callback · div
+      # Show every project tab next to the control for creating another project.
+      # In the body    button {onclick: add}, '+ New project'
+      # Example    div '.row', => …
       div '.row', =>
         @tab item, i forEvery item, i in @state.projects
         button {onclick: add}, '+ New project'
+      # Callback · div
+      # Build the view around “Project title” inside add and keep its nested content in render order.
+      # In the body    button {onclick: @exportPage}, 'Export HTML'
+      # Example    div '.split', => …
       div '.split', =>
+        # Callback · form
+        # Build the view around “Project title” inside add and keep its nested content in render order.
+        # In the body    @notice()
+        # Example    form {onsubmit: @save}, => …
         form {onsubmit: @save}, =>
           @field 'title', 'Project title', {required: yes}
           @field 'detail', 'Description', {rows: 5, required: yes}
           button '.primary', 'Save project'
           @notice()
+        # Callback · div
+        # Build the view around “Selected work” inside add and keep its nested content in render order.
+        # In the body    button {onclick: @exportPage}, 'Export HTML'
+        # Example    div => …
         div =>
+          # Callback · div
+          # Build the view around “Selected work” inside add and keep its nested content in render
+          # order.
+          # In the body    card item forEvery item in rows
+          # Example    div '#folio', -> …
           div '#folio', ->
             h1 'Selected work'
             card item forEvery item in rows

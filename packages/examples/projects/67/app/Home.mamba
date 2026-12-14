@@ -1,0 +1,39 @@
+# Kofu · Home.mamba
+# Render the Vendor payouts project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+
+grab {Lab} from './Lab'
+
+# Blueprint · Home
+# Render the Vendor payouts project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+# Methods    initial, summary, change
+# Example    make Home
+blueprint Home inheritsFrom Lab
+  number: '67'
+  title: 'Vendor payouts'
+  controls: ['Art shop', 'Book shop', 'All shops']
+  storage: 'memory'
+  # Method · Home.initial
+  # Create fresh state for this instance so a later mount starts with its own initial values.
+  # Example    @initial()
+  initial: -> {seller: "All", lines: [{shop: "Art", cents: 225}, {shop: "Books", cents: 330}]}
+  # Method · Home.summary
+  # Work with s in Home.
+  # Example    @summary s
+  summary: (s) -> s.seller + " · " + _.reduce(s.lines, ((sum, row) -> if s.seller is "All" or s.seller is row.shop then sum + row.cents otherwise sum), 0)
+
+  # Method · Home.change
+  # Switch the active seller so the view can distinguish different shops.
+  # Example    @change s, action
+  change: (s, action :: String) ->
+    consider action
+      when 'Art shop'
+        s.seller = "Art"
+      when 'Book shop'
+        s.seller = "Books"
+      when 'All shops'
+        s.seller = "All"
+    s
+
+share {Home}

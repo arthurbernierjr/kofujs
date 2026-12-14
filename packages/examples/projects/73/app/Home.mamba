@@ -1,0 +1,37 @@
+# Kofu · Home.mamba
+# Render the Video profiles project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+
+grab {Lab} from './Lab'
+
+# Blueprint · Home
+# Render the Video profiles project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+# Methods    initial, summary, change
+# Example    make Home
+blueprint Home inheritsFrom Lab
+  number: '73'
+  title: 'Video profiles'
+  controls: ['Advance', 'Switch viewer']
+  storage: 'local'
+  # Method · Home.initial
+  # Create fresh state for this instance so a later mount starts with its own initial values.
+  # Example    @initial()
+  initial: -> {viewer: 0, positions: [0, 0]}
+  # Method · Home.summary
+  # In Home, Home.summary evaluates ["Ari", "Bo"][s.viewer] + " · " + s.positions[s.viewer] + " sec".
+  # Example    @summary s
+  summary: (s) -> ["Ari", "Bo"][s.viewer] + " · " + s.positions[s.viewer] + " sec"
+
+  # Method · Home.change
+  # Update playback position for the active viewer independently of the others.
+  # Example    @change s, action
+  change: (s, action :: String) ->
+    consider action
+      when 'Advance'
+        s.positions[s.viewer] += 30
+      when 'Switch viewer'
+        s.viewer = 1 - s.viewer
+    s
+
+share {Home}

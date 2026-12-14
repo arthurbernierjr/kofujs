@@ -1,6 +1,13 @@
+# Kofu · weather.server.mamba
+# Support the Weather project through its weather.server module.
+
 grab {serverFn, problem} from 'kofujs/server'
 grab {setTimeout} from 'node:timers/promises'
 data = {Seabrook: {temp: 13, sky: 'Mist'}, Fairhaven: {temp: 22, sky: 'Clear'}, Hillcrest: {temp: 18, sky: 'Showers'}}
+# Callback · serverFn
+# Check the city against the available forecast keys before looking up weather data.
+# In the body    data[city]
+# Example    forecast = serverFn (city) -> …
 forecast = serverFn (city) ->
   unless typeof city is 'string' and Object.hasOwn(data, city)
     panic problem 404, 'Unknown station'

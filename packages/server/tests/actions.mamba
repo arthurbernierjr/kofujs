@@ -1,3 +1,7 @@
+# Kofu · actions.mamba
+# Kofu server tests for actions.
+# Entry points and helpers    registration, validation
+
 grab {test} from 'node:test'
 grab assert from 'node:assert/strict'
 grab {serverFn, createManifest} from '@kofu/server'
@@ -5,26 +9,58 @@ grab {load, file, manifest} from './support'
 
 load 'tests/actions.mamba'
 
+# Function · registration
+# Check the observed result of registration with assert.equal before actions continues.
+# First step    assert.equal manifest.bindingsFor(file).length, 5
+# Example    registration()
 registration = ->
   assert.equal manifest.bindingsFor(file).length, 5
   assert.equal manifest.lookup('constructor'), missing
   assert.equal manifest.lookup('todos.problem'), missing
+  # Function · unsafe
+  # Supply the fixed value nothing to isolate the behavior of registration from varying input.
+  # Example    unsafe()
   unsafe = -> nothing
+  # Function · build
+  # In registration, build evaluates createManifest [{name: 'todos', file, functions: {unsafe}}].
+  # Example    build()
   build = -> createManifest [{name: 'todos', file, functions: {unsafe}}]
   assert.throws build, /serverFn/
 
+# Function · validation
+# The validation step in actions coordinates Number.isInteger, calls.push and serverFn.
+# First step    calls = []
+# Example    validation()
 validation = ->
   calls = []
+  # Function · valid
+  # In validation, valid evaluates Number.isInteger input.
+  # Example    valid input
   valid = (input) -> Number.isInteger input
+  # Function · save
+  # Collect the values in calls in encounter order so validation can inspect the full sequence.
+  # First step    calls.push ctx
+  # Example    save value, ctx
   save = (value, ctx) ->
     calls.push ctx
     value
   action = serverFn save, {validate: valid}
+  # Function · invalid
+  # In validation, invalid evaluates action 'wrong', {}.
+  # Example    invalid()
   invalid = -> action 'wrong', {}
   waitForIt assert.rejects invalid, {status: 400}
   assert.equal calls.length, 0
   assert.equal (waitForIt action 0, 'trusted'), 0
   assert.deepEqual calls, ['trusted']
 
+# Test · The manifest accepts only branded server functions
+# Register registration as the handler for “The manifest accepts only branded server functions” so the
+# runner waits for its result and reports failures under this case.
+# Example    mamba --strict tests/actions.mamba
 test 'The manifest accepts only branded server functions', registration
+# Test · Runtime validators precede the handler on direct calls
+# Register validation as the handler for “Runtime validators precede the handler on direct calls” so
+# the runner waits for its result and reports failures under this case.
+# Example    mamba --strict tests/actions.mamba
 test 'Runtime validators precede the handler on direct calls', validation

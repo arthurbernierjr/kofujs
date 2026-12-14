@@ -1,0 +1,38 @@
+# Kofu · Home.mamba
+# Render the Forum ranking project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+
+grab {Lab} from './Lab'
+
+# Blueprint · Home
+# Render the Forum ranking project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+# Methods    initial, summary, change
+# Example    make Home
+blueprint Home inheritsFrom Lab
+  number: '58'
+  title: 'Forum ranking'
+  controls: ['Upvote tea', 'Downvote tea']
+  storage: 'memory'
+  # Method · Home.initial
+  # Create fresh state for this instance so a later mount starts with its own initial values.
+  # Example    @initial()
+  initial: -> {vote: 0}
+  # Method · Home.summary
+  # Use (if s.vote > 0 then "Tea, Coffee" otherwise "Coffee, Tea") + " · tea score " + s.vote to compute
+  # the value needed by Home.
+  # Example    @summary s
+  summary: (s) -> (if s.vote > 0 then "Tea, Coffee" otherwise "Coffee, Tea") + " · tea score " + s.vote
+
+  # Method · Home.change
+  # Record a positive or negative vote for the selected choice.
+  # Example    @change s, action
+  change: (s, action :: String) ->
+    consider action
+      when 'Upvote tea'
+        s.vote = 1
+      when 'Downvote tea'
+        s.vote = -1
+    s
+
+share {Home}

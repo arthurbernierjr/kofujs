@@ -1,3 +1,7 @@
+# Kofu · Home.mamba
+# Render the Course player project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+
 grab {main, section, form, p, h1, h2, button, pre} from 'kofujs/view'
 grab {Studio} from './studio'
 grab {enter, exitCourse, complete, current} from '../api/study.server'
@@ -8,9 +12,22 @@ lessons = [
   {title: 'Filter with when', text: 'Narrow a loop to the items you want.', example: 'present n forEvery n in [1..6] when n > 3'}
 ]
 
+# Blueprint · Home
+# Render the Course player project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+# Methods    state, run, present
+# Example    make Home
 blueprint Home inheritsFrom Studio
+  # Method · Home.state
+  # In Home, Home.state evaluates {pass: '', student: @props.data, busy: no}.
+  # Example    @state()
   state: -> {pass: '', student: @props.data, busy: no}
 
+  # Method · Home.run
+  # Apply the Home run transition through the component's state API so the next presentation sees the
+  # updated values.
+  # In the body    @setState busy: no
+  # Example    @run enter, @state.pass
   run: (action, data) =>
     if @state.busy
       return
@@ -23,17 +40,40 @@ blueprint Home inheritsFrom Studio
     regardless
       @setState busy: no
 
+  # Method · Home.present
+  # Describe the Home view for Kofu. Rendering collects its child nodes and reactive reads.
+  # In the body    @notice()
+  # Example    @present()
   present: ->
     progress = @state.student
+    # Function · submit
+    # Cancel the browser’s default action so the application can handle this interaction without navigating away.
+    # Example    submit event
     submit = (event) =>
       event.preventDefault()
       @run enter, @state.pass
+    # Function · leave
+    # In Home.present, leave evaluates @run exitCourse.
+    # Example    leave()
     leave = => @run exitCourse
+    # Function · finish
+    # In Home.present, finish evaluates @run complete, progress.next.
+    # Example    finish()
     finish = => @run complete, progress.next
+    # Callback · main
+    # Build the view around “Course player” inside Home.present and keep its nested content in render
+    # order.
+    # In the body    @notice()
+    # Example    main => …
     main =>
       @brand "Course player", "27"
       h1 'First steps'
       if progress
+        # Callback · section
+        # Build the view around “Complete lesson” inside finish and keep its nested content in render
+        # order.
+        # In the body    button {onclick: leave}, 'Sign out'
+        # Example    section => …
         section =>
           p "#{progress.next} / 3 complete"
           if progress.next < lessons.length
@@ -46,6 +86,9 @@ blueprint Home inheritsFrom Studio
             h2 'Course complete'
           button {onclick: leave}, 'Sign out'
       otherwise
+        # Callback · form
+        # Build the view around “Study pass” inside finish and keep its nested content in render order.
+        # Example    form {onsubmit: submit}, => …
         form {onsubmit: submit}, =>
           p 'Use a unique study pass of 12 or more characters. Reuse it here to resume. Progress lasts until the server restarts.'
           @field 'pass', 'Study pass', {type: 'password'}

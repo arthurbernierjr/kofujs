@@ -1,38 +1,96 @@
+# Kofu · Home.mamba
+# Render the Quiz project. The route provides props to Home and Kofu binds the same view in the
+# browser.
+# Entry points and helpers    blank
+
 grab {Komponent} from 'kofujs/core'
 grab {main, h1, h2, div, p, span, button, section, komponent} from 'kofujs/view'
 grab {score, questions} from './score'
 
+# Blueprint · Question
+# Define Question for home.
+# Methods    present
+# Example    make Question
 blueprint Question inheritsFrom Komponent
+  # Method · Question.present
+  # Describe the Question view for Kofu. Rendering collects its child nodes and reactive reads.
+  # First step    item = @props.item
+  # Example    @present()
   present: ->
     item = @props.item
     selected = @props.selected
+    # Function · option
+    # Bind a word choice to the current question so the parent can record both identifiers.
+    # In the body    button {key: word, onclick: choose, 'aria-pressed': word is selected}, word
+    # Example    option word
     option = (word :: String) =>
+      # Function · choose
+      # In option, choose evaluates @props.answer item.id, word.
+      # Example    choose()
       choose = => @props.answer item.id, word
       button {key: word, onclick: choose, 'aria-pressed': word is selected}, word
+    # Callback · section
+    # Group the h2, div, option view calls under Question.present so Kofu attaches their output to the
+    # same parent.
+    # Example    section -> …
     section ->
       h2 item.prompt
+      # Callback · div
+      # In option, the callback evaluates option word forEvery word in item.choices.
+      # Example    option word forEvery word in item.choices
       div -> option word forEvery word in item.choices
 
+# Function · blank
+# In Home, blank evaluates {answers: {}}.
+# Example    blank()
 blank = -> {answers: {}}
 
+# Blueprint · Home
+# Render the Quiz project. The route provides props to Home and Kofu binds the same view in the
+# browser.
+# Methods    reset, answer, present
+# Example    make Home
 blueprint Home inheritsFrom Komponent
   state: blank
+  # Method · Home.reset
+  # Schedule the state change for Home reset through Kofu so the component refreshes after the
+  # interaction.
+  # Example    @reset()
   reset: => @setState blank()
 
+  # Method · Home.answer
+  # Store the selected word under its question ID while keeping the other answers intact.
+  # In the body    @setState {answers}
+  # Example    @props.answer item.id, word
   answer: (id :: String, word :: String) =>
     answers = Object.assign {}, @state.answers, {[id]: word}
     @setState {answers}
 
+  # Method · Home.present
+  # Describe the Home view for Kofu. Rendering collects its child nodes and reactive reads.
+  # In the body    button {onclick: @reset}, 'Reset'
+  # Example    @present()
   present: ->
     answers = @state.answers
     count = Object.keys(answers).length
+    # Function · card
+    # Use komponent Question, {item, key: item.id, selected: answers[item.id], answer: @answer} to compute
+    # the value needed by Home.present.
+    # Example    card item
     card = (item) =>
       komponent Question, {item, key: item.id, selected: answers[item.id], answer: @answer}
+    # Callback · main
+    # Build the view around “Reset” inside Home.present and keep its nested content in render order.
+    # In the body    button {onclick: @reset}, 'Reset'
+    # Example    main => …
     main =>
       span 'MAMBASCRIPT   /   01'
       h1 'Read the code.'
       p 'Pick one answer per question. Change your mind as often as you like.'
       card item forEvery item in questions
+      # Callback · div
+      # Build the view around “Reset” inside card and keep its nested content in render order.
+      # Example    div '.result', => …
       div '.result', =>
         p {role: 'status'}, if count is questions.length then "Score #{score answers} / #{count}" otherwise "#{count} of #{questions.length} answered"
         button {onclick: @reset}, 'Reset'

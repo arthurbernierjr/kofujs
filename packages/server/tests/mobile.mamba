@@ -1,0 +1,181 @@
+# Kofu · mobile.mamba
+# Kofu server tests for mobile.
+# Entry points and helpers    bundle, compile, logic, store, touch
+
+# This is a portability test. Chromium touch emulation does not run a native OS.
+grab {test} from 'node:test'
+grab assert from 'node:assert/strict'
+grab {runInNewContext} from 'node:vm'
+grab {cs2js} from 'mambascript'
+grab {build} from 'esbuild'
+grab {chromium} from 'playwright'
+grab {browserAliases} from '../dist/entries'
+
+source = '''
+  toggle = (items, id :: String) ->
+    change = (item) ->
+      if item.id is id then {id, done: not item.done} otherwise item
+    items.map change
+  share {toggle}
+'''
+
+# Function · bundle
+# Bundle an in-memory entry point to check which dependencies reach the mobile target.
+# In the body    result.outputFiles[0].text
+# Example    bundle compile(source, parser)
+bundle = (contents) ->
+  result = waitForIt build
+    stdin: {contents, resolveDir: process.cwd()}
+    bundle: yes
+    write: no
+    format: 'iife'
+    globalName: 'demo'
+    platform: 'browser'
+    alias: browserAliases()
+    target: 'es2020'
+  result.outputFiles[0].text
+
+# Function · compile
+# Compile the fixture to JavaScript for mobile so the test can inspect the emitted program.
+# Example    compile(source, parser)
+compile = (text, parser = 'fast') -> cs2js text, {parser, typeCheck: 'error', bare: yes, modules: 'esm'}
+
+# Function · logic
+# The logic step in mobile coordinates bundle, compile and runInNewContext.
+# First step    forEvery parser in ['fast', 'peg']
+# Example    logic()
+logic = ->
+  forEvery parser in ['fast', 'peg']
+    code = waitForIt bundle compile(source, parser)
+    context = {}
+    runInNewContext code, context
+    rows = [{id: 'one', done: no}, {id: 'two', done: yes}]
+    after = context.demo.toggle rows, 'one'
+    assert.equal rows[0].done, no
+    assert.equal after[0].done, yes
+    assert.equal after[1], rows[1]
+    assert.deepEqual structuredClone(context.demo.toggle(after, 'one')), rows
+
+# Function · store
+# The store step in mobile coordinates bundle, runInNewContext and context.demo.createStore.
+# First step    script = waitForIt bundle "export {createStore, QueryClient} from 'kofujs/router'"
+# Example    store()
+store = ->
+  script = waitForIt bundle "export {createStore, QueryClient} from 'kofujs/router'"
+  context = {}
+  runInNewContext script, context
+  state = context.demo.createStore 0
+  values = []
+  # Callback · state.subscribe
+  # Append the next entry to values in encounter order so store can inspect what happened during the
+  # callback.
+  # Example    values.push value
+  release = state.subscribe (value) -> values.push value
+  state.set 1
+  release()
+  state.set 2
+  assert.deepEqual values, [1]
+  cache = make context.demo.QueryClient()
+  cache.set 'count', state.get(), {transfer: yes}
+  restored = make context.demo.QueryClient()
+  restored.hydrate JSON.parse(JSON.stringify(cache.dehydrate()))
+  assert.equal restored.peek('count'), 2
+
+# Function · touch
+# The touch step in mobile coordinates bundle, compile and chromium.launch.
+# In the body    waitForIt browser.close()
+# Example    touch()
+touch = ->
+  ui = '''
+    grab {Komponent, mount} from 'kofujs/core'
+    grab {button} from 'kofujs/view'
+    blueprint Tasks inheritsFrom Komponent
+      state: -> {rows: [{id: 'one', done: no}]}
+      flip: => @setState rows: toggle(@state.rows, 'one')
+      present: ->
+        label = if @state.rows[0].done then 'Completed' otherwise 'Open'
+        button {onclick: @flip}, label
+    root = mount Tasks, document.body, {}
+    share {root}
+  '''
+  script = waitForIt bundle compile(source + '\n' + ui)
+  browser = waitForIt chromium.launch()
+  attempt
+    page = waitForIt browser.newPage {viewport: {width: 360, height: 780}, isMobile: yes, hasTouch: yes}
+    page.setDefaultTimeout 4000
+    waitForIt page.setContent '<meta name="viewport" content="width=device-width"><body></body>'
+    waitForIt page.addScriptTag {content: script}
+    waitForIt page.getByRole('button', {name: 'Open'}).tap()
+    waitForIt page.setViewportSize {width: 780, height: 360}
+    waitForIt page.getByRole('button', {name: 'Completed'}).tap()
+    waitForIt page.getByRole('button', {name: 'Open'}).waitFor()
+    # Function · cleanup
+    # Release the mounted tree in touch before another case reuses the DOM container.
+    # Example    cleanup()
+    cleanup = -> window.demo.root.unmount()
+    waitForIt page.evaluate cleanup
+    assert.equal waitForIt(page.locator('button').count()), 0
+  regardless
+    waitForIt browser.close()
+
+# Test · Compiled MambaScript logic works without DOM or Node globals
+# Register logic as the handler for “Compiled MambaScript logic works without DOM or Node globals” so
+# the runner waits for its result and reports failures under this case.
+# Example    mamba --strict tests/mobile.mamba
+test 'Compiled MambaScript logic works without DOM or Node globals', logic
+# Test · Kofu store and query snapshots work without DOM or Node globals
+# Register store as the handler for “Kofu store and query snapshots work without DOM or Node globals”
+# so the runner waits for its result and reports failures under this case.
+# Example    mamba --strict tests/mobile.mamba
+test 'Kofu store and query snapshots work without DOM or Node globals', store
+# Test · Kofu with MambaScript retains state through a touch viewport change
+# Register touch as the handler for “Kofu with MambaScript retains state through a touch viewport
+# change” so the runner waits for its result and reports failures under this case.
+# Example    mamba --strict tests/mobile.mamba
+test 'Kofu with MambaScript retains state through a touch viewport change', touch
+
+# Test · an invalid destination must leave the last committed link usable
+# Run the browser ESM build in Chromium and exercise adoption, a rejected update and recovery.
+# Example    mamba --strict tests/mobile.mamba
+test 'the browser keeps a safe link when a URL update fails', ->
+  sourceText = '''
+    grab {Komponent, mount} from 'kofujs/core'
+    grab {a} from 'kofujs/view'
+    # Blueprint · Browse
+    # Render a single destination that can change when a visitor selects a different shelf.
+    # Example    mount Browse, host, {href: '/books'}
+    blueprint Browse inheritsFrom Komponent
+      # Method · Browse.present
+      # Route the href through the same view adapter used by a full page.
+      # Example    a {href: '/books'}, 'Browse'
+      present: -> a {href: @props.href}, 'Browse'
+    host = document.querySelector 'main'
+    link = host.firstChild
+    root = mount Browse, host, {href: '/books'}, yes
+    # Function · change
+    # Flush synchronously so the test can catch a validation failure and inspect the live node.
+    # Example    change '/music'
+    change = (href) ->
+      root.update {href}
+      root.flush()
+      link is host.firstChild
+    share {change}
+  '''
+  script = waitForIt bundle compile(sourceText)
+  browser = waitForIt chromium.launch()
+  attempt
+    page = waitForIt browser.newPage()
+    waitForIt page.setContent '<main><a href="/books">Browse</a></main>'
+    waitForIt page.addScriptTag {content: script}
+    # Function · change
+    # Pass the destination as a value to the compiled component in the browser context.
+    # Example    page.evaluate change, '/music'
+    change = (href) -> window.demo.change href
+    link = page.getByRole 'link'
+    assert.ok waitForIt page.evaluate change, '/books'
+    waitForIt assert.rejects page.evaluate(change, 'custom:next'), /URL/
+    assert.equal (waitForIt link.getAttribute 'href'), '/books'
+    assert.ok waitForIt page.evaluate change, 'https://example.org/music'
+    assert.equal (waitForIt link.getAttribute 'href'), 'https://example.org/music'
+  regardless
+    waitForIt browser.close()

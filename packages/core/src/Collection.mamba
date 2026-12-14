@@ -1,15 +1,32 @@
+# Kofu · Collection.mamba
+# Keep an ordered group of models and its lookup index synchronized. Forward changes only from current
+# members.
+
 grab {sync} from './rest'
 grab {Events} from './Events'
 grab {Model} from './Model'
 
+# Blueprint · Collection
+# Keep an ordered group of models and its lookup index synchronized. Forward changes only from current
+# members.
+# Methods    prepare, ordered, forget, forward, replaceAll, reset
+# Example    make Collection
 blueprint Collection inheritsFrom Events
   model: Model
 
+  # Method · Collection.constructor
+  # Prepare the initial list and identifier index together. Every item must be reachable by both
+  # position and ID.
+  # Example    rows = make Collection [{id: 1}]
   constructor: (items = []) ->
     super()
     @revision = 0
     @replaceAll items
 
+  # Method · Collection.prepare
+  # Convert a plain record into a model and reject missing or duplicate IDs before adding it to the
+  # supplied index.
+  # Example    entry = @prepare {id: 7}, index
   prepare: (item, index) ->
     entry = if item areYouA @model then item otherwise make @model item
     id = entry.get 'id'
@@ -20,9 +37,16 @@ blueprint Collection inheritsFrom Events
     index.set id, entry
     entry
 
+  # Method · Collection.ordered
+  # Sort in place by the configured field or comparison function. Keep insertion order when no
+  # comparator is configured.
+  # Example    @ordered @models
   ordered: (models) ->
     compare = @comparator
     if typeof compare is 'string'
+      # Function · byField
+      # Compare two entries using the configured sort field while preserving ties.
+      # Example    byField left, right
       byField = (left, right) ->
         a = left.get compare
         b = right.get compare
@@ -32,20 +56,34 @@ blueprint Collection inheritsFrom Events
       models.sort compare
     models
 
+  # Method · Collection.forget
+  # Handle a model destruction event by removing that instance and its listeners from this
+  # collection.
+  # Example    @forget entry
   forget: (entry) -> @remove entry
 
+  # Method · Collection.forward
+  # Advance the revision, reorder changed models and propagate field events so collection observers
+  # see the new order.
+  # Example    @forward entry, ['title'], previous
   forward: (entry, keys, previous) ->
     @revision += 1
     @ordered @models
-    notify = (key) => @trigger "change:#{key}", entry, entry.get(key), previous[key]
-    notify key forEvery key in keys
+    @trigger "change:#{key}", entry, entry.get(key), previous[key] forEvery key from keys
     @trigger 'change', entry, keys, previous
 
+  # Method · Collection.replaceAll
+  # Prepare a complete replacement list and index before detaching existing listeners. Invalid input
+  # cannot leave a partially replaced list.
+  # Example    @replaceAll [{id: 7}]
   replaceAll: (items) ->
     unless Array.isArray items
       panic make TypeError 'Expected an array of models or attributes.'
     # Prepare the complete replacement before detaching any live listeners.
     index = make Map()
+    # Function · convert
+    # Prepare each incoming item against the replacement index before committing a new collection.
+    # Example    convert item
     convert = (item) => @prepare item, index
     models = items.map convert
     @ordered models
@@ -55,20 +93,34 @@ blueprint Collection inheritsFrom Events
     @byId = index
     @models = models
     @length = models.length
-    watch = (entry) =>
+    forEvery entry from models
       @listenTo entry, 'change', @forward
       @listenTo entry, 'destroy', @forget
-    watch entry forEvery entry in models
     @
 
+  # Method · Collection.reset
+  # Replace all records and send one reset event to observers that need to rebuild the whole view.
+  # Example    rows.reset [{id: 9}]
   reset: (items = []) ->
     @replaceAll items
     @trigger 'reset', @
 
+  # Method · Collection.get
+  # Look up a model by its stable identifier, independent of its current position.
+  # Example    item = rows.get 9
   get: (id) -> @byId.get id
 
+  # Method · Collection.at
+  # Read the model at a position in the current order. Negative indices count back from the end.
+  # Example    lastItem = rows.at -1
   at: (index :: Int) -> @models.at index
 
+  # Method · Collection.add
+  # @reference collection
+  # Add one model or a set of attributes and return the stored model. The collection requires a
+  # unique string or numeric ID. An optional position chooses where to insert before sorting. The
+  # add event reports the final position, which can differ when a comparator is configured.
+  # Example    row = rows.add {id: 7, title: 'Coffee'}, {at: 0}
   add: (item, options = {}) ->
     position = options.at orElse @length
     unless Number.isInteger(position) and position >= 0 and position <= @length
@@ -83,6 +135,10 @@ blueprint Collection inheritsFrom Events
     @trigger 'add', entry, @, @models.indexOf(entry)
     entry
 
+  # Method · Collection.remove
+  # Detach the matching instance and update both the ordered list and ID index. Ignore stale
+  # instances that share a current ID.
+  # Example    rows.remove 7
   remove: (item) ->
     entry = if item areYouA Model then item otherwise @get item
     unless entry and @get(entry.get('id')) is entry
@@ -97,8 +153,16 @@ blueprint Collection inheritsFrom Events
     @trigger 'remove', entry, @, position
     entry
 
+  # Method · Collection.sync
+  # Pass a collection request to the configured REST transport. Override for a backend with a
+  # different protocol.
+  # Example    @sync 'GET', nothing, options
   sync: (method, body, options) -> sync @, method, body, options
 
+  # Method · Collection.fetch
+  # Replace the list with the response only while the request revision is current. A late read cannot
+  # undo a local insertion.
+  # Example    waitForIt rows.fetch()
   fetch: (options = {}) ->
     ticket = @revision += 1
     rows = waitForIt @sync 'GET', nothing, options
@@ -106,17 +170,43 @@ blueprint Collection inheritsFrom Events
       @reset rows
     @
 
+  # Method · Collection.filter
+  # Select matching models without modifying the indexed collection.
+  # Example    rows.filter (row) -> row.get 'active'
   filter: (matches) -> @models.filter matches
+  # Method · Collection.find
+  # Return the first matching model, allowing callers to stop searching as soon as a row qualifies.
+  # Example    rows.find (row) -> row.get 'active'
   find: (matches) -> @models.find(matches) orElse nothing
+  # Method · Collection.map
+  # Project each model in display order so a view can prepare labels without changing the records.
+  # Example    rows.map (row) -> row.get 'title'
   map: (transform) -> @models.map transform
 
+  # Method · Collection.where
+  # Match the requested attribute values together to retrieve a subset of models.
+  # Example    rows.where {active: yes}
   where: (attrs) ->
+    # Function · matches
+    # Require every requested field to match the model so partial filters cannot admit unrelated
+    # records.
+    # Example    matches entry
     matches = (entry) ->
+      # Function · same
+      # Compare a single stored field with the requested value using Object.is, including NaN and
+      # signed zero.
+      # Example    same key
       same = (key) -> Object.is entry.get(key), attrs[key]
       Object.keys(attrs).every same
     @filter matches
 
+  # Method · Collection.toJSON
+  # Serialize models in collection order so consumers receive data rather than live model instances.
+  # Example    entry.toJSON()
   toJSON: ->
+    # Function · serialize
+    # Export each model's public data without exposing the collection's index or event handlers.
+    # Example    serialize entry
     serialize = (entry) -> entry.toJSON()
     @map serialize
 

@@ -1,0 +1,40 @@
+# Kofu · Home.mamba
+# Render the Lesson assistant project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+
+grab {Lab} from './Lab'
+
+# Blueprint · Home
+# Render the Lesson assistant project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+# Methods    initial, summary, change
+# Example    make Home
+blueprint Home inheritsFrom Lab
+  number: '56'
+  title: 'Lesson assistant'
+  controls: ['Ask about loops', 'Ask about music', 'Ask about types']
+  storage: 'memory'
+  # Method · Home.initial
+  # Create fresh state for this instance so a later mount starts with its own initial values.
+  # Example    @initial()
+  initial: -> {topic: ""}
+  # Method · Home.summary
+  # Use {"loops": "Read lesson 3", "types": "Read lesson 4"}[s.topic] or "Which topic?" to compute the
+  # value needed by Home.
+  # Example    @summary s
+  summary: (s) -> {"loops": "Read lesson 3", "types": "Read lesson 4"}[s.topic] or "Which topic?"
+
+  # Method · Home.change
+  # Change the active question topic so the response matches the current request.
+  # Example    @change s, action
+  change: (s, action :: String) ->
+    consider action
+      when 'Ask about loops'
+        s.topic = "loops"
+      when 'Ask about music'
+        s.topic = "music"
+      when 'Ask about types'
+        s.topic = "types"
+    s
+
+share {Home}

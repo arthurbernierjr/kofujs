@@ -1,12 +1,30 @@
+# Kofu · channel.mamba
+# Support the Live chat project through its channel module.
+# Entry points and helpers    publish, subscribe, append
+
 listeners = make Set()
 messages = []
 number = 0
+# Function · publish
+# In channel, publish evaluates res.write 'data: ' + JSON.stringify(messages) + '\n\n'.
+# Example    publish res
 publish = (res) -> res.write 'data: ' + JSON.stringify(messages) + '\n\n'
+# Function · subscribe
+# Open an event stream so the client can receive chat messages as they arrive.
+# In the body    publish res
+# Example    subscribe req, res
 subscribe = (req, res) ->
   res.writeHead 200, {'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no'}
   listeners.add res
+  # Callback · res.on
+  # In subscribe, the callback evaluates listeners.delete res.
+  # Example    listeners.delete res
   res.on 'close', -> listeners.delete res
   publish res
+# Function · append
+# Allocate the next message number and append the sender and text to the conversation.
+# In the body    number
+# Example    append name, text
 append = (name, text) ->
   number += 1
   messages = messages.concat([{id: number, text, name}]).slice -50

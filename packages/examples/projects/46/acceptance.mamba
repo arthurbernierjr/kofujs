@@ -1,0 +1,17 @@
+# Kofu · acceptance.mamba
+# Exercise Trip planner in a real browser. The project runner passes an open page to check and awaits
+# its assertions.
+# Entry points and helpers    check
+
+grab {exercise, finish} from '../check-lab'
+
+# Function · check
+# Drive the Trip planner workflow and verify the browser output after each interaction.
+# In the body    waitForIt finish page
+# Example    waitForIt check page
+check = (page) ->
+  waitForIt exercise page, 'Next day', 'Day 2 · Museum · 45 min'
+  waitForIt exercise page, 'Previous day', 'Day 1 · Museum · 45 min'
+  waitForIt finish page
+
+share {check}

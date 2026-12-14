@@ -1,0 +1,2 @@
+@import "./studio.css";
+.result{font-size:clamp(1.3rem,5vw,2.8rem);overflow-wrap:anywhere;font-variant-numeric:tabular-nums;margin:1.5rem 0}.row{flex-wrap:wrap}

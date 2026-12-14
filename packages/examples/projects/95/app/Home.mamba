@@ -1,0 +1,42 @@
+# Kofu · Home.mamba
+# Render the Challenge simulator project. The route provides props to Home and Kofu binds the same view
+# in the browser.
+
+grab {Lab} from './Lab'
+
+# Blueprint · Home
+# Render the Challenge simulator project. The route provides props to Home and Kofu binds the same view
+# in the browser.
+# Methods    initial, summary, change
+# Example    make Home
+blueprint Home inheritsFrom Lab
+  number: '95'
+  title: 'Challenge simulator'
+  controls: ['Open page', 'Verify fixture', 'Advance clock']
+  storage: 'memory'
+  # Method · Home.initial
+  # Create fresh state for this instance so a later mount starts with its own initial values.
+  # Example    @initial()
+  initial: -> {ttl: 1, verified: no}
+  # Method · Home.summary
+  # Check s.ttl > 0 and s.verified then "Member view" otherwise "Locked" before continuing in Home.
+  # Condition    if s.ttl > 0 and s.verified then "Member view" otherwise "Locked"
+  # Example    @summary s
+  summary: (s) -> if s.ttl > 0 and s.verified then "Member view" otherwise "Locked"
+
+  # Method · Home.change
+  # Handle Open page, Verify fixture, Advance clock against the current attempted, verified, ttl state
+  # before the page renders its next summary.
+  # First step    consider action
+  # Example    @change s, action
+  change: (s, action :: String) ->
+    consider action
+      when 'Open page'
+        s.attempted = yes
+      when 'Verify fixture'
+        s.verified = s.ttl > 0
+      when 'Advance clock'
+        s.ttl = Math.max 0, s.ttl - 1
+    s
+
+share {Home}

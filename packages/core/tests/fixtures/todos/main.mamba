@@ -1,10 +1,36 @@
+# Kofu · main.mamba
+# Start the Todo application and keep configuration failures safe to display.
+# Entry points and helpers    boot
+
 grab {start} from './server'
 
+# Function · startupAdvice
+# Show only recognized configuration messages. Database and network errors
+# can contain private connection details, so never print their raw messages.
+# Example    startupAdvice error identifies a short session key by setting name.
+startupAdvice = (error) ->
+  consider error.message
+    when 'Set MONGO_URI before starting the app.', 'Set a valid PORT before starting the app.'
+      error.message
+    when 'Supply a session secret of at least 32 bytes.'
+      'Set KOFU_SESSION_KEY to a session secret of at least 32 bytes.'
+    when 'Supply a canonical HTTPS origin or a loopback HTTP origin.'
+      'Set KOFU_ORIGIN to a canonical HTTPS origin or a loopback HTTP origin.'
+    otherwise
+      if error.code is 'ERR_INVALID_URL'
+        'Set KOFU_ORIGIN to a valid origin.'
+      otherwise
+        'Check database connectivity and whether the listening address is available.'
+
+# Function · boot
+# Start the task server and give the operator a short diagnostic if startup fails.
+# In the body    process.exitCode = 1
+# Example    boot()
 boot = ->
   attempt
     waitForIt start()
   onFail error
-    complain 'Could not start the task server. Check PORT and MONGO_URI.'
+    complain "Could not start the task server. #{startupAdvice error}"
     process.exitCode = 1
 
 boot()

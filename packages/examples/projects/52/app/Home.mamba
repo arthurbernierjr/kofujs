@@ -1,0 +1,39 @@
+# Kofu · Home.mamba
+# Render the Register project. The route provides props to Home and Kofu binds the same view in the
+# browser.
+
+grab {Lab} from './Lab'
+
+# Blueprint · Home
+# Render the Register project. The route provides props to Home and Kofu binds the same view in the
+# browser.
+# Methods    initial, summary, change
+# Example    make Home
+blueprint Home inheritsFrom Lab
+  number: '52'
+  title: 'Register'
+  controls: ['Scan apple', 'Void last']
+  storage: 'memory'
+  # Method · Home.initial
+  # Create fresh state for this instance so a later mount starts with its own initial values.
+  # Example    @initial()
+  initial: -> {items: []}
+  # Method · Home.summary
+  # Show how many items have been scanned and total the recorded prices.
+  # Example    @summary s
+  summary: (s) -> s.items.length + " scans · " + _.reduce(s.items, ((sum, price) -> sum + price), 0) + " cents"
+
+  # Method · Home.change
+  # Handle Scan apple, Void last against the current items state before the page renders its next
+  # summary.
+  # First step    consider action
+  # Example    @change s, action
+  change: (s, action :: String) ->
+    consider action
+      when 'Scan apple'
+        s.items.push 89
+      when 'Void last'
+        s.items.pop()
+    s
+
+share {Home}

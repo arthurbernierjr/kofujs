@@ -1,0 +1,41 @@
+# Kofu · Home.mamba
+# Render the Concurrent cards project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+
+grab {Lab} from './Lab'
+
+# Blueprint · Home
+# Render the Concurrent cards project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+# Methods    initial, summary, change
+# Example    make Home
+blueprint Home inheritsFrom Lab
+  number: '81'
+  title: 'Concurrent cards'
+  controls: ['Edit first copy', 'Save stale copy', 'Keep latest']
+  storage: 'memory'
+  # Method · Home.initial
+  # Create fresh state for this instance so a later mount starts with its own initial values.
+  # Example    @initial()
+  initial: -> {revision: 1, title: "Idea", conflict: no}
+  # Method · Home.summary
+  # In Home, Home.summary evaluates s.title + (if s.conflict then " · conflict" otherwise "").
+  # Example    @summary s
+  summary: (s) -> s.title + (if s.conflict then " · conflict" otherwise "")
+
+  # Method · Home.change
+  # Edit one copy's title so the exercise can detect changes made from an older copy.
+  # Example    @change s, action
+  change: (s, action :: String) ->
+    consider action
+      when 'Edit first copy'
+        s.title = "Design"
+        s.revision++
+      when 'Save stale copy'
+        s.conflict = s.revision isnt 1
+        unless s.conflict then s.title = "Build"
+      when 'Keep latest'
+        s.conflict = no
+    s
+
+share {Home}

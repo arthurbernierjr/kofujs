@@ -242,7 +242,7 @@
   [
     "/releases/",
     "Releases",
-    "Version 2 is in development. The npm listings below provide the earlier frontend framework and generator.",
+    "Kofu 2 is a development preview. Use the matching kofujs and create-kofu-app archives for these lessons. The earlier npm releases use a different API.",
     [
       [
         "What works in development",

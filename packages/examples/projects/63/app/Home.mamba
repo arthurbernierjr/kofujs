@@ -1,0 +1,46 @@
+# Kofu · Home.mamba
+# Render the Response inspector project. The route provides props to Home and Kofu binds the same view
+# in the browser.
+
+grab {Lab} from './Lab'
+
+# Blueprint · Home
+# Render the Response inspector project. The route provides props to Home and Kofu binds the same view
+# in the browser.
+# Methods    initial, summary, change
+# Example    make Home
+blueprint Home inheritsFrom Lab
+  number: '63'
+  title: 'Response inspector'
+  controls: ['Truncated', 'Missing flag', 'No response', 'Valid']
+  storage: 'memory'
+  # Method · Home.initial
+  # Create fresh state for this instance so a later mount starts with its own initial values.
+  # Example    @initial()
+  initial: -> {body: nothing}
+  # Method · Home.summary
+  # Distinguish a timeout from a response body before attempting to interpret its JSON.
+  # In the body    'Invalid JSON'
+  # Example    @summary s
+  summary: (s) ->
+    unless s.body?
+      return 'Timed out'
+    attempt
+      if JSON.parse(s.body).ok is yes then 'Passed' otherwise 'Assertion failed'
+    onFail error
+      'Invalid JSON'
+
+  # Method · Home.change
+  # Handle Truncated, Missing flag, Valid against the current body state before the page renders its
+  # next summary.
+  # First step    consider action
+  # Example    @change s, action
+  change: (s, action :: String) ->
+    consider action
+      when 'Truncated' then s.body = '{'
+      when 'Missing flag' then s.body = '{}'
+      when 'Valid' then s.body = JSON.stringify {ok: yes}
+      otherwise s.body = nothing
+    s
+
+share {Home}

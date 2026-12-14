@@ -1,0 +1,36 @@
+# Kofu · Home.mamba
+# Render the Car rentals project. The route provides props to Home and Kofu binds the same view in the
+# browser.
+
+grab {Lab} from './Lab'
+
+# Blueprint · Home
+# Render the Car rentals project. The route provides props to Home and Kofu binds the same view in the
+# browser.
+# Methods    initial, summary, change
+# Example    make Home
+blueprint Home inheritsFrom Lab
+  number: '45'
+  title: 'Car rentals'
+  controls: ['Advance hour']
+  storage: 'memory'
+  # Method · Home.initial
+  # Create fresh state for this instance so a later mount starts with its own initial values.
+  # Example    @initial()
+  initial: -> {time: 10, ready: 12}
+  # Method · Home.summary
+  # Check s.time >= s.ready then "Available" otherwise "Cleaning" before continuing in Home.
+  # Condition    if s.time >= s.ready then "Available" otherwise "Cleaning"
+  # Example    @summary s
+  summary: (s) -> if s.time >= s.ready then "Available" otherwise "Cleaning"
+
+  # Method · Home.change
+  # Advance the simulated clock by one hour without waiting for a real timer.
+  # Example    @change s, action
+  change: (s, action :: String) ->
+    consider action
+      when 'Advance hour'
+        s.time++
+    s
+
+share {Home}

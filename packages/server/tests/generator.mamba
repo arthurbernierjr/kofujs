@@ -1,0 +1,75 @@
+# Kofu · generator.mamba
+# Kofu server tests for generator.
+# Entry points and helpers    read
+
+grab assert from 'node:assert/strict'
+grab {execFileSync, spawnSync} from 'node:child_process'
+grab {existsSync, mkdirSync, readFileSync, mkdtempSync, rmSync} from 'node:fs'
+grab path from 'node:path'
+
+# Run each actual distribution in the same temporary location. Check that
+# executable bytes match before combining coverage for the two manifests.
+version = require('../package.json').version
+base = mkdtempSync path.resolve('dist/cli-')
+target = path.join base, 'package/bin/create-kofu-app.js'
+# Function · read
+# Read the file synchronously so generator checks the stored contents before the fixture is removed.
+# Example    read target
+read = (file) -> readFileSync file, 'utf8'
+raw = path.join base, 'raw'
+env = Object.assign {}, process.env, {NODE_V8_COVERAGE: raw}
+attempt
+  first = nothing
+  forEvery folder in ['alpha', 'packages']
+    source = path.resolve '../dist', folder
+    archive = path.join source, "create-kofu-app-#{version}.tgz"
+    execFileSync 'tar', ['-xzf', archive, '-C', base]
+    code = read target
+    if first
+      assert.equal code, first
+    first = code
+    cwd = path.join base, folder
+    mkdirSync cwd
+    # Function · call
+    # Run the project generator as a child process and compare both its status and message.
+    # First step    r = spawnSync process.execPath, [target].concat(args), {cwd, env, encoding: 'utf8'}
+    # Example    call ['--help'], 0, /Usage/
+    call = (args, status, message) ->
+      r = spawnSync process.execPath, [target].concat(args), {cwd, env, encoding: 'utf8'}
+      assert.equal r.status, status, r.stderr
+      assert.match r.stdout + r.stderr, message
+    call ['--help'], 0, /Usage/
+    forEvery args in [[], ['../bad'], ['node_modules'], ['test', '--local'], ['test', '--typo', 'x'], ['test', '--template', 'other']]
+      call args, 1, /Usage/
+    call ['test', '--local', cwd], 1, /Missing local package/
+    assert.deepEqual require('node:fs').readdirSync(cwd), []
+    forEvery kind in ['basic', 'fullstack']
+      args = if kind is 'basic' then [kind] otherwise [kind, '--template', kind, '--local', source]
+      call args, 0, /Created/
+      app = path.join cwd, kind
+      pkg = JSON.parse read(path.join(app, 'package.json'))
+      id = if folder is 'alpha' then 'kofujs' otherwise '@kofu/core'
+      dep = pkg.dependencies[id]
+      if kind is 'basic'
+        assert.equal dep, version
+      otherwise
+        assert.ok dep.startsWith 'file:'
+        assert.ok existsSync path.resolve(app, dep.slice(5))
+      assert.equal existsSync(path.join(app, 'api')), kind is 'fullstack'
+      assert.equal existsSync(path.join(app, '.env')), no
+      entry = path.join app, 'app/Home.mamba'
+      initial = read entry
+      assert.equal initial.includes("'kofujs/core'"), folder is 'alpha'
+      call args, 1, /already exists/
+      assert.equal read(entry), initial
+  out = '../dist/generator-coverage'
+  args = [require.resolve('c8/bin/c8.js'), 'report', '--temp-directory', raw, '--include', 'dist/cli-*/package/bin/create-kofu-app.js', '-r', 'text', '-r', 'json-summary', '-o', out]
+  execFileSync process.execPath, args, {stdio: 'inherit'}
+  report = JSON.parse read(path.join(out, 'coverage-summary.json'))
+  forEvery metric in ['lines', 'branches', 'functions', 'statements']
+    entry = report.total[metric]
+    assert.ok entry.total > 0, "No coverage for #{metric}"
+    assert.equal entry.covered, entry.total, "Incomplete #{metric} coverage"
+  present 'Both generator distributions passed.'
+regardless
+  rmSync base, {recursive: yes, force: yes}

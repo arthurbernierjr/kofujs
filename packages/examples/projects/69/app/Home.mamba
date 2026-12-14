@@ -1,0 +1,36 @@
+# Kofu · Home.mamba
+# Render the Network suggestions project. The route provides props to Home and Kofu binds the same view
+# in the browser.
+
+grab {Lab} from './Lab'
+
+# Blueprint · Home
+# Render the Network suggestions project. The route provides props to Home and Kofu binds the same view
+# in the browser.
+# Methods    initial, summary, change
+# Example    make Home
+blueprint Home inheritsFrom Lab
+  number: '69'
+  title: 'Network suggestions'
+  controls: ['Import contacts']
+  storage: 'memory'
+  # Method · Home.initial
+  # Create fresh state for this instance so a later mount starts with its own initial values.
+  # Example    @initial()
+  initial: -> {people: ["Ari", "Bo"]}
+  # Method · Home.summary
+  # List distinct participants while omitting the current user from the display.
+  # Example    @summary s
+  summary: (s) -> _.uniq(_.filter(s.people, (person) -> person isnt "Ari")).join(", ")
+
+  # Method · Home.change
+  # Handle Import contacts against the current people state before the page renders its next summary.
+  # First step    consider action
+  # Example    @change s, action
+  change: (s, action :: String) ->
+    consider action
+      when 'Import contacts'
+        s.people.push "Bo", "Jo", "Ari"
+    s
+
+share {Home}

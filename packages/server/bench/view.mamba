@@ -1,13 +1,31 @@
+# Kofu · view.mamba
+# Provide the view portion of the Kofu performance comparison.
+# Entry points and helpers    loader
+
 grab {Komponent} from '@kofu/core'
 grab {route} from '@kofu/router'
 grab {main, span} from '@kofu/view'
 
 # Exactly 500 server-rendered elements inside the mount point.
+# Blueprint · Panel
+# Define Panel for view.
+# Methods    present
+# Example    make Panel
 blueprint Panel inheritsFrom Komponent
+  # Method · Panel.present
+  # Describe the Panel view for Kofu. Rendering collects its child nodes and reactive reads.
+  # In the body    span "Item #{i}" forEvery i in [1..@props.data]
+  # Example    @present()
   present: ->
+    # Callback · main
+    # In Panel.present, the callback evaluates span "Item #{i}" forEvery i in [1..@props.data].
+    # Example    main => …
     main =>
       span "Item #{i}" forEvery i in [1..@props.data]
 
+# Function · loader
+# Fail immediately if hydration tries to reload data already included with the page.
+# Example    loader()
 loader = -> panic 'Hydration must reuse the transferred data.'
 routes = [route '/', Panel, {loader}]
 share {routes}

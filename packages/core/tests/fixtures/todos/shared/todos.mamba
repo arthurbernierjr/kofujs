@@ -1,3 +1,7 @@
+# Kofu · todos.mamba
+# Kofu core tests for todos.
+# Entry points and helpers    cleanTitle, validTitle, matchesFilter
+
 struct TodoData
   id :: String
   title :: String
@@ -7,15 +11,27 @@ struct TodoData
 titleLimit = 120
 filters = ['All', 'Active', 'Done']
 
+# Function · cleanTitle
+# Clean title.
+# In the body    value.trim()
+# Example    cleanTitle value
 cleanTitle = (value) :: String ->
   unless _.isString value
     return ''
   value.trim()
 
+# Function · validTitle
+# Validate the trimmed title before accepting it as task data.
+# In the body    title.length > 0 and title.length <= titleLimit
+# Example    validTitle value
 validTitle = (value) :: Boolean ->
   title = cleanTitle value
   title.length > 0 and title.length <= titleLimit
 
+# Function · matchesFilter
+# Decide whether a task belongs in the selected view using its completion flag.
+# In the body    otherwise yes
+# Example    matchesFilter item, filter
 matchesFilter = (item :: TodoData, filter :: String) :: Boolean ->
   consider filter
     when 'Active' then not item.done

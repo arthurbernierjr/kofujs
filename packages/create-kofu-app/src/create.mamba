@@ -1,13 +1,23 @@
 #!/usr/bin/env mamba
+# Kofu · create.mamba
+# Generate a new Kofu starter from the chosen template without overwriting an existing project.
+# Entry points and helpers    create
+
 grab path from 'node:path'
 grab {readFileSync, writeFileSync, existsSync, mkdirSync} from 'node:fs'
 
 base = path.resolve __dirname, '..'
 pkg = JSON.parse readFileSync(path.join(base, 'package.json'), 'utf8')
 version = pkg.version
-unified = pkg.name is 'create-kofujs-app'
+unified = pkg.kofuDistribution isnt 'split'
 usage = "Usage: #{pkg.name} <name> [--template basic|fullstack] [--local <tarball-folder>]"
 
+# Function · create
+# @reference starter
+# Create a new directory from the basic or fullstack starter. The first argument names the
+# destination. The template flag chooses its files. An existing directory is rejected so a second
+# invocation cannot silently overwrite work. Dependency installation is a separate step.
+# Example    create ['coffee', '--template', 'fullstack']
 create = (args) ->
   name = args.shift()
   if name is '--help'
@@ -29,6 +39,9 @@ create = (args) ->
   dest = path.resolve name
   if existsSync dest
     panic 'Choose a new directory. The destination already exists.'
+  # Function · dependency
+  # Return the requested package version or a project-relative file dependency for a local tarball.
+  # Example    dependency 'kofujs'
   dependency = (id) ->
     unless local
       return version
@@ -47,18 +60,25 @@ create = (args) ->
       start: 'node --env-file-if-exists=.env dist/main.js'
     dependencies:
       express: '5.3.0'
-      mambascript: '2.0.1'
+      mambascript: '^2.0.1'
   if unified
     manifest.dependencies.kofujs = dependency 'kofujs'
   otherwise
+    # Function · add
+    # Record each split runtime package under its scoped name so imports resolve in the new project.
+    # Example    add id
     add = (id) -> manifest.dependencies["@kofu/#{id}"] = dependency id
     add id forEvery id in ['core', 'view', 'router', 'server']
     manifest.devDependencies = {'@kofu/cli': dependency 'cli'}
 
   files = make Map()
+  # Function · load
+  # Stage the selected template in memory and translate its imports only for the unified distribution.
+  # Example    load 'common', file
   load = (folder, file) ->
     source = path.join base, 'templates', folder, file
-    files.set file, readFileSync(source, 'utf8')
+    contents = readFileSync source, 'utf8'
+    files.set file, if unified then contents.replaceAll("'@kofu/", "'kofujs/") otherwise contents
   load 'common', file forEvery file in ['main.mamba', 'client.mamba', 'app/style.css', 'README.md']
   load template, file forEvery file in ['app/Home.mamba', 'app/routes.mamba']
   if template is 'fullstack'
@@ -67,6 +87,9 @@ create = (args) ->
   files.set '.gitignore', 'node_modules/\ndist/\n.env\n.env.*\n'
   # Reserve a new directory only after every input passes validation.
   mkdirSync dest
+  # Function · write
+  # Create parent folders and use exclusive writes so an intervening file is never replaced.
+  # Example    write contents, file
   write = (contents, file) ->
     target = path.join dest, file
     mkdirSync path.dirname(target), {recursive: yes}

@@ -1,0 +1,42 @@
+# Kofu · Home.mamba
+# Render the Social circles project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+
+grab {Lab} from './Lab'
+
+# Blueprint · Home
+# Render the Social circles project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+# Methods    initial, summary, change
+# Example    make Home
+blueprint Home inheritsFrom Lab
+  number: '31'
+  title: 'Social circles'
+  controls: ['Leave Art', 'Join Art']
+  storage: 'memory'
+  # Method · Home.initial
+  # Create fresh state for this instance so a later mount starts with its own initial values.
+  # Example    @initial()
+  initial: -> {circles: ["Art", "Code"]}
+  # Method · Home.summary
+  # Work with s in Home.
+  # Example    @summary s
+  summary: (s) -> (post.title forEvery post in [{title: "Ink", group: "Art"}, {title: "Loop", group: "Code"}] when s.circles.includes post.group).join(", ")
+
+  # Method · Home.change
+  # Handle Leave Art, Join Art against the current circles state before the page renders its next
+  # summary.
+  # First step    consider action
+  # Example    @change s, action
+  change: (s, action :: String) ->
+    consider action
+      when 'Leave Art'
+        # Callback · _.filter
+        # Evaluate item isnt "Art" as the selection condition used by Home.change.
+        # Example    item isnt "Art"
+        s.circles = _.filter s.circles, (item) -> item isnt "Art"
+      when 'Join Art'
+        s.circles = _.uniq s.circles.concat(["Art"])
+    s
+
+share {Home}

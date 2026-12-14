@@ -1,13 +1,26 @@
+# Kofu · html.mamba
+# Serialize view nodes to HTML. Encode text and attributes in their respective contexts.
+# Entry points and helpers    text, attribute, html
+
+grab {checkDestination} from './index'
+
 # Serialize the same nodes used by the DOM patcher. Keys, hooks and listeners
 # live outside attrs and are never part of the HTML.
 tags = 'main aside header section footer nav h1 h2 div span p a button form input label textarea ul li strong br img hr pre code'.split ' '
 
+# Function · text
+# Encode text before inserting it into server-rendered HTML so markup in a value remains visible as text.
+# Example    text(value)
 text = (value) ->
   String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('\r', '&#13;')
 
-attribute = (name, value) ->
+# Function · attribute
+# Write a single HTML attribute using the renderer's escaping and boolean attribute rules.
+# Example    attribute tag, name, attrs[name]
+attribute = (tag, name, value) ->
   unless /^[A-Za-z_:][A-Za-z0-9_:.-]*$/.test(name) and not /^(?:on|key$)/i.test(name)
     panic make TypeError 'Invalid HTML attribute.'
+  checkDestination tag, name.toLowerCase(), value
   if value is no or not value exists
     return ''
   if value is yes
@@ -15,6 +28,9 @@ attribute = (name, value) ->
   encoded = text(value).replaceAll('"', '&quot;').replaceAll("'", '&#39;')
   " #{name}=\"#{encoded}\""
 
+# Function · html
+# Serialize the DOM tree for the first response. Treat void tags and textarea values separately to match browser parsing.
+# Example    html node
 html = (node) ->
   unless node.sel exists
     return text node.text
@@ -23,9 +39,15 @@ html = (node) ->
     panic make TypeError 'Invalid HTML element.'
   {attrs, controls} = node.data
   opening = "<#{tag}"
-  append = (name) -> opening += attribute name, attrs[name]
+  # Function · append
+  # Append one declared attribute, keeping DOM controls separate until the next pass.
+  # Example    append name
+  append = (name) -> opening += attribute tag, name, attrs[name]
   append name forEvery name in Object.keys(attrs)
-  addControl = (name) -> opening += attribute name, controls[name]
+  # Function · addControl
+  # Write a form control property as an initial HTML attribute. A textarea puts its value between the tags instead.
+  # Example    addControl name
+  addControl = (name) -> opening += attribute tag, name, controls[name]
   addControl name forEvery name in Object.keys(controls) when tag isnt 'textarea' or name isnt 'value'
   if node.data.hook?.insert
     opening += ' autofocus'

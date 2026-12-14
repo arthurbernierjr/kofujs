@@ -1,0 +1,39 @@
+# Kofu · Home.mamba
+# Render the Rental application project. The route provides props to Home and Kofu binds the same view
+# in the browser.
+
+grab {Lab} from './Lab'
+
+# Blueprint · Home
+# Render the Rental application project. The route provides props to Home and Kofu binds the same view
+# in the browser.
+# Methods    initial, summary, change
+# Example    make Home
+blueprint Home inheritsFrom Lab
+  number: '48'
+  title: 'Rental application'
+  controls: ['Submit', 'Change to loft']
+  storage: 'memory'
+  # Method · Home.initial
+  # Create fresh state for this instance so a later mount starts with its own initial values.
+  # Example    @initial()
+  initial: -> {draft: "Studio", sent: []}
+  # Method · Home.summary
+  # In Home, Home.summary evaluates s.draft + " · submissions " + s.sent.length.
+  # Example    @summary s
+  summary: (s) -> s.draft + " · submissions " + s.sent.length
+
+  # Method · Home.change
+  # Handle Submit, Change to loft against the current sent, draft state before the page renders its
+  # next summary.
+  # Condition    unless s.sent.length then s.sent.push s.draft
+  # Example    @change s, action
+  change: (s, action :: String) ->
+    consider action
+      when 'Submit'
+        unless s.sent.length then s.sent.push s.draft
+      when 'Change to loft'
+        unless s.sent.length then s.draft = "Loft"
+    s
+
+share {Home}

@@ -1,8 +1,36 @@
+# Kofu · index.mamba
+# Create virtual elements and child components from MambaScript view calls. Isolate nested child
+# collection.
+# Entry points and helpers    isolated, emit, capture, append, element, komponent
+
+# Function · checkDestination
+# Check a single URL before HTML encoding or a DOM patch. A relative path stays on the
+# current origin. Only image previews can use the PNG form produced by canvas.toDataURL.
+# Example    checkDestination 'a', 'href', '/catalog?page=2'
+checkDestination = (tag, lower, value) ->
+  unless /^(?:href|src|action|formaction|poster|xlink:href|srcset|ping|attributionsrc)$/.test lower
+    return
+  if value is no or not value exists
+    return
+  if typeof value is 'string' and not /^(?:srcset|ping|attributionsrc)$/.test(lower)
+    if tag is 'img' and lower is 'src' and /^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test value
+      return
+    unless value isnt value.trim() or /[\x00-\x1f\x7f\\]/.test(value) or value.startsWith '//'
+      unless /^[a-z][a-z0-9+.-]*:/i.test value
+        return
+      if /^https?:\/\/[^/]/i.test(value) and URL.canParse(value)
+        return
+  panic make TypeError 'Expected a relative or HTTP(S) URL.'
+
 # Synchronous tag blocks record only their direct children. Always restore the
 # enclosing block, including when a child throws or another root renders.
 collector = nothing
 
 # A new root rendered inside a tag block must not emit into the parent.
+# Function · isolated
+# Temporarily disable implicit node collection so a nested render cannot leak children into the
+# surrounding view. Restore the parent even on failure.
+# Example    isolated renderChild
 isolated = (body) ->
   parent = collector
   collector = nothing
@@ -11,42 +39,62 @@ isolated = (body) ->
   regardless
     collector = parent
 
+# Function · emit
+# Register a node with the current view collector and return it for use as an explicit child.
+# Example    emit node
 emit = (node) ->
   if collector
     collector.nodes.push node
   node
 
+# Function · capture
+# Collect nodes emitted by a view callback. Omit children already adopted by a parent to avoid
+# rendering them twice.
+# Example    nodes = capture -> button 'Save'
 capture = (body) ->
   parent = collector
   collector = {nodes: [], adopted: make Set()}
   attempt
     body()
+    # Function · independent
     # A tag passed as an inline argument was already emitted in this frame.
+    # Example    independent node
     independent = (node) -> not collector.adopted.has node
     collector.nodes.filter independent
   regardless
     collector = parent
 
+# Function · append
+# Collect children in order and track adoption so an element passed as an argument appears only
+# under its intended parent.
+# Example    append children, value
 append = (items, value) ->
   if Array.isArray value
-    append items, child forEvery child in value
+    append items, child forEvery child from value
   otherwise if typeof value is 'function'
     items.push capture(value)...
   otherwise if value exists and typeof value isnt 'boolean'
     if collector and value.kind
       collector.adopted.add value
     items.push value
+  return
 
+# Function · element
+# Normalize a tag's attributes and children and emit a node into the active view collection.
+# Example    element tag, args
 element = (tag :: String, args) ->
-  selector = ''
+  # Read a selector and props from the front without copying or shifting the argument list.
+  offset = 0
   first = args[0]
-  if args.length > 1 and typeof first is 'string' and first[0] in ['.', '#']
-    selector = args.shift()
+  if args.length > 1 and typeof first is 'string' and (first[0] is '.' or first[0] is '#')
+    selector = first
+    offset = 1
+    first = args[offset]
 
   attrs = {}
-  first = args[0]
   if first and typeof first is 'object' and not Array.isArray(first) and not first.kind
-    attrs = Object.assign {}, args.shift()
+    Object.assign attrs, first
+    offset += 1
   if selector
     parts = selector.split '.'
     id = parts.shift()
@@ -57,20 +105,42 @@ element = (tag :: String, args) ->
     if parts.length
       attrs.className = parts.join ' '
 
-  children = []
-  append children, value forEvery value in args
+  # A single text or element child needs no flattening. Inside a block
+  # append still tracks adoption so a child is never emitted twice.
+  child = args[offset]
+  if not collector and offset + 1 is args.length and (typeof child is 'string' or (child and typeof child is 'object' and not Array.isArray(child)))
+    children = [child]
+  otherwise
+    children = []
+    while offset < args.length
+      append children, args[offset]
+      offset += 1
   if tag in ['input', 'br', 'img', 'hr'] and children.length
     panic make TypeError "The #{tag} element cannot have children."
   emit {kind: 'element', tag, attrs, key: attrs.key, children}
 
+# Function · komponent
+# Describe a child component with its props so the renderer can own instance reuse and lifecycle
+# hooks.
+# Example    komponent Counter, {key: 'cart'}
 komponent = (Type, attrs = {}) ->
-  props = Object.assign {}, attrs
-  key = props.key
-  Reflect.deleteProperty props, 'key'
+  # Copy directly into the final object shape. Deleting a key from every
+  # props object makes repeat reads more expensive on large keyed lists.
+  props = {}
+  forEvery field from Object.keys(attrs) when field isnt '__proto__'
+    if field is 'key' then key = attrs[field] otherwise props[field] = attrs[field]
+  forEvery symbol from Object.getOwnPropertySymbols(attrs) when Object::propertyIsEnumerable.call attrs, symbol
+    props[symbol] = attrs[symbol]
   emit {kind: 'komponent', Type, key, props}
 
+# Function · tagFactory
+# Bind a tag name once so templates can call a short helper while sharing the same element builder.
+# Example    tagFactory 'main'
 tagFactory = (tag :: String) ->
-  build = (args...) -> element tag, args
+  # Function · build
+  # Forward all arguments to the shared element builder using the tag captured by the factory.
+  # Example    build args...
+  build = -> element tag, arguments
   build
 
 main = tagFactory 'main'
@@ -99,4 +169,4 @@ hr = tagFactory 'hr'
 pre = tagFactory 'pre'
 code = tagFactory 'code'
 
-share {isolated, komponent, main, aside, header, section, footer, nav, h1, h2, div, span, p, a, button, form, input, label, textarea, ul, li, strong, br, img, hr, pre, code}
+share {checkDestination, isolated, komponent, main, aside, header, section, footer, nav, h1, h2, div, span, p, a, button, form, input, label, textarea, ul, li, strong, br, img, hr, pre, code}

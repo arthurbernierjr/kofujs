@@ -1,3 +1,7 @@
+# Kofu · site.mamba
+# Kofu docs tests for site.
+# Entry points and helpers    read, examples, browse, preview
+
 grab {test} from 'node:test'
 grab assert from 'node:assert/strict'
 grab {readFileSync, readdirSync} from 'node:fs'
@@ -8,10 +12,26 @@ grab {chromium} from 'playwright'
 grab {cs2js} from 'mambascript'
 
 pages = require '../app/pages.json'
+# Function · read
+# Read the file synchronously so site checks the stored contents before the fixture is removed.
+# Example    read("#{folder}/#{file}")
 read = (path) -> readFileSync path, 'utf8'
 
+# Function · examples
+# Run cs2js on the examples input so site can check how the compiler handles it.
+# First step    compile = (parser) -> cs2js source, {parser, bare: yes, modules: 'cjs', typeCheck:
+# 'error'}
+# Example    examples()
 examples = ->
+  # Function · check
+  # Run cs2js on the check input so examples can check how the compiler handles it.
+  # First step    compile = (parser) -> cs2js source, {parser, bare: yes, modules: 'cjs', typeCheck:
+  # 'error'}
+  # Example    check read("#{folder}/#{file}"), file
   check = (source, name) ->
+    # Function · compile
+    # Compile the fixture to JavaScript for check so the test can inspect the emitted program.
+    # Example    compile('fast')
     compile = (parser) -> cs2js source, {parser, bare: yes, modules: 'cjs', typeCheck: 'error'}
     assert.equal compile('fast'), compile('peg'), name
   forEvery folder in ['.', 'app', 'tests']
@@ -32,14 +52,30 @@ examples = ->
     if /\.(js|css|html|svg)$/.test file
       assert.doesNotMatch read("dist/site/#{file}"), /\/home\/|\/Users\/|\/var\/www\/|mongodb(\+srv)?:\/\/|\.server\.mamba\.js|sourceMappingURL=/
 
+# Function · browse
+# Open an isolated browser context with clipboard access to test the published documentation controls.
+# In the body    waitForIt context.close()
+# Example    browse browser, url
 browse = (browser, url) ->
   context = waitForIt browser.newContext {permissions: ['clipboard-read', 'clipboard-write']}
   page = waitForIt context.newPage()
   page.setDefaultTimeout 4000
   errors = []
+  # Callback · page.on
+  # Retain the failure for the final assertion, even if it occurs before the browser finishes the workflow.
+  # Example    errors.push error.message
   page.on 'pageerror', (error) -> errors.push error.message
+  # Function · fits
+  # Compare document width with the viewport to catch horizontal scrolling at narrow screen sizes.
+  # Example    fits()
   fits = -> document.documentElement.scrollWidth <= window.innerWidth
+  # Function · urls
+  # Read the actual link destinations from the document for navigation assertions.
+  # Example    urls()
   urls = -> Array.from(document.links).map (link) -> link.getAttribute 'href'
+  # Callback · pages.map
+  # In browse, the callback evaluates item[0].
+  # Example    item[0]
   paths = pages.map (item) -> item[0]
   forEvery item in pages
     response = waitForIt page.goto url + item[0]
@@ -50,11 +86,17 @@ browse = (browser, url) ->
     assert.ok (waitForIt page.title()).includes item[1]
     assert.equal (waitForIt page.locator('#kofu-data').count()), 0
     links = waitForIt page.evaluate urls
+    # Callback · links.some
+    # In urls, the callback evaluates link.includes('create-kofujs-app').
+    # Example    link.includes('create-kofujs-app')
+    assert.ok not links.some((link) -> link.includes('create-kofujs-app'))
+    if item[0] is '/releases/'
+      assert.ok links.includes 'https://mambascript.org/ecosystem/kofujs/'
     assert.ok paths.includes(link), link forEvery link in links when link.startsWith '/'
     forEvery width in [1280, 821, 390, 320]
       waitForIt page.setViewportSize {width, height: 800}
       assert.ok waitForIt page.evaluate(fits), "#{item[0]} #{width}"
-  assert.equal (waitForIt page.request.get(url + '/kofujs-2.0.0-alpha.1.zip')).status(), 404
+  assert.equal (waitForIt page.request.get(url + '/kofujs-2.0.2-candidate-1.zip')).status(), 404
   absent = waitForIt page.request.get url + '/missing/'
   assert.equal absent.status(), 404
 
@@ -74,6 +116,9 @@ browse = (browser, url) ->
   waitForIt page.waitForURL url + '/docs/models/'
   waitForIt page.setViewportSize {width: 1280, height: 800}
   waitForIt page.goto url
+  # Function · click
+  # Activate the control by its accessible role and name so the test also checks how users find it.
+  # Example    page.click '.menu'
   click = (name) -> page.getByRole('button', {name, exact: yes}).click()
   waitForIt click '+'
   waitForIt page.locator('.stage').getByText('1', {exact: yes}).waitFor()
@@ -87,11 +132,18 @@ browse = (browser, url) ->
   assert.deepEqual (waitForIt page.locator('.stage li').allTextContents()), ['Sky', 'Indigo', 'Cobalt']
   waitForIt click 'Copy List.mamba'
   waitForIt page.getByText('Copied').waitFor()
+  # Function · clipboard
+  # In browse, clipboard evaluates navigator.clipboard.readText().
+  # Example    clipboard()
   clipboard = -> navigator.clipboard.readText()
   assert.equal (waitForIt page.evaluate(clipboard)), read('app/List.mamba').trim().replaceAll('@kofu/', 'kofujs/')
   assert.deepEqual errors, []
   waitForIt context.close()
 
+# Function · preview
+# The preview step in site coordinates express, app.use and express.static.
+# In the body    waitForIt browser.close()
+# Example    preview()
 preview = ->
   app = express()
   app.use express.static 'dist/site'
@@ -105,5 +157,13 @@ preview = ->
     if browser
       waitForIt browser.close()
 
+# Test · Docs and published snippets agree under both strict parsers
+# Register examples as the handler for “Docs and published snippets agree under both strict parsers” so
+# the runner waits for its result and reports failures under this case.
+# Example    mamba --strict tests/site.mamba
 test 'Docs and published snippets agree under both strict parsers', examples
+# Test · Rendered pages, links, mobile navigation, search, previews and private release artifacts
+# Register preview as the handler for “Rendered pages, links, mobile navigation, search, previews and
+# private release artifacts” so the runner waits for its result and reports failures under this case.
+# Example    mamba --strict tests/site.mamba
 test 'Rendered pages, links, mobile navigation, search, previews and private release artifacts', preview

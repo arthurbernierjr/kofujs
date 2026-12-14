@@ -1,3 +1,7 @@
+# Kofu · acceptance.mamba
+# Support 10.3 with the acceptance module.
+# Entry points and helpers    fixture, check
+
 grab assert from 'node:assert/strict'
 
 entry = """
@@ -6,9 +10,20 @@ grab AiPanel from './AiPanel'
 mount AiPanel, document.getElementById('root')
 """
 
+# Function · fixture
+# Buffer the submission before replying with a controlled stream for the lesson's client.
+# In the body    setTimeout finish, 40
+# Example    fixture req, res
 fixture = (req, res) ->
   body = ''
+  # Callback · req.on
+  # In fixture, the callback evaluates body += chunk.
+  # Example    body += chunk
   req.on 'data', (chunk) -> body += chunk
+  # Callback · req.on
+  # Choose between denial and a streamed response using the completed request's text field.
+  # In the body    setTimeout finish, 40
+  # Example    req.on 'end', -> …
   req.on 'end', ->
     {text} = JSON.parse body
     if text is 'denied'
@@ -18,6 +33,9 @@ fixture = (req, res) ->
     if req.url is '/api/ai/summarize'
       return res.end JSON.stringify({summary: 'Short answer'})
     res.writeHead 200, {'Content-Type': 'text/event-stream'}
+    # Function · frame
+    # In fixture, frame evaluates 'data: ' + JSON.stringify(value) + '\n\n'.
+    # Example    frame({type: 'text', text: 'First'})
     frame = (value) -> 'data: ' + JSON.stringify(value) + '\n\n'
     if text is 'hold'
       res.write frame({type: 'text', text: 'First'})
@@ -25,14 +43,31 @@ fixture = (req, res) ->
     bytes = Buffer.from frame({type: 'text', text: 'Hello 🐍 <b>world</b>'})
     split = bytes.indexOf('🐍') + 2
     res.write bytes.subarray(0, split)
+    # Function · finish
+    # Send the rest of the split frame followed by a completion event to test incremental decoding.
+    # In the body    res.end frame({type: 'done'})
+    # Example    finish()
     finish = ->
       res.write bytes.subarray(split)
       res.end frame({type: 'done'})
     setTimeout finish, 40
 
+# Function · check
+# Drive the application workflow and verify the browser output after each interaction.
+# First step    see = (text) -> page.getByText(text, {exact: yes}).waitFor()
+# Example    waitForIt check page
 check = (page, url, lab) ->
+  # Function · see
+  # Wait for the expected text to appear after the action, allowing time for asynchronous rendering.
+  # Example    see 'Short answer'
   see = (text) -> page.getByText(text, {exact: yes}).waitFor()
+  # Function · click
+  # Activate the control by its accessible role and name so the test also checks how users find it.
+  # Example    click 'Summarize'
   click = (name) -> page.getByRole('button', {name, exact: yes}).click()
+  # Function · fill
+  # Locate a form control through its visible label so the workflow depends on correctly associated fields.
+  # Example    fill 'Document', 'normal'
   fill = (title, text) -> page.getByLabel(title, {exact: yes}).fill text
   waitForIt page.goto url
   waitForIt fill 'Document', 'normal'

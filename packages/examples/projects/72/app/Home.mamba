@@ -1,0 +1,37 @@
+# Kofu · Home.mamba
+# Render the Team inbox project. The route provides props to Home and Kofu binds the same view in the
+# browser.
+
+grab {Lab} from './Lab'
+
+# Blueprint · Home
+# Render the Team inbox project. The route provides props to Home and Kofu binds the same view in the
+# browser.
+# Methods    initial, summary, change
+# Example    make Home
+blueprint Home inheritsFrom Lab
+  number: '72'
+  title: 'Team inbox'
+  controls: ['Read Design', 'Read Code']
+  storage: 'memory'
+  # Method · Home.initial
+  # Create fresh state for this instance so a later mount starts with its own initial values.
+  # Example    @initial()
+  initial: -> {unread: [2, 3]}
+  # Method · Home.summary
+  # In Home, Home.summary evaluates "Design " + s.unread[0] + " · Code " + s.unread[1].
+  # Example    @summary s
+  summary: (s) -> "Design " + s.unread[0] + " · Code " + s.unread[1]
+
+  # Method · Home.change
+  # Clear the selected conversation's unread count while retaining counts for other threads.
+  # Example    @change s, action
+  change: (s, action :: String) ->
+    consider action
+      when 'Read Design'
+        s.unread[0] = 0
+      when 'Read Code'
+        s.unread[1] = 0
+    s
+
+share {Home}

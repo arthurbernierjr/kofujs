@@ -1,3 +1,7 @@
+# Kofu · support.mamba
+# Kofu server tests for support.
+# Entry points and helpers    load, listen, request, session
+
 grab {registerHooks} from 'node:module'
 grab path from 'node:path'
 grab {pathToFileURL} from 'node:url'
@@ -11,9 +15,18 @@ file = path.join root, 'api/todos.server.mamba'
 
 # External fixtures can live outside this package. Use the same server and
 # driver for them, without editing their imports or requiring a sibling install.
+# Function · load
+# External fixtures can live outside this package. Use the same server and driver for them, without
+# editing their imports or requiring a sibling install.
+# In the body    hooks.deregister()
+# Example    load file
 load = (name) ->
   serverURL = pathToFileURL require.resolve('@kofu/server')
   mongoURL = pathToFileURL require.resolve('mongodb')
+  # Function · resolve
+  # Redirect the server import to the fixture URL and forward other names to the module loader.
+  # In the body    next id, context
+  # Example    require.resolve('@kofu/server')
   resolve = (id, context, next) ->
     if id is '@kofu/server'
       return {url: serverURL.href, shortCircuit: yes}
@@ -29,6 +42,10 @@ load = (name) ->
 functions = load file
 manifest = createManifest [{name: 'todos', file, functions}]
 
+# Function · listen
+# Start a local action server with configurable limits and readiness behavior for HTTP tests.
+# In the body    {origin, app, close}
+# Example    app.listen 0, '127.0.0.1'
 listen = (actions, todos, maxActions, ready, readyTimeoutMs) ->
   app = express()
   app.disable 'x-powered-by'
@@ -36,10 +53,18 @@ listen = (actions, todos, maxActions, ready, readyTimeoutMs) ->
   waitForIt once server, 'listening'
   origin = "http://127.0.0.1:#{server.address().port}"
   secret = randomBytes 32
+  # Function · context
+  # Attach the anonymous viewer and test collection to the request's action context.
+  # In the body    todos: todos
+  # Example    context request
   context = (request) ->
     viewerId: anonymousViewer request
     todos: todos
   app.use serve {actions, context, origin, secret, maxActions, ready, readyTimeoutMs}
+  # Function · close
+  # Begin listening for shutdown before closing the server and releasing its connections.
+  # In the body    finished
+  # Example    server.close()
   close = ->
     finished = once server, 'close'
     server.close()
@@ -47,6 +72,10 @@ listen = (actions, todos, maxActions, ready, readyTimeoutMs) ->
     finished
   {origin, app, close}
 
+# Function · request
+# Send an action request with JSON headers and any per-test session settings.
+# In the body    {status: response.status, data, headers: response.headers}
+# Example    request origin, 'session', {}
 request = (origin, name, payload, options = {}) ->
   headers =
     'Content-Type': 'application/json'
@@ -57,11 +86,18 @@ request = (origin, name, payload, options = {}) ->
   data = waitForIt response.json()
   {status: response.status, data, headers: response.headers}
 
+# Function · session
+# Start a session and capture the response cookie for later requests by the same viewer.
+# First step    result = waitForIt request origin, 'session', {}
+# Example    session origin
 session = (origin) ->
   result = waitForIt request origin, 'session', {}
   cookie = result.headers.get 'set-cookie'
   pair = cookie.split(';')[0]
   headers = {Cookie: pair, 'X-Kofu-CSRF': result.data.token}
+  # Function · call
+  # In session, call evaluates request origin, "actions/#{name}", {input}, {headers}.
+  # Example    call name, input
   call = (name, input = nothing) ->
     request origin, "actions/#{name}", {input}, {headers}
   {call, cookie, headers}

@@ -1,22 +1,46 @@
+# Kofu · Komponent.mamba
+# Own the state and lifecycle of a Kofu component while keeping the renderer callback private.
+# Entry points and helpers    checkState, initializeKomponent, createKomponent, releaseKomponent
+
 grab {Events} from './Events'
 
 # A renderer owns presentation. Keep its callback out of application state.
 renderers = make WeakMap()
 initializing = make WeakSet()
 
+# Function · checkState
+# Reject null, arrays and primitive state before an invalid update can reach the renderer.
+# Example    checkState {count: 0}
 checkState = (value) ->
   unless typeof value is 'object' and value isnt nothing and not Array.isArray(value)
     panic make TypeError 'Komponent state must be an object.'
   value
 
+# Blueprint · Komponent
+# Own the state and lifecycle of a Kofu component while keeping the renderer callback private.
+# Methods    prevState, setState, rePresent
+# Example    make Komponent
 blueprint Komponent inheritsFrom Events
+  # Method · Komponent.constructor
+  # Initialize event handling and expose props immediately. State initialization waits for the
+  # complete derived instance.
+  # Example    super props
   constructor: (props = {}) ->
     super()
     @props = props
     @previous = nothing
 
+  # Method · Komponent.prevState
+  # Read the last retained state so an update hook can compare values without mutating the snapshot.
+  # Example    previous = counter.prevState()
   prevState: -> @previous
 
+  # Method · Komponent.setState
+  # @reference component
+  # Pass an object or a function of current state and props. Kofu creates a new state object by
+  # merging the returned fields at the top level, then asks the mounted renderer to present again.
+  # Passing yes as the second argument remembers the previous state for prevState().
+  # Example    @setState {count: @state.count + 1}, yes
   setState: (update, keepLastState :: Boolean = no) ->
     patch = if typeof update is 'function' then update @state, @props otherwise update
     checkState patch
@@ -26,12 +50,19 @@ blueprint Komponent inheritsFrom Events
     @rePresent()
 
   # A model event may pass arguments. Only the component itself goes to the renderer.
+  # Method · Komponent.rePresent
+  # Request an update from the owning renderer. Detached instances have no renderer to notify.
+  # Example    counter.rePresent()
   rePresent: =>
     invalidate = renderers.get @
     if invalidate
       invalidate @
 
 # Wait until subclass construction finishes so explicit JS state takes precedence.
+# Function · initializeKomponent
+# Wait until construction finishes to resolve initial state and run the genesis hook once. Release
+# listeners on failure.
+# Example    initializeKomponent instance, invalidate
 initializeKomponent = (instance, invalidate) ->
   if renderers.has(instance) or initializing.has(instance)
     return instance
@@ -42,17 +73,23 @@ initializeKomponent = (instance, invalidate) ->
     if instance.komponentGenesis
       instance.komponentGenesis()
     renderers.set instance, invalidate
-    instance
   onFail error
     instance.stopListening()
     panic error
   regardless
     initializing.delete instance
+  instance
 
+# Function · createKomponent
+# Construct the requested type with its props, then hand it to the lifecycle initializer.
+# Example    createKomponent Type, props, invalidate
 createKomponent = (Type, props = {}, invalidate) ->
   instance = make Type props
   initializeKomponent instance, invalidate
 
+# Function · releaseKomponent
+# Drop the renderer reference so late model events cannot update a detached component.
+# Example    releaseKomponent instance
 releaseKomponent = (instance) ->
   renderers.delete instance
 

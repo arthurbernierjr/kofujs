@@ -1,7 +1,17 @@
+# Kofu · orders.server.mamba
+# Support the Offline store project through its orders.server module.
+
 grab {serverFn, problem} from 'kofujs/server'
 available = 1
 receipts = make Map()
+# Callback · serverFn
+# In orders server, the callback evaluates available.
+# Example    available
 stock = serverFn -> available
+# Callback · serverFn
+# Validate the requested order identifier before looking it up for this caller.
+# In the body    {available, accepted: receipts.get(key)}
+# Example    order = serverFn (id, context) -> …
 order = serverFn (id, context) ->
   unless typeof id is 'string' and /^[a-f0-9-]{36}$/.test id
     panic problem 400, 'Order id required'

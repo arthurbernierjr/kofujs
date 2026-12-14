@@ -1,16 +1,44 @@
+# Kofu · Counter.mamba
+# Build the Kofu documentation counter module for the preview site.
+
 grab {Komponent} from '@kofu/core'
 grab {button, div, span} from '@kofu/view'
 
+# Blueprint · Counter
+# Build the Kofu documentation counter module for the preview site.
+# Methods    state, step, present
+# Example    make Counter
 blueprint Counter inheritsFrom Komponent
+  # Method · Counter.state
+  # In Counter, Counter.state evaluates count: 0.
+  # Example    @state()
   state: ->
     count: 0
 
+  # Method · Counter.step
+  # Schedule the state change for Counter step through Kofu so the component refreshes after the
+  # interaction.
+  # Example    @step(-1)
   step: (delta) => @setState count: @state.count + delta
 
+  # Method · Counter.present
+  # Describe the Counter view for Kofu. Rendering collects its child nodes and reactive reads.
+  # First step    button {onclick: => @step(-1)}, '−'
+  # Example    @present()
   present: ->
+    # Callback · div
+    # Group the button, @step, span view calls under Counter.present so Kofu attaches their output to
+    # the same parent.
+    # Example    div '.counter', => …
     div '.counter', =>
+      # Function · onclick
+      # In Counter.present, onclick evaluates @step(-1).
+      # Example    onclick()
       button {onclick: => @step(-1)}, '−'
       span {'aria-live': 'polite'}, @state.count
+      # Function · onclick
+      # In Counter.present, onclick evaluates @step 1.
+      # Example    onclick()
       button {onclick: => @step 1}, '+'
 
 share {Counter}

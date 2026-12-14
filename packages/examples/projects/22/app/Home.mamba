@@ -1,0 +1,39 @@
+# Kofu · Home.mamba
+# Render the Nearest stops project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+
+grab {Lab} from './Lab'
+
+# Blueprint · Home
+# Render the Nearest stops project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+# Methods    initial, summary, change
+# Example    make Home
+blueprint Home inheritsFrom Lab
+  number: '22'
+  title: 'Nearest stops'
+  controls: ['Move halfway', 'Move east', 'Move west']
+  storage: 'memory'
+  # Method · Home.initial
+  # Create fresh state for this instance so a later mount starts with its own initial values.
+  # Example    @initial()
+  initial: -> {x: 0}
+  # Method · Home.summary
+  # Work with s in Home.
+  # Example    @summary s
+  summary: (s) -> if s.x is 5 then "Pier and Park · 5" otherwise (if s.x < 5 then "Pier · " otherwise "Park · ") + Math.min(s.x, 10 - s.x)
+
+  # Method · Home.change
+  # Move the horizontal coordinate to the position requested by the selected direction.
+  # Example    @change s, action
+  change: (s, action :: String) ->
+    consider action
+      when 'Move halfway'
+        s.x = 5
+      when 'Move east'
+        s.x = 9
+      when 'Move west'
+        s.x = 2
+    s
+
+share {Home}

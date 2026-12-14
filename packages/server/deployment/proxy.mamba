@@ -1,3 +1,7 @@
+# Kofu · proxy.mamba
+# Check proxy behavior during Kofu deployment validation.
+# Entry points and helpers    proxy
+
 grab {execFileSync, spawn} from 'node:child_process'
 grab {createHash, X509Certificate} from 'node:crypto'
 grab {readFileSync, writeFileSync} from 'node:fs'
@@ -6,6 +10,11 @@ grab path from 'node:path'
 
 # All ports belong to disposable loopback processes. Keep generated keys,
 # logs, config, pid and temporary files under the private test directory.
+# Function · proxy
+# All ports belong to disposable loopback processes. Keep generated keys, logs, config, pid and
+# temporary files under the private test directory.
+# In the body    {origin, send, agent, child, pin}
+# Example    proxy base, port, workers
 proxy = (base, port, workers) ->
   nginx = process.env.KOFU_NGINX or 'nginx'
   origin = "https://127.0.0.1:#{port}"
@@ -15,7 +24,15 @@ proxy = (base, port, workers) ->
   pin = createHash('sha256').update(key).digest 'base64'
   agent = make Agent {ca, keepAlive: yes, maxSockets: 32}
   args = ['-p', base + '/', '-c', 'nginx.conf']
+  # Function · configure
+  # Assemble the upstream list and write the proxy configuration for the isolated deployment exercise.
+  # In the body    execFileSync nginx, args.concat(['-t']), {cwd: base, stdio: 'pipe'}
+  # Example    configure workers
   configure = (ports) ->
+    # Callback · ports.map
+    # Supply the fixed value "server 127.0.0.1:#{id} max_fails=1 fail_timeout=1s;" to isolate the
+    # behavior of configure from varying input.
+    # Example    "server 127.0.0.1:#{id} max_fails=1 fail_timeout=1s;"
     upstream = ports.map (id) -> "server 127.0.0.1:#{id} max_fails=1 fail_timeout=1s;"
     config = """
       daemon off;
@@ -56,14 +73,33 @@ proxy = (base, port, workers) ->
     execFileSync nginx, args.concat(['-t']), {cwd: base, stdio: 'pipe'}
   configure workers
   child = spawn nginx, args, {cwd: base, stdio: 'ignore'}
+  # Function · send
+  # Send a probe through the proxy using POST when a body is supplied and GET otherwise.
+  # In the body    make Promise execute
+  # Example    send target, headers, body
   send = (target, headers = {}, body) ->
     method = if body? then 'POST' otherwise 'GET'
+    # Function · execute
+    # Connect the underlying HTTP request's completion and error events to the caller's promise.
+    # In the body    req.end body
+    # Example    execute resolve, reject
     execute = (resolve, reject) ->
+      # Function · receive
+      # Collect the decoded response chunks in order before delivering the complete reply.
+      # First step    response.setEncoding 'utf8'
+      # Example    receive response
       receive = (response) ->
         response.setEncoding 'utf8'
         text = ''
+        # Callback · response.on
+        # In receive, the callback evaluates text += chunk.
+        # Example    text += chunk
         response.on 'data', (chunk) -> text += chunk
         response.on 'error', reject
+        # Callback · response.on
+        # In receive, the callback evaluates resolve {status: response.statusCode, headers:
+        # response.headers, text}.
+        # Example    resolve {status: response.statusCode, headers: response.headers, text}
         response.on 'end', -> resolve {status: response.statusCode, headers: response.headers, text}
       signal = AbortSignal.timeout 10000
       req = request origin + target, {agent, headers, method, signal}, receive

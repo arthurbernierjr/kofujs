@@ -1,27 +1,62 @@
+# Kofu · komponent.mamba
+# Kofu core tests for komponent.
+# Entry points and helpers    construct, updates, nativeSubclass, isolated, invalidPatch
+
 grab {test} from 'node:test'
 grab assert from 'node:assert/strict'
 grab {Komponent, createKomponent, initializeKomponent} from '@kofu/core'
 grab nativeRow from './fixtures/native.cjs'
 
+# Blueprint · Probe
+# Define Probe for the surrounding test fixture.
+# Methods    state, komponentGenesis, komponentDidMount, increment
+# Example    make Probe
 blueprint Probe inheritsFrom Komponent
+  # Method · Probe.state
+  # Record initialization and seed the count from props so genesis can verify what it receives.
+  # In the body    label: 'tasks'
+  # Example    @state()
   state: ->
     @props.record 'state'
     count: @props.start
     label: 'tasks'
 
+  # Method · Probe.komponentGenesis
+  # Record the initial count and mark the component ready before checking the first render.
+  # In the body    @setState {ready: yes}
+  # Example    @komponentGenesis()
   komponentGenesis: ->
     @props.record "genesis #{@state.count}"
     @setState {ready: yes}
 
+  # Method · Probe.komponentDidMount
+  # Fail if construction invokes a mount hook before the component is attached.
+  # Example    @komponentDidMount()
   komponentDidMount: ->
     panic 'Construction must not mount the instance.'
 
+  # Method · Probe.increment
+  # Apply the Probe increment transition through the component's state API so the next presentation
+  # sees the updated values.
+  # In the body    @setState advance, yes
+  # Example    increment()
   increment: =>
+    # Function · advance
+    # In Probe.increment, advance evaluates {count: state.count + props.step}.
+    # Example    advance state, props
     advance = (state, props) -> {count: state.count + props.step}
     @setState advance, yes
 
+# Function · construct
+# Collect the values in events in encounter order so komponent can inspect the full sequence.
+# First step    events = []
+# Example    construct()
 construct = ->
   events = []
+  # Function · record
+  # Append the next entry to events in encounter order so construct can inspect what happened during
+  # the callback.
+  # Example    @props.record 'state'
   record = (value) -> events.push value
   props = {record, start: 2, step: 3}
   instance = createKomponent Probe, props, record
@@ -32,9 +67,20 @@ construct = ->
   assert.deepEqual events, ['state', 'genesis 2']
   assert.deepEqual instance.state, {count: 2, label: 'tasks', ready: yes}
 
+# Function · updates
+# The updates step in komponent coordinates changes.push, createKomponent and increment.
+# First step    changes = []
+# Example    updates()
 updates = ->
   changes = []
+  # Function · record
+  # Supply the fixed value nothing to isolate the behavior of updates from varying input.
+  # Example    @props.record 'state'
   record = -> nothing
+  # Function · invalidate
+  # Append the next entry to changes in encounter order so updates can inspect what happened during the
+  # callback.
+  # Example    invalidate instance
   invalidate = (instance) -> changes.push instance
   instance = createKomponent Probe, {record, start: 2, step: 3}, invalidate
   original = instance.state
@@ -49,8 +95,16 @@ updates = ->
   assert.deepEqual changes, [instance, instance]
   assert.equal instance.state.count, 5
 
+# Function · nativeSubclass
+# The native Subclass step in komponent coordinates labels.push, nativeRow and createKomponent.
+# First step    labels = []
+# Example    nativeSubclass()
 nativeSubclass = ->
   labels = []
+  # Function · record
+  # Append the next entry to labels in encounter order so nativeSubclass can inspect what happened
+  # during the callback.
+  # Example    @props.record 'state'
   record = (label) -> labels.push label
   NativeRow = nativeRow Komponent
   row = createKomponent NativeRow, {record, label: 'Plan'}
@@ -58,6 +112,10 @@ nativeSubclass = ->
   assert.deepEqual labels, ['Plan']
   assert.deepEqual row.state, {label: 'Plan', count: 3}
 
+# Function · isolated
+# Create separate instances and check that changes to one do not leak into the other's default state.
+# First step    first = createKomponent Komponent
+# Example    isolated()
 isolated = ->
   first = createKomponent Komponent
   second = createKomponent Komponent
@@ -65,19 +123,50 @@ isolated = ->
   assert.deepEqual second.state, {}
   assert.equal second.prevState(), nothing
 
+# Function · invalidPatch
+# Reject an invalid update before it can replace valid component state.
+# First step    changes = []
+# Example    invalidPatch()
 invalidPatch = ->
   changes = []
+  # Function · record
+  # Append the next entry to changes in encounter order so invalidPatch can inspect what happened
+  # during the callback.
+  # Example    @props.record 'state'
   record = (instance) -> changes.push instance
   instance = createKomponent Komponent, {}, record
   previous = instance.state
+  # Function · reject
+  # In invalidPatch, reject evaluates instance.setState [], yes.
+  # Example    reject()
   reject = -> instance.setState [], yes
   assert.throws reject, TypeError
   assert.equal instance.state, previous
   assert.equal instance.prevState(), nothing
   assert.equal changes.length, 0
 
+# Test · Reject invalid state before updating or requesting presentation
+# Register invalidPatch as the handler for “Reject invalid state before updating or requesting
+# presentation” so the runner waits for its result and reports failures under this case.
+# Example    mamba --strict tests/komponent.mamba
 test 'Reject invalid state before updating or requesting presentation', invalidPatch
+# Test · Props, state factory and Genesis run in order once without a mount
+# Register construct as the handler for “Props, state factory and Genesis run in order once without a
+# mount” so the runner waits for its result and reports failures under this case.
+# Example    mamba --strict tests/komponent.mamba
 test 'Props, state factory and Genesis run in order once without a mount', construct
+# Test · Bound updates merge immutable state and request presentation
+# Register updates as the handler for “Bound updates merge immutable state and request presentation” so
+# the runner waits for its result and reports failures under this case.
+# Example    mamba --strict tests/komponent.mamba
 test 'Bound updates merge immutable state and request presentation', updates
+# Test · Native JS constructor state wins over the prototype factory
+# Register nativeSubclass as the handler for “Native JS constructor state wins over the prototype
+# factory” so the runner waits for its result and reports failures under this case.
+# Example    mamba --strict tests/komponent.mamba
 test 'Native JS constructor state wins over the prototype factory', nativeSubclass
+# Test · Default state belongs to one instance
+# Register isolated as the handler for “Default state belongs to one instance” so the runner waits for
+# its result and reports failures under this case.
+# Example    mamba --strict tests/komponent.mamba
 test 'Default state belongs to one instance', isolated

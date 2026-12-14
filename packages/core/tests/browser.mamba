@@ -1,3 +1,7 @@
+# Kofu · browser.mamba
+# Kofu core tests for browser.
+# Entry points and helpers    bundle, remember, inspect, move, unmount, browserTest
+
 grab {test} from 'node:test'
 grab assert from 'node:assert/strict'
 grab {readFileSync} from 'node:fs'
@@ -6,13 +10,28 @@ grab {build} from 'esbuild'
 grab {cs2js} from 'mambascript'
 grab {chromium} from 'playwright'
 
+# Function · bundle
+# Use readFileSync to prepare the filesystem inputs for bundle in browser.
+# In the body    result.outputFiles[0].text
+# Example    bundle()
 bundle = (entry = 'tests/support/browser-entry.mamba') ->
   root = process.env.KOFU_TODO_DIR or 'tests/fixtures/todos'
+  # Function · compile
+  # Use readFileSync to prepare the filesystem inputs for compile in bundle.
+  # In the body    loader: 'js'
+  # Example    compile file
   compile = (file) ->
     source = readFileSync file.path, 'utf8'
     contents: cs2js source, {bare: yes, typeCheck: 'error', filename: file.path}
     loader: 'js'
+  # Function · actions
+  # In bundle, actions evaluates {path: path.resolve('tests/support/actions.mamba')}.
+  # Example    actions()
   actions = -> {path: path.resolve('tests/support/actions.mamba')}
+  # Function · setup
+  # Set up a browser session with the Todo fixture ready for interactions.
+  # In the body    builder.onLoad {filter: /\.mamba$/}, compile
+  # Example    setup builder
   setup = (builder) ->
     builder.onResolve {filter: /^\.\.\/\.\.\/api\/todos\.server$/}, actions
     builder.onLoad {filter: /\.mamba$/}, compile
@@ -31,12 +50,20 @@ bundle = (entry = 'tests/support/browser-entry.mamba') ->
   result.outputFiles[0].text
 
 # The following functions execute in Chromium.
+# Function · remember
+# The following functions execute in Chromium.
+# In the body    field.setSelectionRange 2, 6, 'backward'
+# Example    remember field
 remember = (field) ->
   window.field = field
   window.row = field.closest 'li'
   window.instance = window.root.instanceFor window.row
   field.setSelectionRange 2, 6, 'backward'
 
+# Function · inspect
+# Compare the focused input and its row with the saved DOM references after a list update.
+# In the body    draft: field.value
+# Example    inspect field
 inspect = (field) ->
   sameField: field is window.field
   sameRow: field.closest('li') is window.row
@@ -45,20 +72,36 @@ inspect = (field) ->
   selection: [field.selectionStart, field.selectionEnd, field.selectionDirection]
   draft: field.value
 
+# Function · move
+# In browser, move evaluates window.changeList stage.
+# Example    move stage
 move = (stage) -> window.changeList stage
+# Function · unmount
+# Release the mounted tree in browser before another case reuses the DOM container.
+# Example    window.root.unmount()
 unmount = -> window.root.unmount()
 
+# Function · browserTest
+# Exercise a keyed edit through movement and conflict, checking focus and selection in Chromium.
+# In the body    waitForIt browser.close()
+# Example    browserTest()
 browserTest = ->
   content = waitForIt bundle()
   browser = waitForIt chromium.launch()
   attempt
     page = waitForIt browser.newPage()
     errors = []
+    # Function · record
+    # Retain the failure for the final assertion, even if it occurs before the browser finishes the workflow.
+    # Example    record error
     record = (error) -> errors.push error.message
     page.on 'pageerror', record
     page.setDefaultTimeout 4000
     waitForIt page.setContent '<!doctype html><body></body>'
     waitForIt page.addScriptTag {content}
+    # Function · button
+    # Find the control by its exact accessible name so a similarly named control cannot satisfy the test.
+    # Example    button('Edit Read').click()
     button = (name) -> page.getByRole 'button', {name, exact: yes}
     assert.deepEqual errors, []
     waitForIt button('Edit Read').click()
@@ -87,14 +130,32 @@ browserTest = ->
   regardless
     waitForIt browser.close()
 
+# Test · Chromium retains edit identity, focus and selection through moves and conflict
+# Register browserTest as the handler for “Chromium retains edit identity, focus and selection through
+# moves and conflict” so the runner waits for its result and reports failures under this case.
+# Example    mamba --strict tests/browser.mamba
 test 'Chromium retains edit identity, focus and selection through moves and conflict', browserTest
 
 # A second entry mounts the unchanged TodoPage and its actual models.
+# Function · otherTab
+# A second entry mounts the unchanged TodoPage and its actual models.
+# Example    window.otherTab()
 otherTab = -> window.otherTab()
+# Function · actionNames
+# Extract action names in request order so assertions can detect extra or missing calls.
+# In the body    window.requests.map nameOf
+# Example    actionNames()
 actionNames = ->
+  # Function · nameOf
+  # In actionNames, nameOf evaluates request.name.
+  # Example    nameOf request
   nameOf = (request) -> request.name
   window.requests.map nameOf
 
+# Function · pageTest
+# Drive the mounted TodoPage through create, update, filtering and recovery before teardown.
+# In the body    waitForIt browser.close()
+# Example    pageTest()
 pageTest = ->
   content = waitForIt bundle 'tests/support/page-entry.mamba'
   root = process.env.KOFU_TODO_DIR or 'tests/fixtures/todos'
@@ -103,6 +164,9 @@ pageTest = ->
   attempt
     page = waitForIt browser.newPage {viewport: {width: 390, height: 844}}
     errors = []
+    # Function · record
+    # Retain the failure for the final assertion, even if it occurs before the browser finishes the workflow.
+    # Example    record error
     record = (error) -> errors.push error.message
     page.on 'pageerror', record
     page.setDefaultTimeout 4000
@@ -110,8 +174,17 @@ pageTest = ->
     waitForIt page.addStyleTag {content: styles}
     waitForIt page.addScriptTag {content}
     assert.deepEqual errors, []
+    # Function · button
+    # Find the control by its exact accessible name so a similarly named control cannot satisfy the test.
+    # Example    button('Edit Read').click()
     button = (name) -> page.getByRole 'button', {name, exact: yes}
+    # Function · see
+    # Wait for the expected text to appear after the action, allowing time for asynchronous rendering.
+    # Example    see '0 of 1 done'
     see = (text) -> page.getByText(text, {exact: yes}).waitFor()
+    # Function · tick
+    # Activate the control by its accessible role and name so the test also checks how users find it.
+    # Example    tick 'Plan'
     tick = (name) -> page.getByRole('checkbox', {name, exact: yes}).click()
     draft = page.getByLabel 'New task'
     waitForIt see '0 of 1 done'
@@ -155,4 +228,8 @@ pageTest = ->
   regardless
     waitForIt browser.close()
 
+# Test · Chromium runs full TodoPage CRUD, filters, conflict recovery and teardown
+# Register pageTest as the handler for “Chromium runs full TodoPage CRUD, filters, conflict recovery
+# and teardown” so the runner waits for its result and reports failures under this case.
+# Example    mamba --strict tests/browser.mamba
 test 'Chromium runs full TodoPage CRUD, filters, conflict recovery and teardown', pageTest

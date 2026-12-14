@@ -1,9 +1,17 @@
+# Kofu · store.mamba
+# Track reactive reads and notify subscribers after changes. Batches coalesce work shared by multiple
+# views.
+# Entry points and helpers    collect, batch, createStore, derived
+
 # Only the synchronous presentation frame and notification queue are shared.
 # Store values themselves belong to the caller (one data scope per request).
 reading = nothing
 queue = make Set()
 depth = 0
 
+# Function · collect
+# Collect the stores read by a computation and restore the outer collector after it finishes.
+# Example    collect sources, body
 collect = (sources, body) ->
   outer = reading
   reading = sources
@@ -12,6 +20,9 @@ collect = (sources, body) ->
   regardless
     reading = outer
 
+# Function · batch
+# Accumulate notifications across nested updates and release them when the outer batch finishes.
+# Example    batch work
 batch = (work) ->
   depth += 1
   attempt
@@ -21,18 +32,42 @@ batch = (work) ->
     unless depth
       pending = queue
       queue = make Set()
+      # Callback · pending.forEach
+      # Notify each queued publisher once after all pending writes have settled.
+      # Example    notify()
       pending.forEach (notify) -> notify()
 
+# Function · createStore
+# Create a reactive value with read, write and subscription methods. Keep its listeners private.
+# Example    counter = createStore 0
 createStore = (value) ->
   listeners = make Set()
+  # Function · get
+  # Register the current read with the active collector before returning the store's value.
+  # Example    source.get()
   get = ->
     reading?.add api
     value
+  # Function · subscribe
+  # Retain a listener and return a disposer scoped to that subscription.
+  # Example    source.subscribe changed
   subscribe = (listener) ->
     listeners.add listener
+    # Callback · inline
+    # Remove only this subscriber so other observers continue to receive updates.
+    # Example    listeners.delete listener
     -> listeners.delete listener
+  # Function · notify
+  # Deliver the store's current value to one observer.
+  # Example    notify()
   notify = (listener) -> listener value
+  # Function · publish
+  # Send a committed value to all current subscribers.
+  # Example    publish()
   publish = -> listeners.forEach notify
+  # Function · set
+  # Accept a value or updater function and avoid notifying observers when the result is unchanged.
+  # Example    set next
   set = (next) ->
     result = if typeof next is 'function' then next(value) otherwise next
     unless Object.is value, result
@@ -42,20 +77,42 @@ createStore = (value) ->
   api = {get, set, subscribe}
   api
 
+# Function · derived
+# Calculate a view of another store and notify subscribers when the derived value changes.
+# Example    double = derived counter, (n) -> n * 2
 derived = (sources, compute) ->
   inputs = if Array.isArray sources then sources otherwise [sources]
+  # Function · get
+  # Read the current inputs before evaluating the derived value.
+  # Example    source.get()
   get = ->
+    # Callback · inputs.map
+    # Get one dependency's value through its public API so dependency tracking still works.
+    # Example    source.get()
     values = inputs.map (source) -> source.get()
     compute values...
+  # Function · subscribe
+  # Subscribe to each input and remember the last derived result for comparison.
+  # Example    source.subscribe changed
   subscribe = (listener) ->
     previous = get()
+    # Function · changed
+    # Recompute after a dependency changes and suppress duplicate results using Object.is.
+    # Example    changed()
     changed = ->
       next = get()
       unless Object.is previous, next
         previous = next
         listener next
+    # Callback · inputs.map
+    # Keep a disposer for every input subscription created for the derived store.
+    # Example    source.subscribe changed
     stops = inputs.map (source) -> source.subscribe changed
-    -> stop() forEvery stop in stops
+    # Function · unsubscribe
+    # Release every input and preserve the list of disposal results.
+    # Example    unsubscribe() stops a derived total from observing its inputs.
+    unsubscribe = -> stops.map (stop) -> stop()
+    unsubscribe
   {get, subscribe}
 
 share {createStore, derived, batch, collect}

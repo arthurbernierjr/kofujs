@@ -1,0 +1,39 @@
+# Kofu · Home.mamba
+# Render the Task sorter project. The route provides props to Home and Kofu binds the same view in the
+# browser.
+
+grab {Lab} from './Lab'
+
+# Blueprint · Home
+# Render the Task sorter project. The route provides props to Home and Kofu binds the same view in the
+# browser.
+# Methods    initial, summary, change
+# Example    make Home
+blueprint Home inheritsFrom Lab
+  number: '28'
+  title: 'Task sorter'
+  controls: ['Draft on Read', 'Reverse list']
+  storage: 'memory'
+  # Method · Home.initial
+  # Create fresh state for this instance so a later mount starts with its own initial values.
+  # Example    @initial()
+  initial: -> {order: ["Read", "Write"], drafts: {Read: "", Write: ""}}
+  # Method · Home.summary
+  # In Home, Home.summary evaluates (task + s.drafts[task] forEvery task in s.order).join(" · ").
+  # Example    @summary s
+  summary: (s) -> (task + s.drafts[task] forEvery task in s.order).join(" · ")
+
+  # Method · Home.change
+  # Handle Draft on Read, Reverse list against the current drafts, order state before the page renders
+  # its next summary.
+  # First step    consider action
+  # Example    @change s, action
+  change: (s, action :: String) ->
+    consider action
+      when 'Draft on Read'
+        s.drafts.Read = " chapter"
+      when 'Reverse list'
+        s.order.reverse()
+    s
+
+share {Home}

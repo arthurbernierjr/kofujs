@@ -1,3 +1,7 @@
+# Kofu · cafe.mamba
+# Kofu server tests for cafe.
+# Entry points and helpers    read, trial, compare
+
 grab {test} from 'node:test'
 grab {gzipSync} from 'node:zlib'
 grab assert from 'node:assert/strict'
@@ -7,10 +11,18 @@ grab path from 'node:path'
 grab {tmpdir} from 'node:os'
 grab {withRuntime} from './runtime'
 
+# Function · read
+# Read the file synchronously so cafe checks the stored contents before the fixture is removed.
+# Example    read('package.json')
 read = (file) -> readFileSync file, 'utf8'
 
 # Rebuild each client in isolation. Reuse the cafe's API, styles, service
 # modules and assertions. Never seed a database supplied by the application.
+# Function · trial
+# Rebuild each client in isolation. Reuse the cafe's API, styles, service modules and assertions. Never
+# seed a database supplied by the application.
+# In the body    rmSync base, {recursive: yes, force: yes}
+# Example    trial variant, db, runtime
 trial = (variant, db, runtime) ->
   unless process.env.KOFU_CAFE_DIR
     panic 'Set KOFU_CAFE_DIR to the Goat Cafe source with dependencies installed.'
@@ -20,9 +32,15 @@ trial = (variant, db, runtime) ->
   mkdirSync cwd
   env = Object.assign {}, process.env, {NODE_ENV: 'test', SECRET: runtime.KOFU_SESSION_KEY, MONGO_URI: runtime.MONGO_URI}
   options = {env, cwd, stdio: 'inherit', timeout: 120000}
+  # Function · run
+  # In trial, run evaluates execFileSync path.join(cwd, 'node_modules/.bin', file), args, options.
+  # Example    run 'webpack', ['--mode', 'production', '--json', stats]
   run = (file, args) -> execFileSync path.join(cwd, 'node_modules/.bin', file), args, options
   attempt
     files = ['src', 'public/fonts', 'config', 'controllers', 'lib', 'models', 'routes', 'tools', 'package.json', 'webpack.config.js', 'app-server.mamba', 'server.mamba', 'seed.mamba', 'tdd/e2e.spec.mamba']
+    # Function · copy
+    # In run, copy evaluates cpSync path.join(source, file), path.join(cwd, file), {recursive: yes}.
+    # Example    copy file
     copy = (file) -> cpSync path.join(source, file), path.join(cwd, file), {recursive: yes}
     copy file forEvery file in files
     symlinkSync path.join(source, 'node_modules'), path.join(cwd, 'node_modules'), 'dir'
@@ -58,6 +76,10 @@ trial = (variant, db, runtime) ->
     body = body.replace(/^SECRET = .*$/m, 'SECRET = process.env.SECRET')
     if variant is 'kofu'
       cpSync 'tests/cafe-navigation.mamba', path.join(cwd, 'tdd/cafe-navigation.mamba')
+      # Function · addCheck
+      # Add check.
+      # In the body    text.replace line, line + "\n    waitForIt navigation.#{fn} page, base"
+      # Example    addCheck body, '1440-new-order', 'exercise'
       addCheck = (text, screenshot, fn) ->
         line = "    waitForIt shot page, '#{screenshot}'"
         assert.ok text.includes(line)
@@ -79,9 +101,23 @@ trial = (variant, db, runtime) ->
   regardless
     rmSync base, {recursive: yes, force: yes}
 
+# Function · compare
+# Run the same cafe workflow for the selected client so the reference and Kofu implementations can be
+# compared.
+# In the body    withRuntime go
+# Example    compare 'react'
 compare = (variant) ->
+  # Function · go
+  # In compare, go evaluates trial variant, db, runtime.
+  # Example    go browser, db, runtime
   go = (browser, db, runtime) -> trial variant, db, runtime
   withRuntime go
 
+# Test · Goat Cafe reference client with MongoDB
+# Run the reference client against the same cafe data to check browser behavior with MongoDB.
+# Example    compare 'react'
 test 'Goat Cafe reference client with MongoDB', -> compare 'react'
+# Test · Goat Cafe Kofu client with MongoDB and zero React imports
+# Run the Kofu client against the same cafe data to check browser behavior with MongoDB.
+# Example    compare 'kofu'
 test 'Goat Cafe Kofu client with MongoDB and zero React imports', -> compare 'kofu'

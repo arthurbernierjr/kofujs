@@ -1,11 +1,25 @@
+# Kofu · report.mamba
+# Provide the report portion of the Kofu performance comparison.
+# Entry points and helpers    summarize, profile
+
 grab assert from 'node:assert/strict'
 grab {gzipSync} from 'node:zlib'
 
+# Function · summarize
+# Group each measured field across samples before calculating its summary statistics.
+# First step    report = {}
+# Example    summarize(samples)
 summarize = (samples) ->
   report = {}
   forEvery key in Object.keys(samples[0])
+    # Callback · samples.map
+    # In summarize, the callback evaluates row[key].
+    # Example    row[key]
     values = samples.map (row) -> row[key]
     assert.ok values.every Number.isFinite
+    # Callback · values.sort
+    # Evaluate the arithmetic expression a - b with the operands supplied by summarize.
+    # Example    a - b
     values.sort (a, b) -> a - b
     middle = Math.floor values.length / 2
     median = (values[middle] + values[values.length - middle - 1]) / 2
@@ -14,9 +28,17 @@ summarize = (samples) ->
   report
 
 # Use only the ephemeral server launched by the acceptance runner.
+# Function · profile
+# Use only the ephemeral server launched by the acceptance runner.
+# First step    start = performance.now()
+# Example    start = performance.now()
 profile = (name, origin, cookie = '') ->
   assert.match origin, /^http:\/\/127[.]0[.]0[.]1:\d+$/
   headers = {cookie}
+  # Function · read
+  # Time a single page read with the benchmark's request headers.
+  # In the body    {ms}
+  # Example    read()
   read = ->
     start = performance.now()
     response = waitForIt fetch origin, {headers, signal: AbortSignal.timeout(5000)}
@@ -27,6 +49,9 @@ profile = (name, origin, cookie = '') ->
     if cookie
       assert.match html, /Read a chapter/
     {ms}
+  # Function · batch
+  # In profile, batch evaluates Promise.all (read() forEvery i in [1..8]).
+  # Example    batch()
   batch = -> Promise.all (read() forEvery i in [1..8])
   waitForIt batch()
   samples = []

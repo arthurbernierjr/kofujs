@@ -1,8 +1,16 @@
+# Kofu · heap.mamba
+# Check heap behavior during Kofu deployment validation.
+# Entry points and helpers    sample
+
 # Optional diagnostic preload for the surviving worker only. Forced collection
 # changes timings. Never use this mode to establish latency or throughput.
 unless typeof global.gc is 'function'
   panic 'Heap sampling requires an isolated diagnostic worker.'
 start = performance.now()
+# Function · sample
+# Trigger collection before sampling process memory so consecutive readings are comparable.
+# In the body    present 'Collected worker bytes', JSON.stringify({seconds, rss, heapUsed, external})
+# Example    sample()
 sample = ->
   global.gc()
   global.gc()

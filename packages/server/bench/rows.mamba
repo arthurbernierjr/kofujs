@@ -1,5 +1,12 @@
+# Kofu · rows.mamba
+# Provide the rows portion of the Kofu performance comparison.
+# Entry points and helpers    kofu, react, preact, literal, lit, svelte
+
 grab {Komponent, mount, hydrate} from '@kofu/core'
 grab {ul, li, span} from '@kofu/view'
+grab {createElement} from 'react'
+grab {createRoot} from 'react-dom/client'
+grab {flushSync: commit} from 'react-dom'
 grab {h, render} from 'preact'
 grab {html, render: paint} from 'lit'
 grab {repeat} from 'lit/directives/repeat.js'
@@ -7,54 +14,162 @@ grab {flushSync} from 'svelte'
 grab List from 'bench:list'
 grab {routes} from './view'
 
+# Blueprint · Rows
+# Define Rows for rows.
+# Methods    present
+# Example    make Rows
 blueprint Rows inheritsFrom Komponent
+  # Method · Rows.present
+  # Describe the Rows view for Kofu. Rendering collects its child nodes and reactive reads.
+  # In the body    ul @props.rows.map(item)
+  # Example    @present()
   present: ->
+    # Function · item
+    # Work with row in Rows.present.
+    # Example    item row
     item = (row) => li {key: row.id, 'data-id': row.id, className: (if row.id is @props.selected then 'selected' otherwise '')}, span(row.label)
     ul @props.rows.map(item)
 
+# Function · kofu
+# Mount the kofu version of the benchmark using the same row data and operations as the other clients.
+# In the body    {update, dispose}
+# Example    kofu host
 kofu = (host) ->
   root = mount Rows, host, {rows: []}
+  # Function · update
+  # Apply the next row set through kofu's update API before the benchmark measures the resulting DOM.
+  # Example    root.update props
   update = (props) -> root.update props
+  # Function · dispose
+  # Release the mounted tree in kofu before another case reuses the DOM container.
+  # Example    dispose()
   dispose = -> root.unmount()
   {update, dispose}
 
-preact = (host) ->
+# Function · react
+# Mount the react version of the benchmark using the same row data and operations as the other clients.
+# In the body    {update, dispose}
+# Example    react host
+react = (host) ->
+  root = createRoot host
+  # Function · update
+  # Apply the next row set through react's update API before the benchmark measures the resulting DOM.
+  # In the body    commit paintRows
+  # Example    root.update props
   update = ({rows, selected}) ->
+    # Function · item
+    # Build a keyed list row with the data attributes needed to check ordering after each benchmark
+    # step.
+    # In the body    createElement 'li', props, createElement('span', nothing, row.label)
+    # Example    item row
+    item = (row) ->
+      props = {key: row.id, 'data-id': row.id, className: (if row.id is selected then 'selected' otherwise '')}
+      createElement 'li', props, createElement('span', nothing, row.label)
+    # Function · paintRows
+    # In update, paintRows evaluates root.render createElement('ul', nothing, rows.map(item)).
+    # Example    paintRows()
+    paintRows = -> root.render createElement('ul', nothing, rows.map(item))
+    commit paintRows
+  # Function · dispose
+  # Release the mounted tree in react before another case reuses the DOM container.
+  # Example    dispose()
+  dispose = -> root.unmount()
+  {update, dispose}
+
+# Function · preact
+# Mount the preact version of the benchmark using the same row data and operations as the other
+# clients.
+# In the body    {update, dispose}
+# Example    preact host
+preact = (host) ->
+  # Function · update
+  # Apply the next row set through preact's update API before the benchmark measures the resulting DOM.
+  # In the body    render h('ul', nothing, rows.map(item)), host
+  # Example    root.update props
+  update = ({rows, selected}) ->
+    # Function · item
+    # Work with row in update.
+    # Example    item row
     item = (row) -> h 'li', {key: row.id, 'data-id': row.id, className: (if row.id is selected then 'selected' otherwise '')}, h('span', nothing, row.label)
     render h('ul', nothing, rows.map(item)), host
+  # Function · dispose
+  # In preact, dispose evaluates render nothing, host.
+  # Example    dispose()
   dispose = -> render nothing, host
   {update, dispose}
 
 # Stable literal segments, identical to a tagged template call.
+# Function · literal
+# Stable literal segments, identical to a tagged template call.
+# In the body    Object.freeze strings
+# Example    literal ['<ul>', '</ul>']
 literal = (strings) ->
   strings.raw = strings.slice()
   Object.freeze strings
 listParts = literal ['<ul>', '</ul>']
 rowParts = literal ['<li data-id="', '" class="', '"><span>', '</span></li>']
 
+# Function · lit
+# Mount the lit version of the benchmark using the same row data and operations as the other clients.
+# In the body    {update, dispose}
+# Example    lit host
 lit = (host) ->
+  # Function · key
+  # In lit, key evaluates row.id.
+  # Example    key row
   key = (row) -> row.id
+  # Function · update
+  # Apply the next row set through lit's update API before the benchmark measures the resulting DOM.
+  # In the body    paint html(listParts, repeat(rows, key, item)), host
+  # Example    root.update props
   update = ({rows, selected}) ->
+    # Function · item
+    # Use html rowParts, row.id, (if row.id is selected then 'selected' otherwise ''), row.label to compute
+    # the value needed by update.
+    # Example    item row
     item = (row) -> html rowParts, row.id, (if row.id is selected then 'selected' otherwise ''), row.label
     paint html(listParts, repeat(rows, key, item)), host
+  # Function · dispose
+  # In lit, dispose evaluates paint nothing, host.
+  # Example    dispose()
   dispose = -> paint nothing, host
   {update, dispose}
 
+# Function · svelte
+# Mount the svelte version of the benchmark using the same row data and operations as the other
+# clients.
+# In the body    {update, dispose}
+# Example    svelte host
 svelte = (host) ->
   list = make List {target: host, props: {rows: [], selected: 0}}
+  # Function · update
+  # Apply the next row set through svelte's update API before the benchmark measures the resulting DOM.
+  # In the body    flushSync()
+  # Example    root.update props
   update = (props) ->
     list.$set props
     flushSync()
+  # Function · dispose
+  # In svelte, dispose evaluates list.$destroy().
+  # Example    dispose()
   dispose = -> list.$destroy()
   {update, dispose}
 
-adapters = {Kofu: kofu, Preact: preact, Lit: lit, Svelte: svelte}
+adapters = {Kofu: kofu, React: react, Preact: preact, Lit: lit, Svelte: svelte}
+# Function · sample
+# Mount the chosen adapter in the benchmark host and measure its update sequence.
+# In the body    host.replaceWith host.cloneNode(no)
+# Example    sample name
 sample = (name) ->
   host = document.getElementById 'kofu'
   {update, dispose} = adapters[name] host
   rows = []
   selected = 0
   times = {}
+  # Function · step
+  # Prepare the data change before starting the clock so the measurement covers the UI update.
+  # In the body    nodes
+  # Example    step 'update10th', change
   step = (label, change) ->
     change()
     start = performance.now()
@@ -65,41 +180,89 @@ sample = (name) ->
     nodes = host.querySelectorAll 'li'
     unless nodes.length is rows.length and (not rows.length or height > 0)
       panic make Error "#{name} #{label} count"
+    # Function · check
+    # Compare the indexed DOM node with its expected record to detect fast but incorrect updates.
+    # First step    node = nodes[i]
+    # Example    check row, i
     check = (row, i) ->
       node = nodes[i]
       unless node.dataset.id is String(row.id) and node.textContent is row.label and node.classList.contains('selected') is (row.id is selected)
         panic make Error "#{name} #{label} incorrect row #{i}"
     rows.forEach check
     nodes
+  # Function · makeRows
+  # Make rows.
+  # In the body    (row(i + offset) forEvery i in [1..n])
+  # Example    makeRows 1000
   makeRows = (n, offset = 0) ->
+    # Function · row
+    # In makeRows, row evaluates {id, label: "Item #{id}"}.
+    # Example    row(i + offset)
     row = (id) -> {id, label: "Item #{id}"}
     (row(i + offset) forEvery i in [1..n])
   attempt
     waitForIt update {rows, selected}
+    # Callback · step
+    # Populate the initial thousand rows for the mount timing.
+    # Example    rows = makeRows 1000
     initial = waitForIt step 'create1k', -> rows = makeRows 1000
+    # Function · change
+    # Measure a value change independently of moving or replacing a row.
+    # First step    patch = (row, i) -> if i % 10 is 0 then {id: row.id, label: row.label + ' !!!'}
+    # otherwise row
+    # Example    change()
     change = ->
+      # Function · patch
+      # Check i % 10 is 0 then {id: row.id, label: row.label + ' !!!'} otherwise row before continuing in
+      # change.
+      # Condition    if i % 10 is 0 then {id: row.id, label: row.label + ' !!!'} otherwise row
+      # Example    patch row, i
       patch = (row, i) -> if i % 10 is 0 then {id: row.id, label: row.label + ' !!!'} otherwise row
       rows = rows.map patch
     waitForIt step 'update10th', change
+    # Callback · step
+    # Select the second identifier to measure the cost of changing one selection.
+    # Example    selected = 2
     waitForIt step 'select', -> selected = 2
+    # Function · swap
+    # Exchange two rows to test identity preservation during reordering.
+    # In the body    [rows[1], rows[998]] = [rows[998], rows[1]]
+    # Example    swap()
     swap = ->
       rows = rows.slice()
       [rows[1], rows[998]] = [rows[998], rows[1]]
     moved = waitForIt step 'swap', swap
     unless moved[998] is initial[1] and moved[1] is initial[998]
       panic make Error "#{name} did not preserve keyed rows"
+    # Callback · step
+    # Drop the first row to exercise keyed reconciliation of the remaining rows.
+    # Example    rows = rows.slice 1
     waitForIt step 'remove', -> rows = rows.slice 1
+    # Function · replace
+    # Replace the benchmark rows to measure the cost of rebuilding the list.
+    # First step    rows = makeRows 10000, 1000
+    # Example    replace()
     replace = ->
       rows = makeRows 10000, 1000
       selected = 0
     waitForIt step 'replace10k', replace
+    # Callback · step
+    # Append a thousand new records with IDs outside the existing range.
+    # Example    rows = rows.concat makeRows(1000, 11000)
     waitForIt step 'append1k', -> rows = rows.concat makeRows(1000, 11000)
+    # Callback · step
+    # Remove the entire result set for the final render measurement.
+    # Example    rows = []
     waitForIt step 'clear', -> rows = []
     times
   regardless
     dispose()
     host.replaceWith host.cloneNode(no)
 
+# Function · adoption
+# Remember the server-rendered node before hydration so the benchmark can detect replacement.
+# In the body    {hydrate500: elapsed}
+# Example    adoption()
 adoption = ->
   host = document.getElementById 'kofu'
   original = host.querySelectorAll '*'
@@ -109,6 +272,9 @@ adoption = ->
   root = waitForIt hydrate {routes}
   elapsed = performance.now() - start
   current = host.querySelectorAll '*'
+  # Function · same
+  # Evaluate node is current[index] as the selection condition used by adoption.
+  # Example    same node, index
   same = (node, index) -> node is current[index]
   unless current.length is 500 and Array.from(original).every(same) and host.lastElementChild.lastElementChild.textContent is 'Item 499'
     panic 'Hydration replaced or lost server elements.'

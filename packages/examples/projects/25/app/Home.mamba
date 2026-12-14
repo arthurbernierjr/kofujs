@@ -1,0 +1,46 @@
+# Kofu · Home.mamba
+# Render the Tic-tac-toe replay project. The route provides props to Home and Kofu binds the same view
+# in the browser.
+
+grab {Lab} from './Lab'
+
+# Blueprint · Home
+# Render the Tic-tac-toe replay project. The route provides props to Home and Kofu binds the same view
+# in the browser.
+# Methods    initial, summary, change
+# Example    make Home
+blueprint Home inheritsFrom Lab
+  number: '25'
+  title: 'Tic-tac-toe replay'
+  controls: ['X takes left', 'O takes center', 'Replay']
+  storage: 'memory'
+  # Method · Home.initial
+  # Create fresh state for this instance so a later mount starts with its own initial values.
+  # Example    @initial()
+  initial: -> {turns: [], board: ["-", "-", "-"]}
+  # Method · Home.summary
+  # In Home, Home.summary evaluates s.board.join("") + " · moves " + s.turns.length.
+  # Example    @summary s
+  summary: (s) -> s.board.join("") + " · moves " + s.turns.length
+
+  # Method · Home.change
+  # Handle X takes left, O takes center, Replay against the current turns, board state before the page
+  # renders its next summary.
+  # Condition    unless s.turns.length
+  # Example    @change s, action
+  change: (s, action :: String) ->
+    consider action
+      when 'X takes left'
+        unless s.turns.length
+          s.turns.push 0
+          s.board[0] = 'X'
+      when 'O takes center'
+        if s.turns.length is 1
+          s.turns.push 1
+          s.board[1] = 'O'
+      when 'Replay'
+        s.board = ['-', '-', '-']
+        s.board[cell] = ['X', 'O'][index] forEvery cell, index in s.turns
+    s
+
+share {Home}

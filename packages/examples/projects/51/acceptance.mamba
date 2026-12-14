@@ -1,0 +1,17 @@
+# Kofu · acceptance.mamba
+# Exercise Warehouse bins in a real browser. The project runner passes an open page to check and awaits
+# its assertions.
+# Entry points and helpers    check
+
+grab {exercise, finish} from '../check-lab'
+
+# Function · check
+# Drive the Warehouse bins workflow and verify the browser output after each interaction.
+# In the body    waitForIt finish page
+# Example    waitForIt check page
+check = (page) ->
+  waitForIt exercise page, 'Move ten', '6 · 2 · total 8'
+  waitForIt exercise page, 'Move two', '4 · 4 · total 8'
+  waitForIt finish page
+
+share {check}

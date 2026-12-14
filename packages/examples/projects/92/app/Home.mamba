@@ -1,0 +1,42 @@
+# Kofu · Home.mamba
+# Render the Shared canvas project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+
+grab {Lab} from './Lab'
+
+# Blueprint · Home
+# Render the Shared canvas project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+# Methods    initial, summary, change
+# Example    make Home
+blueprint Home inheritsFrom Lab
+  number: '92'
+  title: 'Shared canvas'
+  controls: ['Drag', 'Peer paints', 'Undo drag']
+  storage: 'memory'
+  # Method · Home.initial
+  # Create fresh state for this instance so a later mount starts with its own initial values.
+  # Example    @initial()
+  initial: -> {x: 0, color: "Gold", history: []}
+  # Method · Home.summary
+  # In Home, Home.summary evaluates s.color + " at " + s.x.
+  # Example    @summary s
+  summary: (s) -> s.color + " at " + s.x
+
+  # Method · Home.change
+  # Handle Drag, Peer paints, Undo drag against the current history, x, color state before the page
+  # renders its next summary.
+  # First step    consider action
+  # Example    @change s, action
+  change: (s, action :: String) ->
+    consider action
+      when 'Drag'
+        s.history.push s.x
+        s.x += 10
+      when 'Peer paints'
+        s.color = "Blue"
+      when 'Undo drag'
+        s.x = s.history.pop() orElse s.x
+    s
+
+share {Home}

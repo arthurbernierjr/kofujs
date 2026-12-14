@@ -1,12 +1,34 @@
+# Kofu · Home.mamba
+# Starter Home module for the basic template. The generator copies this file into the new application.
+
 grab {Komponent} from '@kofu/core'
 grab {main, span, h1, p, button} from '@kofu/view'
 
+# Blueprint · Home
+# Starter Home module for the basic template. The generator copies this file into the new application.
+# Methods    state, add, present
+# Example    make Home
 blueprint Home inheritsFrom Komponent
+  # Method · Home.state
+  # In Home, Home.state evaluates count: 0.
+  # Example    @state()
   state: ->
     count: 0
+  # Method · Home.add
+  # Schedule the state change for Home add through Kofu so the component refreshes after the
+  # interaction.
+  # Example    @add()
   add: => @setState count: @state.count + 1
 
+  # Method · Home.present
+  # Describe the Home view for Kofu. Rendering collects its child nodes and reactive reads.
+  # In the body    button {onclick: @add}, "Count #{@state.count}"
+  # Example    @present()
   present: ->
+    # Callback · main
+    # Build the view around “KOFU” inside Home.present and keep its nested content in render order.
+    # In the body    button {onclick: @add}, "Count #{@state.count}"
+    # Example    main => …
     main =>
       span 'KOFU'
       h1 'Hello, Kofu.'

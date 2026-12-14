@@ -1,3 +1,7 @@
+# Kofu · Home.mamba
+# Render the Recommendations project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+
 grab {main, section, div, p, h1, h2, button} from 'kofujs/view'
 grab {Studio, toggle} from './studio'
 
@@ -7,41 +11,105 @@ library = [
   {name: 'Botanical prints', tags: ['Nature', 'Design']}
   {name: 'Night garden', tags: ['Nature']}
 ]
+# Blueprint · Home
+# Render the Recommendations project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+# Methods    state, komponentDidMount, card, present
+# Example    make Home
 blueprint Home inheritsFrom Studio
+  # Method · Home.state
+  # In Home, Home.state evaluates {tags: ['Design'], done: []}.
+  # Example    @state()
   state: -> {tags: ['Design'], done: []}
+  # Method · Home.komponentDidMount
+  # Start @komponentDidMount() after the page has mounted so its browser dependencies are available.
+  # Example    @komponentDidMount()
   komponentDidMount: -> @setState done: @restore 'completed', []
 
+  # Method · Home.card
+  # Display a recommendation with its matching reasons and the action for marking it complete.
+  # In the body    button {onclick: finish, 'aria-label': 'Finish ' + name}, 'Complete'
+  # Example    @card item
   card: (match) =>
     {name, reasons} = match
+    # Function · finish
+    # Append the recommendation name to the completion history and persist the updated list.
+    # In the body    @setState {done}
+    # Example    finish()
     finish = =>
       done = @state.done.concat([name])
       if @persist 'completed', done
         @setState {done}
+    # Callback · section
+    # Build the view around “Matches ” inside Home.card and keep its nested content in render order.
+    # In the body    button {onclick: finish, 'aria-label': 'Finish ' + name}, 'Complete'
+    # Example    section {key: name}, -> …
     section {key: name}, ->
       h2 name
       p 'Matches ' + reasons.join(' + ')
       button {onclick: finish, 'aria-label': 'Finish ' + name}, 'Complete'
 
+  # Method · Home.present
+  # Describe the Home view for Kofu. Rendering collects its child nodes and reactive reads.
+  # In the body    @notice()
+  # Example    @present()
   present: ->
     tags = @state.tags
     done = @state.done
+    # Function · tag
+    # Apply the tag transition through the component's state API so the next presentation sees the
+    # updated values.
+    # In the body    button {onclick: click, 'aria-pressed': tags.includes(name)}, name
+    # Example    tag name
     tag = (name) =>
+      # Function · click
+      # Schedule the state change for click through Kofu so the component refreshes after the
+      # interaction.
+      # Example    click()
       click = => @setState tags: toggle tags, name
       button {onclick: click, 'aria-pressed': tags.includes(name)}, name
+    # Function · rank
+    # Collect the tags shared with the user's preferences to explain the recommendation's rank.
+    # In the body    {name: item.name, reasons}
+    # Example    rank item
     rank = (item) ->
+      # Callback · _.filter
+      # In rank, the callback evaluates tags.includes label.
+      # Example    tags.includes label
       reasons = _.filter item.tags, (label) -> tags.includes label
       {name: item.name, reasons}
+    # Function · keep
+    # In Home.present, keep evaluates item.reasons.length and not done.includes(item.name).
+    # Example    keep item
     keep = (item) -> item.reasons.length and not done.includes(item.name)
     rows = _.filter _.map(library, rank), keep
+    # Callback · rows.sort
+    # In Home.present, the callback evaluates b.reasons.length - a.reasons.length.
+    # Example    b.reasons.length - a.reasons.length
     rows.sort (a, b) -> b.reasons.length - a.reasons.length
+    # Function · reset
+    # Clear the visible completion history only after the empty list is saved.
+    # In the body    @setState done: []
+    # Example    reset()
     reset = =>
       if @persist 'completed', []
         @setState done: []
+    # Callback · main
+    # Build the view around “Recommendations” inside Home.present and keep its nested content in render
+    # order.
+    # In the body    @notice()
+    # Example    main => …
     main =>
       @brand "Recommendations", "97"
       h1 'For your queue'
       p 'Choose interests to rank unfinished lessons.'
+      # Callback · div
+      # In reset, the callback evaluates tag name forEvery name in ['Design', 'Audio', 'Nature'].
+      # Example    tag name forEvery name in ['Design', 'Audio', 'Nature']
       div '.row', -> tag name forEvery name in ['Design', 'Audio', 'Nature']
+      # Callback · div
+      # In reset, the callback evaluates @card item forEvery item in rows.
+      # Example    @card item forEvery item in rows
       div '.grid', => @card item forEvery item in rows
       unless rows.length
         p 'No matching lessons left.'

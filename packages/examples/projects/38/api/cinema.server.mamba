@@ -1,12 +1,31 @@
+# Kofu · cinema.server.mamba
+# Support the Cinema seats project through its cinema.server module.
+# Entry points and helpers    layout
+
 grab {serverFn, problem} from 'kofujs/server'
 seats = 'A1 A2 A3 A4 B1 B2 B3 B4 C1 C2 C3 C4'.split ' '
 owners = make Map()
+# Function · layout
+# Build a seat map relative to the current viewer without exposing other customers' identities.
+# In the body    Object.fromEntries _.map(seats, show)
+# Example    layout context.viewer
 layout = (viewer) ->
+  # Function · show
+  # Convert one seat's owner to the status that this viewer should see.
+  # In the body    [id, if owner is viewer then 'Mine' otherwise if owner then 'Taken' otherwise '']
+  # Example    show id
   show = (id) ->
     owner = owners.get id
     [id, if owner is viewer then 'Mine' otherwise if owner then 'Taken' otherwise '']
   Object.fromEntries _.map(seats, show)
+# Callback · serverFn
+# In cinema server, the callback evaluates layout context.viewer.
+# Example    layout context.viewer
 seating = serverFn (data, context) -> layout context.viewer
+# Callback · serverFn
+# Validate the seat ID before attempting to claim it for the requesting viewer.
+# In the body    layout context.viewer
+# Example    book = serverFn (id, context) -> …
 book = serverFn (id, context) ->
   unless seats.includes id
     panic problem 400, 'Invalid seat'

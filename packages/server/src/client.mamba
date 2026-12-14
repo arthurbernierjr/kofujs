@@ -1,6 +1,14 @@
+# Kofu · client.mamba
+# Call server actions from the browser. Coordinate the session handshake and return only the public
+# response.
+# Entry points and helpers    post, handshake, bind
+
 # One in-flight handshake per browser bundle. Never retry a mutation automatically.
 pending = nothing
 
+# Function · post
+# Send a JSON request with the current session token when the caller supplies one.
+# Example    post '/_kofu/session', {}
 post = (url, payload, token) ->
   headers = {'Content-Type': 'application/json'}
   if token
@@ -20,11 +28,22 @@ post = (url, payload, token) ->
     panic error
   result
 
+# Function · handshake
+# Obtain the session data needed before issuing a server action.
+# Example    handshake()
 handshake = ->
   session = waitForIt post '/_kofu/session', {}
+  unless typeof session?.token is 'string' and session.token.trim()
+    panic make Error 'Could not start a session. Try again.'
   session.token
 
+# Function · bind
+# Capture an action identifier in a function that callers can use with ordinary input data.
+# Example    bind id
 bind = (id :: String) ->
+  # Function · call
+  # Reuse the pending session handshake so simultaneous calls do not start competing sessions.
+  # Example    call input
   call = (input) ->
     pending or= handshake()
     session = pending

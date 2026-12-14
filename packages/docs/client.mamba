@@ -1,3 +1,6 @@
+# Kofu · client.mamba
+# Build the Kofu documentation client module for the preview site.
+
 grab {hydrate} from '@kofu/core'
 grab {routes} from './app/Site'
 grab './app/style.css'

@@ -1,0 +1,39 @@
+# Kofu · Home.mamba
+# Render the Budget envelopes project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+
+grab {Lab} from './Lab'
+
+# Blueprint · Home
+# Render the Budget envelopes project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+# Methods    initial, summary, change
+# Example    make Home
+blueprint Home inheritsFrom Lab
+  number: '18'
+  title: 'Budget envelopes'
+  controls: ['Move ten to art', 'Move ten to food']
+  storage: 'memory'
+  # Method · Home.initial
+  # Create fresh state for this instance so a later mount starts with its own initial values.
+  # Example    @initial()
+  initial: -> {food: 60, art: 30}
+  # Method · Home.summary
+  # In Home, Home.summary evaluates s.food + " food · " + s.art + " art · " + (100 - s.art - s.food) +
+  # " free".
+  # Example    @summary s
+  summary: (s) -> s.food + " food · " + s.art + " art · " + (100 - s.art - s.food) + " free"
+
+  # Method · Home.change
+  # Check s.food >= 10 then [s.food, s.art] = [s.food - 10, s.art + 10] before continuing in Home.
+  # Condition    if s.food >= 10 then [s.food, s.art] = [s.food - 10, s.art + 10]
+  # Example    @change s, action
+  change: (s, action :: String) ->
+    consider action
+      when 'Move ten to art'
+        if s.food >= 10 then [s.food, s.art] = [s.food - 10, s.art + 10]
+      when 'Move ten to food'
+        if s.art >= 10 then [s.food, s.art] = [s.food + 10, s.art - 10]
+    s
+
+share {Home}

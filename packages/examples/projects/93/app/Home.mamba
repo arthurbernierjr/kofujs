@@ -1,0 +1,39 @@
+# Kofu · Home.mamba
+# Render the Revenue report project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+
+grab {Lab} from './Lab'
+
+# Blueprint · Home
+# Render the Revenue report project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+# Methods    initial, summary, change
+# Example    make Home
+blueprint Home inheritsFrom Lab
+  number: '93'
+  title: 'Revenue report'
+  controls: ['East', 'West', 'All']
+  storage: 'memory'
+  # Method · Home.initial
+  # Work with local state in Home.
+  # Example    @initial()
+  initial: -> {region: "All", rows: [{region: "East", cents: 500}, {region: "East", cents: -120}, {region: "West", cents: 100}]}
+  # Method · Home.summary
+  # Work with s in Home.
+  # Example    @summary s
+  summary: (s) -> s.region + " · " + _.reduce(s.rows, ((sum, row) -> if s.region is "All" or row.region is s.region then sum + row.cents otherwise sum), 0)
+
+  # Method · Home.change
+  # Switch the region used to filter the current records.
+  # Example    @change s, action
+  change: (s, action :: String) ->
+    consider action
+      when 'East'
+        s.region = "East"
+      when 'West'
+        s.region = "West"
+      when 'All'
+        s.region = "All"
+    s
+
+share {Home}

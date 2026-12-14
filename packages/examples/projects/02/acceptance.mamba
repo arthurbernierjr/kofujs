@@ -1,7 +1,22 @@
+# Kofu · acceptance.mamba
+# Exercise Quiz in a real browser. The project runner passes an open page to check and awaits its
+# assertions.
+# Entry points and helpers    check
+
 grab assert from 'node:assert/strict'
 
+# Function · check
+# Drive the Quiz workflow and verify the browser output after each interaction.
+# First step    control = (name) -> page.getByRole 'button', {name, exact: yes}
+# Example    waitForIt check page
 check = (page) ->
+  # Function · control
+  # Find the control by its exact accessible name so a similarly named control cannot satisfy the test.
+  # Example    control('present').dblclick()
   control = (name) -> page.getByRole 'button', {name, exact: yes}
+  # Function · see
+  # Wait for the expected text to appear after the action, allowing time for asynchronous rendering.
+  # Example    see '0 of 3 answered'
   see = (text) -> page.getByText(text, {exact: yes}).waitFor()
   waitForIt page.setViewportSize {width: 360, height: 800}
   waitForIt see '0 of 3 answered'
@@ -15,6 +30,9 @@ check = (page) ->
   waitForIt control('Reset').click()
   waitForIt see '0 of 3 answered'
   assert.equal (waitForIt page.locator('[aria-pressed=true]').count()), 0
+  # Function · fits
+  # Compare document width with the viewport to catch horizontal scrolling at narrow screen sizes.
+  # Example    fits()
   fits = -> document.documentElement.scrollWidth <= window.innerWidth
   assert.ok waitForIt page.evaluate fits
 

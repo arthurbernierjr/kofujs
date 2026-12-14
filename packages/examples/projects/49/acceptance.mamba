@@ -1,0 +1,17 @@
+# Kofu · acceptance.mamba
+# Exercise Mail drafts in a real browser. The project runner passes an open page to check and awaits
+# its assertions.
+# Entry points and helpers    check
+
+grab {exercise, finish} from '../check-lab'
+
+# Function · check
+# Drive the Mail drafts workflow and verify the browser output after each interaction.
+# In the body    waitForIt finish page
+# Example    waitForIt check page
+check = (page) ->
+  waitForIt exercise page, 'Queue mail', 'Pending · sent 0'
+  waitForIt exercise page, 'Undo', 'Hello · sent 0'
+  waitForIt finish page
+
+share {check}

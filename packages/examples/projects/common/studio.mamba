@@ -1,51 +1,124 @@
+# Kofu · studio.mamba
+# Support common with the studio module.
+# Entry points and helpers    toggle, cents, money, download
+
 grab {Komponent} from 'kofujs/core'
 grab {header, span, div, label, input, textarea, button, p} from 'kofujs/view'
 
+# Function · toggle
+# Return a list with the item added or removed according to its current membership.
+# Condition    if list.includes(item) then _.filter(list, other) otherwise list.concat([item])
+# Example    toggle list, item
 toggle = (list, item) ->
+  # Function · other
+  # Evaluate value isnt item as the selection condition used by toggle.
+  # Example    other value
   other = (value) -> value isnt item
   if list.includes(item) then _.filter(list, other) otherwise list.concat([item])
 
 # Parse decimal text directly so no floating point multiplication touches the amount.
+# Function · cents
+# Parse decimal text directly so no floating point multiplication touches the amount.
+# In the body    Number(match[1]) * 100 + Number((match[2] or '').padEnd(2, '0'))
+# Example    cents raw
 cents = (raw :: String) ->
   match = /^(\d{1,7})(?:\.(\d{1,2}))?$/.exec raw.trim()
   unless match
     return nothing
   Number(match[1]) * 100 + Number((match[2] or '').padEnd(2, '0'))
 
+# Function · money
+# Split integer cents into dollars and a padded fractional part for display.
+# In the body    '$' + dollars.toLocaleString('en-US') + '.' + String(amount % 100).padStart(2, '0')
+# Example    money amount
 money = (amount :: Int) ->
   dollars = Math.floor amount / 100
   '$' + dollars.toLocaleString('en-US') + '.' + String(amount % 100).padStart(2, '0')
 
+# Function · download
+# Create a temporary browser download link for a blob using the supplied filename.
+# In the body    setTimeout revoke, 1000
+# Example    download name, blob
 download = (name, blob) ->
   link = document.createElement 'a'
   link.href = URL.createObjectURL blob
   link.download = name
   link.click()
+  # Function · revoke
+  # In download, revoke evaluates URL.revokeObjectURL link.href.
+  # Example    revoke()
   revoke = -> URL.revokeObjectURL link.href
   setTimeout revoke, 1000
 
+# Blueprint · Studio
+# Define Studio for studio.
+# Methods    brand, field, choices, notice, persist, restore
+# Example    make Studio
 blueprint Studio inheritsFrom Komponent
+  # Method · Studio.brand
+  # Build the view around “KOFU” inside Studio and keep its nested content in render order.
+  # In the body    span '.serial', "LAB / #{number}"
+  # Example    @brand title, number
   brand: (title :: String, number :: String) ->
+    # Callback · header
+    # Build the view around “KOFU” inside Studio.brand and keep its nested content in render order.
+    # In the body    span '.serial', "LAB / #{number}"
+    # Example    header -> …
     header ->
       span '.wordmark', 'KOFU'
       span '.product', title
       span '.serial', "LAB / #{number}"
 
+  # Method · Studio.field
+  # Apply the Studio field transition through the component's state API so the next presentation sees
+  # the updated values.
+  # First step    edit = (event) => @setState {[key]: event.target.value, notice: ''}
+  # Example    @field key, title, options
   field: (key, title, options = {}) ->
+    # Function · edit
+    # Schedule the state change for edit through Kofu so the component refreshes after the interaction.
+    # Example    edit event
     edit = (event) => @setState {[key]: event.target.value, notice: ''}
     attrs = Object.assign {value: @state[key], oninput: edit, 'aria-label': title}, options
+    # Callback · label
+    # Group the span, textarea, input view calls under Studio.field so Kofu attaches their output to
+    # the same parent.
+    # Condition    if options.rows then textarea attrs otherwise input attrs
+    # Example    label -> …
     label ->
       span title
       if options.rows then textarea attrs otherwise input attrs
 
+  # Method · Studio.choices
+  # Turn a list of options into selectable controls that share one current value and callback.
+  # First step    selectItem = -> change item
+  # Example    @choices items, current, change
   choices: (items, current, change) ->
+    # Function · choice
+    # Bind a single option to the change callback without submitting the surrounding form.
+    # In the body    button {key: item, type: 'button', onclick: selectItem, 'aria-pressed': current is
+    # item}, item
+    # Example    choice item
     choice = (item) ->
+      # Function · selectItem
+      # In choice, selectItem evaluates change item.
+      # Example    selectItem()
       selectItem = -> change item
       button {key: item, type: 'button', onclick: selectItem, 'aria-pressed': current is item}, item
+    # Callback · div
+    # In Studio.choices, the callback evaluates choice item forEvery item in items.
+    # Example    choice item forEvery item in items
     div '.row', -> choice item forEvery item in items
 
+  # Method · Studio.notice
+  # In Studio, Studio.notice evaluates p '.notice', {role: 'status'}, @state.notice or ''.
+  # Example    @notice()
   notice: -> p '.notice', {role: 'status'}, @state.notice or ''
 
+  # Method · Studio.persist
+  # Save the current studio choices so they can survive a page reload.
+  # In the body    no
+  # Example    @persist key, value
   persist: (key, value) ->
     attempt
       localStorage.setItem key, JSON.stringify(value)
@@ -54,6 +127,10 @@ blueprint Studio inheritsFrom Komponent
       @setState notice: 'Storage unavailable. Changes were not saved.'
       no
 
+  # Method · Studio.restore
+  # Read the last saved studio settings and restore the corresponding selections.
+  # First step    attempt
+  # Example    @restore key, fallback
   restore: (key, fallback) ->
     attempt
       JSON.parse(localStorage.getItem(key)) orElse fallback

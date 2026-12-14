@@ -1,17 +1,32 @@
+# Kofu · Dom.mamba
+# Commit virtual nodes to the DOM while preserving focus, form values and browser event handlers.
+# Entry points and helpers    focusOnInsert, domData, syncControls
+
+grab {checkDestination} from '@kofu/view'
 grab {init} from 'snabbdom'
 grab {attributesModule} from 'snabbdom/modules/attributes'
 
+# Function · focusOnInsert
+# Defer focus until the virtual node has a real element in the document.
+# Example    focusOnInsert node
 focusOnInsert = (node) -> node.elm.focus()
 
 empty = Object.freeze Object.create(nothing)
 
-domData = (props, key) ->
-  data = {key, attrs: empty, controls: empty}
+# Function · domData
+# Separate HTML attributes, control values and event bindings while preserving the reconciliation key.
+# Example    domData props, key, tag
+domData = (props, key, tag) ->
+  data = {key, attrs: empty, controls: empty, count: 0}
   names = Object.keys props
   unless names.length
     return data
   attrs = data.attrs = Object.create nothing
-  assign = (name) ->
+  # Route props directly. Avoid allocating a callback per element on every patch.
+  forEvery name from names when name isnt 'key' and props[name] exists
+    # Count supplied fields once. A missing field must invalidate reuse even
+    # when every remaining value still matches the committed attributes.
+    data.count += 1
     value = props[name]
     lower = name.toLowerCase()
     if lower.startsWith 'on'
@@ -31,46 +46,122 @@ domData = (props, key) ->
     otherwise if lower.startsWith 'aria-'
       attrs[name] = String value
     otherwise
+      checkDestination tag, lower, value
       attrs[name] = value
-  assign name forEvery name in names when name isnt 'key' and props[name] exists
   data
 
-# Compare live properties, including when a failed write leaves both virtual
-# checked values equal. Assigning an unchanged text value can move the caret.
+# Function · unchanged
+# Compare a keyed row with its committed DOM data, never with a caller's mutable
+# view object. Bail out for live controls, hooks, listeners and component or
+# keyed descendants so their normal validation and lifecycle still run.
+# Example    unchanged (li {key: 7}, span 'Tea'), previousRow
+unchanged = (item, node) ->
+  {data, children} = node
+  unless item.tag is node.sel and item.children.length is children.length
+    return no
+  if data.handlers or data.hook or data.controls isnt empty
+    return no
+  attrs = item.attrs
+  count = 0
+  # Iterate own fields directly. A nested label with no attributes can
+  # now be checked without constructing a throwaway list of keys.
+  forEvery own name, value of attrs when name isnt 'key'
+    unless typeof value is 'string' or typeof value is 'number'
+      return no
+    field = name
+    if name is 'className'
+      return no if Object.hasOwn attrs, 'class'
+      field = 'class'
+    return no unless data.attrs[field] is value
+    count += 1
+  return no unless data.count is count
+  forEvery child, index in item.children
+    old = children[index]
+    if child.kind
+      unless child.kind is 'element' and not child.key exists and old.key?.startsWith('tag:') and unchanged(child, old)
+        return no
+    # Leave object coercion to the builder. A custom toString can have side effects.
+    otherwise if typeof child is 'object' or old.text isnt String child
+      return no
+  yes
+
+# Function · syncControls
+# Compare live properties, including when a failed write leaves both virtual checked values equal.
+# Assigning an unchanged text value can move the caret.
+# Example    syncControls before, node
 syncControls = (before, node) ->
   controls = node.data.controls
   previous = before.data.controls orElse empty
   if not controls or (controls is empty and previous is empty)
     return
-  sync = (name) ->
-    if name of controls or name of previous
-      fallback = if name is 'value' then '' otherwise no
-      value = controls[name] orElse fallback
-      if node.elm[name] isnt value
-        node.elm[name] = value
-  sync name forEvery name in ['value', 'checked', 'disabled']
+  # Restore removed attributes as well as changed ones. Avoid allocating a
+  # callback in the patcher's per-control path.
+  forEvery name from ['value', 'checked', 'disabled'] when name of controls or name of previous
+    fallback = if name is 'value' then '' otherwise no
+    value = controls[name] orElse fallback
+    if node.elm[name] isnt value
+      node.elm[name] = value
+  return
+
+# Function · releaseHandlers
+# A bulk removal bypasses the patcher's per-node destroy hook. Forget
+# delegated handlers even if a caller holds and later reinserts a button.
+# Example    releaseHandlers rows, handlers also visits each row's controls.
+releaseHandlers = (children, handlers) ->
+  forEvery child from children when child.sel
+    handlers.delete child.elm if child.data.handlers
+    releaseHandlers child.children, handlers if child.children and child.children.length
+  return
 
 # One native listener per event type per root, including after repeated patches.
+# Blueprint · Dom
+# Commit virtual nodes to the DOM while preserving focus, form values and browser event handlers.
+# Methods    bindNode, unbindNode, listen, commit, destroy
+# Example    make Dom host
 blueprint Dom
+  # Method · Dom.constructor
+  # Initialize Dom with host.
+  # Example    make Dom host
   constructor: (@host) ->
     @events = make Map()
     @handlers = make WeakMap()
-    bindings = {create: @bindNode, update: @bindNode, destroy: @unbindNode}
+    bind = @bindNode.bind @
+    bindings = {create: bind, update: bind, destroy: @unbindNode.bind(@)}
     @patch = init [attributesModule, bindings]
 
-  bindNode: (before, node) =>
+  # Method · Dom.bindNode
+  # Sync form state and replace delegated handlers so recycled elements respond to the latest props.
+  # Example    @bindNode before, node
+  bindNode: (before, node) ->
+    # Root already ran component teardown. Clear owned children together
+    # and drain the patcher's removal queue so it cannot remove them twice.
+    # A host with extra DOM children needs normal per-node reconciliation.
+    if not node.children.length and before.children and before.children.length and node.elm.childNodes.length is before.children.length
+      releaseHandlers before.children, @handlers if @events.size
+      node.elm.replaceChildren()
+      before.children.length = 0
     syncControls before, node
     handlers = node.data.handlers
     if handlers
       @handlers.set node.elm, handlers
-      @listen name forEvery name in Object.keys(handlers) when not @events.has(name)
+      @listen name forEvery name from Object.keys(handlers) when not @events.has(name)
     otherwise if before.data.handlers
       @handlers.delete node.elm
+    return
 
-  unbindNode: (node) =>
+  # Method · Dom.unbindNode
+  # Release listeners attached to a node before the node leaves the active tree.
+  # Example    @unbindNode node
+  unbindNode: (node) ->
     @handlers.delete node.elm
 
+  # Method · Dom.listen
+  # Attach an event handler and track its cleanup so repeated renders do not accumulate duplicate listeners.
+  # Example    @listen name
   listen: (name :: String) ->
+    # Function · dispatch
+    # Walk from the event target toward the host to locate the delegated handler for this event.
+    # Example    dispatch event
     dispatch = (event) =>
       target = event.target
       while target and target isnt @host
@@ -80,10 +171,14 @@ blueprint Dom
         if event.cancelBubble or not event.bubbles
           bail
         target = target.parentNode
+      return
     capture = name in ['focus', 'blur', 'scroll', 'mouseenter']
     @events.set name, {dispatch, capture}
     @host.addEventListener name, dispatch, capture
 
+  # Method · Dom.commit
+  # Patch the mounted node and synchronize form controls with the new presentation.
+  # Example    @commit before, node
   commit: (before, node) ->
     doc = @host.ownerDocument
     active = doc.activeElement
@@ -99,11 +194,13 @@ blueprint Dom
         active.setSelectionRange start, end, direction
     result
 
+  # Method · Dom.destroy
+  # Remove DOM listeners and release the mounted tree during teardown.
+  # Example    @destroy()
   destroy: ->
-    remove = (binding, name) =>
+    forEvery [name, binding] from @events
       @host.removeEventListener name, binding.dispatch, binding.capture
-    @events.forEach remove
     @events.clear()
     @host.replaceChildren()
 
-share {Dom, domData}
+share {Dom, domData, unchanged, empty}

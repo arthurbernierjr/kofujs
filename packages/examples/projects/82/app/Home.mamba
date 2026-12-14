@@ -1,0 +1,40 @@
+# Kofu · Home.mamba
+# Render the Block editor project. The route provides props to Home and Kofu binds the same view in the
+# browser.
+
+grab {Lab} from './Lab'
+
+# Blueprint · Home
+# Render the Block editor project. The route provides props to Home and Kofu binds the same view in the
+# browser.
+# Methods    initial, summary, change
+# Example    make Home
+blueprint Home inheritsFrom Lab
+  number: '82'
+  title: 'Block editor'
+  controls: ['Convert to heading', 'Undo']
+  storage: 'memory'
+  # Method · Home.initial
+  # Create fresh state for this instance so a later mount starts with its own initial values.
+  # Example    @initial()
+  initial: -> {id: 7, text: "Ocean", kind: "Paragraph", past: []}
+  # Method · Home.summary
+  # In Home, Home.summary evaluates s.id + " · " + s.kind + " · " + s.text.
+  # Example    @summary s
+  summary: (s) -> s.id + " · " + s.kind + " · " + s.text
+
+  # Method · Home.change
+  # Handle Convert to heading, Undo against the current past, kind state before the page renders its
+  # next summary.
+  # First step    consider action
+  # Example    @change s, action
+  change: (s, action :: String) ->
+    consider action
+      when 'Convert to heading'
+        s.past.push s.kind
+        s.kind = "Heading"
+      when 'Undo'
+        s.kind = s.past.pop() or s.kind
+    s
+
+share {Home}

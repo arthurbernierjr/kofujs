@@ -1,0 +1,41 @@
+# Kofu · Home.mamba
+# Render the Chess knight replay project. The route provides props to Home and Kofu binds the same view
+# in the browser.
+
+grab {Lab} from './Lab'
+
+# Blueprint · Home
+# Render the Chess knight replay project. The route provides props to Home and Kofu binds the same view
+# in the browser.
+# Methods    initial, summary, change
+# Example    make Home
+blueprint Home inheritsFrom Lab
+  number: '90'
+  title: 'Chess knight replay'
+  controls: ['Move to C2', 'Replay']
+  storage: 'memory'
+  # Method · Home.initial
+  # Create fresh state for this instance so a later mount starts with its own initial values.
+  # Example    @initial()
+  initial: -> {square: [1, 1], log: []}
+  # Method · Home.summary
+  # In Home, Home.summary evaluates s.square.join(", ") + " · moves " + s.log.length.
+  # Example    @summary s
+  summary: (s) -> s.square.join(", ") + " · moves " + s.log.length
+
+  # Method · Home.change
+  # Handle Move to C2, Replay against the current square, log state before the page renders its next
+  # summary.
+  # Condition    if Math.abs(x - 3) * Math.abs(y - 2) is 2 then s.log.push [3, 2]
+  # Example    @change s, action
+  change: (s, action :: String) ->
+    consider action
+      when 'Move to C2'
+        [x, y] = s.square
+        if Math.abs(x - 3) * Math.abs(y - 2) is 2 then s.log.push [3, 2]
+        s.square = s.log.at(-1) or s.square
+      when 'Replay'
+        s.square = s.log.at(-1) or [1, 1]
+    s
+
+share {Home}

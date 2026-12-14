@@ -1,21 +1,38 @@
+# Kofu · runtime.mamba
+# Manage server capacity, listener startup and shutdown. Release each slot exactly once even on
+# failure.
+# Entry points and helpers    capacity, listen
+
 grab {createServer} from 'node:http'
 
 # Bound work per serve() instance. Keep the slot until the handler settles,
 # even if a browser disconnects while its write is still running.
+# Function · capacity
+# Allocate a bounded pool of concurrent work. Each admission returns a release callback or a busy
+# signal.
+# Example    enter = capacity 8
 capacity = (limit = 64) ->
   unless Number.isSafeInteger(limit) and limit > 0
     panic make RangeError 'Provide a positive integer concurrency limit.'
   active = 0
+  # Function · enter
+  # Check active >= limit before continuing in capacity.
+  # Example    enter()
   enter = ->
     if active >= limit
       return nothing
     active += 1
+    # Function · release
+    # Return a capacity slot at most once so duplicate cleanup cannot increase the limit.
+    # Example    release()
     release = -> active -= 1
     release
   enter
 
-# A reverse proxy can terminate TLS in front of the loopback listener.
-# Receiving the request and waiting for a handler are separate deadlines.
+# Function · listen
+# A reverse proxy can terminate TLS in front of the loopback listener. Receiving the request and
+# waiting for a handler are separate deadlines.
+# Example    server.listen port, host, attach
 listen = (app, port, options = {}) ->
   grace = options.graceMs orElse 10000
   unless Number.isSafeInteger(grace) and grace >= 0 and grace <= 2147483647
@@ -23,19 +40,31 @@ listen = (app, port, options = {}) ->
   server = createServer {headersTimeout: 10000, requestTimeout: 30000, connectionsCheckingInterval: 1000, keepAliveTimeout: 5000}, app
   server.maxRequestsPerSocket = 1000
   timer = nothing
+  # Function · shutdown
+  # Stop accepting new requests and give active connections time to finish before forcing a close.
+  # Example    shutdown()
   shutdown = ->
     if timer
       return
     server.close()
+    # Function · force
+    # Close remaining connections after the grace period to keep shutdown bounded.
+    # Example    force()
     force = -> server.closeAllConnections()
     timer = setTimeout force, grace
     timer.unref()
+  # Function · detach
+  # Remove shutdown listeners and cancel the timer once the server closes.
+  # Example    detach()
   detach = ->
     clearTimeout timer
     process.off 'SIGTERM', shutdown
     process.off 'SIGINT', shutdown
   server.once 'close', detach
   server.shutdown = shutdown
+  # Function · attach
+  # Register termination handlers so a process shutdown can drain active requests.
+  # Example    attach()
   attach = ->
     process.on 'SIGTERM', shutdown
     process.on 'SIGINT', shutdown

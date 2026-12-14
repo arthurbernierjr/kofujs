@@ -1,0 +1,37 @@
+# Kofu · Home.mamba
+# Render the Menu availability project. The route provides props to Home and Kofu binds the same view
+# in the browser.
+
+grab {Lab} from './Lab'
+
+# Blueprint · Home
+# Render the Menu availability project. The route provides props to Home and Kofu binds the same view
+# in the browser.
+# Methods    initial, summary, change
+# Example    make Home
+blueprint Home inheritsFrom Lab
+  number: '17'
+  title: 'Menu availability'
+  controls: ['Toggle soup']
+  storage: 'memory'
+  # Method · Home.initial
+  # Create fresh state for this instance so a later mount starts with its own initial values.
+  # Example    @initial()
+  initial: -> {stock: yes, changes: 0}
+  # Method · Home.summary
+  # Use (if s.stock then "Soup available" otherwise "Soup sold out") + " · edits " + s.changes to compute
+  # the value needed by Home.
+  # Example    @summary s
+  summary: (s) -> (if s.stock then "Soup available" otherwise "Soup sold out") + " · edits " + s.changes
+
+  # Method · Home.change
+  # Change soup availability so the menu can reflect current stock.
+  # Example    @change s, action
+  change: (s, action :: String) ->
+    consider action
+      when 'Toggle soup'
+        s.stock = not s.stock
+        s.changes++
+    s
+
+share {Home}

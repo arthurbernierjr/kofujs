@@ -1,0 +1,20 @@
+# Kofu · acceptance.mamba
+# Exercise Documentation checks in a real browser. The project runner passes an open page to check and
+# awaits its assertions.
+# Entry points and helpers    check
+
+grab {exercise, finish} from '../check-lab'
+
+# Function · check
+# Drive the Documentation checks workflow and verify the browser output after each interaction.
+# In the body    waitForIt finish page
+# Example    waitForIt check page
+check = (page) ->
+  waitForIt exercise page, 'Build page', 'Ready · #addition'
+  waitForIt exercise page, 'Remove operand', 'Draft'
+  waitForIt exercise page, 'Build page', 'Broken example'
+  waitForIt exercise page, 'Repair', 'Draft'
+  waitForIt exercise page, 'Build page', 'Ready · #addition'
+  waitForIt finish page
+
+share {check}

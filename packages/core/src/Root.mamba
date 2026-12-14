@@ -1,3 +1,8 @@
+# Kofu · Root.mamba
+# Coordinate one mounted component tree. Batch invalidations, commit DOM updates and dispose
+# subscriptions on unmount.
+# Entry points and helpers    detach, mount
+
 grab {adoptRoot} from './hydrate'
 grab {Dom} from './Dom'
 grab {Tree} from './Tree'
@@ -5,6 +10,9 @@ grab {releaseKomponent} from './Komponent'
 
 roots = make WeakMap()
 
+# Function · detach
+# Release renderer ownership and listeners even if the unmount hook fails.
+# Example    detach node, instance
 detach = (node, instance) ->
   releaseKomponent instance
   attempt
@@ -15,49 +23,90 @@ detach = (node, instance) ->
       instance.stopListening()
     instance.el = nothing
 
+# Blueprint · Root
+# Coordinate one mounted component tree. Batch invalidations, commit DOM updates and dispose
+# subscriptions on unmount.
+# Methods    invalidate, update, instanceFor, flush, commit, unmount
+# Example    make Root Type, host, props
 blueprint Root
+  # Method · Root.constructor
+  # Remember the component type, host and incoming props. The mount operation owns the initial commit
+  # and any rollback.
+  # Example    root = make Root Counter, host, {}
   constructor: (@Type, @host, @props) ->
+    @invalidate = @invalidate.bind @
+    @flush = @flush.bind @
     @dom = make Dom @host
     @subscriptions = make Map()
-    @members = make Map()
+    @dirty = make Set()
+    @members = []
     @live = yes
     @queued = no
 
-  invalidate: =>
+  # Method · Root.invalidate
+  # Track every requesting component even when another already queued a flush.
+  # Example    root.invalidate row schedules the row without presenting its siblings.
+  invalidate: (instance = @instance) ->
+    @dirty.add instance
     if @live and not @queued
       @queued = yes
       queueMicrotask @flush
 
+  # Method · Root.update
+  # Replace incoming props and schedule a render so consecutive updates share one commit.
+  # Example    root.update {count: 2}
   update: (props) ->
     @props = props
     @invalidate()
 
+  # Method · Root.instanceFor
+  # Find the live component responsible for a particular DOM node so event code can inspect its owner.
+  # Example    root.instanceFor buttonNode
   instanceFor: (element) ->
-    forEvery [instance, node] from @members
+    forEvery {instance, node} from @members
       if node.elm is element
         return instance
     nothing
 
-  flush: =>
+  # Method · Root.flush
+  # Commit queued work only while the mount is live. A pending microtask may survive unmount.
+  # Example    @flush()
+  flush: ->
     if @live and @queued
       @commit()
 
+  # Method · Root.commit
+  # Build the next tree, reconcile it with the DOM, refresh subscriptions and deliver lifecycle
+  # notifications after attachment.
+  # Example    @commit()
   commit: (adopting = no) ->
+    unless @live
+      return
     @queued = no
-    tree = make Tree @invalidate, @nextId
+    # A new queue lets a change during rendering schedule the following commit.
+    tree = make Tree @invalidate, @nextId, @dirty
+    # Only a request from the root itself requires fresh root output.
+    tree.retained = @dirty.size > 0
+    @dirty = make Set()
     attempt
       record = tree.component {Type: @Type, props: @props}, @record
     onFail error
       tree.rollback()
+      # Retry pending work on the next explicit update without looping on failure.
+      forEvery instance from tree.dirty
+        @dirty.add instance
       if @record
         @props = @record.instance.props
       panic error
 
-    previous = @members
-    remove = (node, instance) ->
-      unless tree.members.has instance
+    # Records arrive in child-first order. A hash index is only needed
+    # if the old count plus newly created instances exceeds the new count.
+    # Updating one leaf can otherwise keep every sibling by reference.
+    lastId = @nextId orElse 0
+    if @members.length + tree.created.length isnt tree.members.length
+      live = make Set (entry.instance forEvery entry from tree.members)
+      forEvery {instance, node} from @members when not live.has instance
         detach node, instance
-    previous.forEach remove
     if @record
       anchor = @record.node
     otherwise if adopting and @host.firstElementChild
@@ -67,47 +116,66 @@ blueprint Root
       @host.replaceChildren anchor
 
     @dom.commit anchor, record.node
-    prune = (unsubscribe, source) =>
-      unless tree.sources.has source
-        unsubscribe()
-        @subscriptions.delete source
-    attachStore = (used, source) =>
-      unless @subscriptions.has source
-        @subscriptions.set source, source.subscribe(@invalidate)
-    @subscriptions.forEach prune
-    tree.sources.forEach attachStore
+    # Commit only the replaced records and appended suffix. Failed builds
+    # discard these patches with their speculative tree.
+    forEvery [siblings, changes] from tree.patches
+      forEvery [key, child] from changes
+        siblings.set key, child
+    # Unsubscribe stale sources before installing listeners for new reads.
+    forEvery [source, stop] from @subscriptions when not tree.sources.has source
+      stop()
+      @subscriptions.delete source
+    @readers = tree.sources
+    forEvery source from @readers.keys() when not @subscriptions.has source
+      @subscribe source
     @record = record
     @nextId = tree.nextId
     @instance = record.instance
     @members = tree.members
-    attach = (node, instance) -> instance.el = node.elm
-    notify = (node, instance) =>
-      unless @live
-        return
-      if previous.has instance
-        if instance.komponentDidUpdate
-          instance.komponentDidUpdate()
+    # Attach every changed root before child-first lifecycle delivery. A hook
+    # may unmount this tree, in which case no later hook should run.
+    forEvery entry from tree.pending
+      entry.instance.el = entry.node.elm
+    forEvery entry from tree.pending when not entry.skip
+      bail unless @live
+      instance = entry.instance
+      if entry.id <= lastId
+        instance.komponentDidUpdate() if instance.komponentDidUpdate
       otherwise if instance.komponentDidMount
         instance.komponentDidMount()
-    @members.forEach attach
-    @members.forEach notify
+    return
 
+  # Method · Root.subscribe
+  # Subscribe once per store. The callback looks up the current reader set
+  # on every notification so a component can switch sources after a render.
+  # Example    @subscribe cart
+  subscribe: (source) ->
+    # Function · changed
+    # Schedule just the readers from the latest successful commit.
+    # Example    changed() after changing the cart total.
+    changed = => @readers.get(source).forEach @invalidate
+    @subscriptions.set source, source.subscribe(changed)
+
+  # Method · Root.unmount
+  # Clear listeners and component references before destroying the DOM. Calling this twice must be safe.
+  # Example    root.unmount()
   unmount: ->
     unless @live
       return
     @live = no
-    @subscriptions.forEach (stop) -> stop()
+    stop() forEvery stop from @subscriptions.values()
     @subscriptions.clear()
+    @dirty.clear()
+    @readers = nothing
     @cleanup?()
     @queued = no
     errors = []
-    dispose = (node, instance) ->
+    forEvery {instance, node} from @members
       attempt
         detach node, instance
       onFail error
         errors.push error
-    @members.forEach dispose
-    @members.clear()
+    @members = []
     @dom.destroy()
     @record = nothing
     @instance = nothing
@@ -115,6 +183,9 @@ blueprint Root
     if errors.length
       panic errors[0]
 
+# Function · mount
+# Claim a host element and commit the initial tree. Roll back ownership if the first render fails.
+# Example    root = mount Counter, host, {count: 0}
 mount = (Type, host, props = {}, adopting = no) ->
   if roots.has host
     panic make Error 'This element already has a Kofu root.'

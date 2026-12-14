@@ -1,3 +1,7 @@
+# Kofu · run.mamba
+# Provide the run portion of the Kofu performance comparison.
+# Entry points and helpers    bundle, setup, markup, run, fail
+
 grab assert from 'node:assert/strict'
 grab {readFileSync, writeFileSync, mkdirSync} from 'node:fs'
 grab {gzipSync} from 'node:zlib'
@@ -13,6 +17,10 @@ grab {routes} from './view'
 
 # No external runtime dependencies are excluded from the measured bundle.
 alias = browserAliases()
+# Function · bundle
+# Build a browser bundle from the selected entry with optional adapter plugins.
+# In the body    result.outputFiles[0]
+# Example    bundle alias['@kofu/core']
 bundle = (entry, plugins = []) ->
   result = waitForIt build
     entryPoints: [entry]
@@ -26,13 +34,28 @@ bundle = (entry, plugins = []) ->
     plugins: plugins
   result.outputFiles[0]
 
+# Function · setup
+# Use readFileSync to prepare the filesystem inputs for setup in run.
+# In the body    builder.onLoad {filter: /.*/, namespace: 'fixture'}, component
+# Example    setup builder
 setup = (builder) ->
+  # Function · load
+  # Use readFileSync to prepare the filesystem inputs for load in setup.
+  # In the body    loader: 'js'
+  # Example    load file
   load = (file) ->
     src = readFileSync file.path, 'utf8'
     contents: cs2js src, {filename: file.path, typeCheck: 'error', modules: 'esm', bare: yes}
     loader: 'js'
   builder.onLoad {filter: /[.]mamba$/}, load
+  # Function · resolve
+  # In setup, resolve evaluates {path: 'List.svelte', namespace: 'fixture'}.
+  # Example    router.resolve '/', nothing, transfer
   resolve = -> {path: 'List.svelte', namespace: 'fixture'}
+  # Function · component
+  # Compile a keyed list for the comparison using the same row identifiers as the other adapters.
+  # In the body    {contents: out.js.code, resolveDir: __dirname, loader: 'js'}
+  # Example    component()
   component = ->
     template = '<ul>{#each $$props.rows as row (row.id)}<li data-id={row.id} class={row.id === $$props.selected ? "selected" : ""}><span>{row.label}</span></li>{/each}</ul>'
     out = compile template, {filename: 'List.svelte', compatibility: {componentApi: 4}}
@@ -40,6 +63,10 @@ setup = (builder) ->
   builder.onResolve {filter: /^bench:list$/}, resolve
   builder.onLoad {filter: /.*/, namespace: 'fixture'}, component
 
+# Function · markup
+# Generate the router's initial markup and transfer data for the hydration benchmark.
+# In the body    router.stop()
+# Example    markup()
 markup = ->
   router = make Router {routes}
   attempt
@@ -50,6 +77,10 @@ markup = ->
   regardless
     router.stop()
 
+# Function · run
+# Measure the bundled core and gather browser timings for the comparison report.
+# In the body    waitForIt browser.close()
+# Example    run().catch fail
 run = ->
   core = waitForIt bundle alias['@kofu/core']
   gzip = gzipSync(core.contents, {level: 9}).length
@@ -62,21 +93,42 @@ run = ->
   attempt
     page = waitForIt browser.newPage()
     errors = []
+    # Callback · page.on
+    # Retain the failure for the final assertion, even if it occurs before the browser finishes the workflow.
+    # Example    errors.push error.message
     page.on 'pageerror', (error) -> errors.push error.message
+    # Function · deliver
+    # In run, deliver evaluates request.fulfill {contentType: 'text/html', body: '<!doctype html>' +
+    # html}.
+    # Example    deliver request
     deliver = (request) -> request.fulfill {contentType: 'text/html', body: '<!doctype html>' + html}
     waitForIt page.route 'https://bench.example/', deliver
     waitForIt page.goto 'https://bench.example/'
+    # Function · painted
+    # In run, painted evaluates performance.getEntriesByName('first-contentful-paint').length > 0.
+    # Example    painted()
     painted = -> performance.getEntriesByName('first-contentful-paint').length > 0
     waitForIt page.waitForFunction painted, nothing, {timeout: 5000}
     waitForIt page.addScriptTag {content: script.text, type: 'module'}
     assert.deepEqual errors, []
+    # Function · ready
+    # In run, ready evaluates typeof window.adoption is 'function'.
+    # Example    ready()
     ready = -> typeof window.adoption is 'function'
     waitForIt page.waitForFunction ready, nothing, {timeout: 5000}
     report = {gzip, warmup, count, node: process.version, chromium: browser.version(), timings: {}, samples: {}}
+    # Function · adopt
+    # Insert the benchmark HTML and force layout before measuring adoption.
+    # In the body    window.adoption()
+    # Example    adopt source
     adopt = (source) ->
       document.body.innerHTML = source
       height = document.body.offsetHeight
       window.adoption()
+    # Function · collect
+    # Repeat each operation through warm-up and measurement rounds, retaining only measured samples.
+    # In the body    present name, report.timings[name]
+    # Example    collect 'SSR', adopt, html
     collect = (name, callback, data) ->
       rows = []
       forEvery i in [0...warmup + count]
@@ -88,8 +140,11 @@ run = ->
       report.timings[name] = summarize rows
       present name, report.timings[name]
     waitForIt collect 'SSR', adopt, html
+    # Function · measure
+    # In run, measure evaluates window.sample name.
+    # Example    measure name
     measure = (name) -> window.sample name
-    forEvery name in ['Kofu', 'Preact', 'Lit', 'Svelte']
+    forEvery name in ['Kofu', 'React', 'Preact', 'Lit', 'Svelte']
       waitForIt collect name, measure, name
     assert.deepEqual errors, []
     mkdirSync '../dist', {recursive: yes}
@@ -99,6 +154,10 @@ run = ->
   regardless
     waitForIt browser.close()
 
+# Function · fail
+# Print the benchmark failure and set an unsuccessful exit status for the task runner.
+# In the body    process.exitCode = 1
+# Example    fail error
 fail = (error) ->
   complain error
   process.exitCode = 1

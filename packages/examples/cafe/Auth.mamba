@@ -1,27 +1,60 @@
+# Kofu · Auth.mamba
+# Goat Cafe uses this auth module in the Kofu comparison with the reference client.
+# Entry points and helpers    logo, blank
+
 grab {Komponent} from 'kofujs/core'
 grab {div, main, label, input, h1, h2, form, button, p} from 'kofujs/view'
 grab {login, signUp} from '../utilities/users-service'
 grab brand from '../components/Logo/Logo.module.scss'
 grab styles from '../pages/AuthPage/AuthPage.module.scss'
 
+# Function · logo
+# Build the view around “GOAT” inside Auth and keep its nested content in render order.
+# In the body    div 'CAFE'
+# Example    logo()
 logo = ->
+  # Callback · div
+  # Stack the words of the cafe mark in the shared logo container.
+  # In the body    div 'CAFE'
+  # Example    div {className: brand.Logo}, -> …
   div {className: brand.Logo}, ->
     div 'GOAT'
     div 'CAFE'
 
+# Function · blank
+# Work with local state in Auth.
+# Example    blank()
 blank = -> {name: '', email: '', password: '', confirm: ''}
 
+# Blueprint · Auth
+# Goat Cafe uses this auth module in the Kofu comparison with the reference client.
+# Methods    state, toggle, change, submit, field, present
+# Example    make Auth
 blueprint Auth inheritsFrom Komponent
+  # Method · Auth.state
+  # In Auth, Auth.state evaluates {signup: no, fields: blank(), busy: no, error: ''}.
+  # Example    @state()
   state: -> {signup: no, fields: blank(), busy: no, error: ''}
 
+  # Method · Auth.toggle
+  # Schedule the state change for Auth toggle through Kofu so the component refreshes after the
+  # interaction.
+  # Example    @toggle()
   toggle: =>
     @setState {signup: not @state.signup, fields: blank(), error: ''}
 
+  # Method · Auth.change
+  # Copy form values before updating the named field so other inputs retain their contents.
+  # In the body    @setState {fields, error: ''}
+  # Example    @change event
   change: (event) =>
     {name, value} = event.target
     fields = Object.assign {}, @state.fields, {[name]: value}
     @setState {fields, error: ''}
 
+  # Method · Auth.submit
+  # Cancel the browser’s default action so the application can handle this interaction without navigating away.
+  # Example    @submit event
   submit: (event) =>
     event.preventDefault()
     fields = @state.fields
@@ -37,26 +70,60 @@ blueprint Auth inheritsFrom Komponent
       reason = if signup then 'Sign Up Failed - Try Again' otherwise 'Log In Failed - Try Again'
       @setState {busy: no, error: reason}
 
+  # Method · Auth.field
+  # Group the label, input view calls under Auth so Kofu attaches their output to the same parent.
+  # In the body    input {name, type, id: name, value: @state.fields[name], oninput: @change, required:
+  # yes}
+  # Example    @field 'name', 'Name'
   field: (name :: String, title :: String, type = 'text') ->
     label {for: name}, title
     input {name, type, id: name, value: @state.fields[name], oninput: @change, required: yes}
 
+  # Method · Auth.present
+  # Describe the Auth view for Kofu. Rendering collects its child nodes and reactive reads.
+  # In the body    p '.error-message', {role: 'alert'}, error
+  # Example    @present()
   present: ->
     fields = @state.fields
     signup = @state.signup
     busy = @state.busy
     error = @state.error
     disabled = busy or (signup and (not fields.password or fields.confirm isnt fields.password))
+    # Callback · main
+    # Build the view around “LOG IN” inside Auth.present and keep its nested content in render order.
+    # In the body    p '.error-message', {role: 'alert'}, error
+    # Example    main {className: styles.AuthPage}, => …
     main {className: styles.AuthPage}, =>
+      # Callback · div
+      # Introduce the cafe and offer a switch between registration and sign-in.
+      # Example    div => …
       div =>
         logo()
         h1 'Good food. Great company.'
         button {'data-auth-toggle': 'true', onclick: @toggle, disabled: busy}, if signup then 'LOG IN' otherwise 'SIGN UP'
+      # Callback · div
+      # Build the view around “Name” inside Auth.present and keep its nested content in render order.
+      # In the body    p '.error-message', {role: 'alert'}, error
+      # Example    div => …
       div =>
         h2 if signup then 'There’s a seat for you.' otherwise 'Welcome to the table.'
         p if signup then 'Create an account and find your favorites.' otherwise 'Log in to order your favorites.'
+        # Callback · div
+        # Build the view around “Name” inside Auth.present and keep its nested content in render order.
+        # In the body    p '.error-message', {role: 'alert'}, error
+        # Example    div => …
         div =>
+          # Callback · div
+          # Build the view around “Name” inside Auth.present and keep its nested content in render
+          # order.
+          # In the body    button {type: 'submit', disabled}, if signup then 'SIGN UP' otherwise 'LOG IN'
+          # Example    div '.form-container', => …
           div '.form-container', =>
+            # Callback · form
+            # Build the view around “Name” inside Auth.present and keep its nested content in render
+            # order.
+            # In the body    button {type: 'submit', disabled}, if signup then 'SIGN UP' otherwise 'LOG IN'
+            # Example    form {onsubmit: @submit}, => …
             form {onsubmit: @submit}, =>
               if signup
                 @field 'name', 'Name'

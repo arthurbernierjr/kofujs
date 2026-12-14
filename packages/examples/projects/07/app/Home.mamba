@@ -1,3 +1,8 @@
+# Kofu · Home.mamba
+# Render the Expense tracker project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+# Entry points and helpers    total
+
 grab {main, section, div, form, p, h1, h2, button, span, strong} from 'kofujs/view'
 grab {Studio, money, cents} from './studio'
 
@@ -7,12 +12,31 @@ seed = [
   {id: 'b', title: 'Rail pass', amount: 3220, group: 'Travel'}
   {id: 'c', title: 'Sketchbook', amount: 1235, group: 'Studio'}
 ]
+# Function · total
+# Add row amounts starting at zero so an empty expense list has a defined total.
+# Example    total(rows)
 total = (rows) -> _.reduce rows, ((sum, row) -> sum + row.amount), 0
 
+# Blueprint · Home
+# Render the Expense tracker project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+# Methods    state, komponentDidMount, commit, add, line, summary
+# Example    make Home
 blueprint Home inheritsFrom Studio
+  # Method · Home.state
+  # Use {rows: seed, amount: '', title: '', group: groups[0], notice: '', moving: ''} to compute the
+  # value needed by Home.
+  # Example    @state()
   state: -> {rows: seed, amount: '', title: '', group: groups[0], notice: '', moving: ''}
+  # Method · Home.komponentDidMount
+  # Start @komponentDidMount() after the page has mounted so its browser dependencies are available.
+  # Example    @komponentDidMount()
   komponentDidMount: -> @setState rows: @restore 'expenses', seed
 
+  # Method · Home.commit
+  # Reject totals outside the safe integer range before committing the expense rows and notice.
+  # Condition    unless Number.isSafeInteger total(rows)
+  # Example    @commit [record].concat(@state.rows), 'Expense added'
   commit: (rows, notice) ->
     unless Number.isSafeInteger total(rows)
       return @setState notice: 'Total exceeds the supported range.'
@@ -21,6 +45,9 @@ blueprint Home inheritsFrom Studio
       return yes
     no
 
+  # Method · Home.add
+  # Cancel the browser’s default action so the application can handle this interaction without navigating away.
+  # Example    @add event
   add: (event) =>
     event.preventDefault()
     amount = cents @state.amount
@@ -31,15 +58,49 @@ blueprint Home inheritsFrom Studio
     if @commit [record].concat(@state.rows), 'Expense added'
       @setState {title: '', amount: ''}
 
+  # Method · Home.line
+  # Apply the Home line transition through the component's state API so the next presentation sees the
+  # updated values.
+  # In the body    button {onclick: remove}, 'Delete expense'
+  # Example    @line row
   line: (row) =>
+    # Function · choose
+    # Schedule the state change for choose through Kofu so the component refreshes after the
+    # interaction.
+    # Example    choose()
     choose = => @setState moving: if row.id is @state.moving then '' otherwise row.id
+    # Function · change
+    # Change only the selected expense's group and preserve every unrelated row.
+    # In the body    @commit _.map(@state.rows, move), "Moved #{row.title} to #{group}"
+    # Example    change group
     change = (group) =>
+      # Function · move
+      # Check item.id is row.id then Object.assign({}, row, {group}) otherwise item before continuing in
+      # change.
+      # Condition    if item.id is row.id then Object.assign({}, row, {group}) otherwise item
+      # Example    move item
       move = (item) -> if item.id is row.id then Object.assign({}, row, {group}) otherwise item
       @commit _.map(@state.rows, move), "Moved #{row.title} to #{group}"
+    # Function · remove
+    # Remove the selected expense by identifier and commit the remaining ledger.
+    # In the body    @commit _.filter(@state.rows, keep), 'Expense deleted'
+    # Example    remove()
     remove = =>
+      # Function · keep
+      # Evaluate item.id isnt row.id as the selection condition used by remove.
+      # Example    keep item
       keep = (item) -> item.id isnt row.id
       @commit _.filter(@state.rows, keep), 'Expense deleted'
+    # Callback · div
+    # Build the view around “Delete expense” inside Home.line and keep its nested content in render
+    # order.
+    # In the body    button {onclick: remove}, 'Delete expense'
+    # Example    div '.line', {key: row.id}, => …
     div '.line', {key: row.id}, =>
+      # Callback · div
+      # Group the strong, span, money view calls under remove so Kofu attaches their output to the same
+      # parent.
+      # Example    div '.bar', => …
       div '.bar', =>
         strong row.title
         span '.price', money row.amount
@@ -48,24 +109,69 @@ blueprint Home inheritsFrom Studio
         @choices groups, row.group, change
         button {onclick: remove}, 'Delete expense'
 
+  # Method · Home.summary
+  # Filter expenses by group and total their amounts for the category summary.
+  # First step    matches = (row) -> row.group is name
+  # Example    @summary name
   summary: (name) =>
+    # Function · matches
+    # Evaluate row.group is name as the selection condition used by Home.summary.
+    # Example    matches row
     matches = (row) -> row.group is name
     part = total _.filter(@state.rows, matches)
     percent = if part then part * 100 / total(@state.rows) otherwise 0
+    # Callback · div
+    # Group the span, strong, money view calls under Home.summary so Kofu attaches their output to the
+    # same parent.
+    # Example    div '.summary', {key: name}, -> …
     div '.summary', {key: name}, ->
+      # Callback · div
+      # Group the span, strong, money view calls under matches so Kofu attaches their output to the
+      # same parent.
+      # In the body    strong money part
+      # Example    div '.bar', -> …
       div '.bar', ->
         span name
         strong money part
+      # Callback · div
+      # In matches, the callback evaluates div '.fill', {style: "width:#{percent}%"}.
+      # Example    div '.fill', {style: "width:#{percent}%"}
       div '.track', -> div '.fill', {style: "width:#{percent}%"}
 
+  # Method · Home.present
+  # Describe the Home view for Kofu. Rendering collects its child nodes and reactive reads.
+  # In the body    @line row forEvery row in @state.rows
+  # Example    @present()
   present: ->
+    # Function · selectGroup
+    # Schedule the state change for select Group through Kofu so the component refreshes after the
+    # interaction.
+    # Example    selectGroup group
     selectGroup = (group) => @setState {group}
+    # Callback · main
+    # Build the view around “Expense tracker” inside Home.present and keep its nested content in render
+    # order.
+    # In the body    @line row forEvery row in @state.rows
+    # Example    main => …
     main =>
       @brand "Expense tracker", "07"
       p '.eyebrow', 'Total spent · USD'
       h1 money total(@state.rows)
+      # Callback · div
+      # In selectGroup, the callback evaluates @summary name forEvery name in groups.
+      # Example    @summary name forEvery name in groups
       div '.grid', => @summary name forEvery name in groups
+      # Callback · div
+      # Build the view around “Add expense” inside selectGroup and keep its nested content in render
+      # order.
+      # In the body    @line row forEvery row in @state.rows
+      # Example    div '.split', => …
       div '.split', =>
+        # Callback · form
+        # Build the view around “Add expense” inside selectGroup and keep its nested content in render
+        # order.
+        # In the body    @notice()
+        # Example    form {onsubmit: @add}, => …
         form {onsubmit: @add}, =>
           h2 'Add expense'
           @field 'title', 'Description', {placeholder: 'What did you buy?'}
@@ -73,6 +179,11 @@ blueprint Home inheritsFrom Studio
           @choices groups, @state.group, selectGroup
           button '.primary', {type: 'submit'}, 'Add expense'
           @notice()
+        # Callback · section
+        # Build the view around “Transactions” inside selectGroup and keep its nested content in render
+        # order.
+        # In the body    @line row forEvery row in @state.rows
+        # Example    section => …
         section =>
           h2 'Transactions'
           p 'Select a category to move or delete an expense.'

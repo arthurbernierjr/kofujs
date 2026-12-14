@@ -1,13 +1,14 @@
 {
   "name": "kofu-workspace",
+  "version": "2.0.2-candidate-1",
   "private": true,
   "packageManager": "pnpm@10.28.2",
   "scripts": {
     "build": "npm --prefix core run build && npm --prefix server run build",
-    "test": "npm --prefix core test && npm --prefix server test",
+    "test": "npm run test:unit && npm run test:projects",
     "launch:build": "npm run build && npm --prefix server run pack:alpha && npm --prefix docs run build",
     "readiness": "npm --prefix server run readiness",
-    "verify": "npm test && npm --prefix core run test:browser && npm --prefix server run test:integration && npm --prefix server run test:workspace && npm run test:alpha && npm --prefix server run test:cafe",
+    "verify": "npm run test:unit && npm --prefix core run test:browser && npm --prefix server run test:mobile && npm --prefix server run test:integration && npm --prefix server run test:workspace && npm run test:alpha && npm --prefix server run test:cafe",
     "deployment": "npm run launch:build && npm --prefix server run deployment",
     "audit": "pnpm audit && npm --prefix .. audit --omit=dev",
     "benchmark": "npm run build && npm --prefix server run benchmark",
@@ -15,6 +16,14 @@
     "release:check": "npm run verify && npm run readiness && npm --prefix server run benchmark",
     "test:alpha": "npm run launch:build && npm --prefix docs test && npm --prefix server run test:alpha",
     "pack:local": "npm run build && npm --prefix server run pack:local",
-    "test:release": "npm run pack:local && npm --prefix server run test:release"
+    "test:release": "npm run pack:local && npm --prefix server run test:release",
+    "benchmark:ssr": "npm run launch:build && npm --prefix server run benchmark:ssr",
+    "test:parity": "pnpm --dir core exec mamba --strict tests/parity.mamba && pnpm --dir server exec mamba --strict tests/parity.mamba",
+    "test:unit": "npm --prefix core test && npm --prefix server test",
+    "test:projects": "npm run launch:build && npm --prefix server run projects",
+    "coverage:cli": "npm run launch:build && npm --prefix server run coverage:cli",
+    "coverage:starter": "npm run pack:local && npm --prefix server run pack:alpha && npm --prefix server run coverage:starter",
+    "coverage:runtime": "server/node_modules/.bin/c8 --all --include \"{core,router,server,view}/dist/*.js\" -r text -r json-summary -o dist/runtime-coverage --100 npm run test:unit",
+    "coverage:acceptance": "server/node_modules/.bin/c8 --all --include \"{core,router,server,view}/dist/*.js\" -r text -r json-summary -o dist/acceptance-coverage --100 npm run verify"
   }
 }

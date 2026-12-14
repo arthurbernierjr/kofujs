@@ -1,24 +1,63 @@
+# Kofu · Home.mamba
+# Render the Live chat project. The route provides props to Home and Kofu binds the same view in the
+# browser.
+
 grab {main, section, div, form, p, h1, button, span} from 'kofujs/view'
 grab {Studio} from './studio'
 grab {send} from '../api/chat.server'
 
+# Blueprint · Home
+# Render the Live chat project. The route provides props to Home and Kofu binds the same view in the
+# browser.
+# Methods    state, komponentDidMount, komponentWillUnmount, connect, post, present
+# Example    make Home
 blueprint Home inheritsFrom Studio
+  # Method · Home.state
+  # In Home, Home.state evaluates {messages: [], draft: '', connected: no, busy: no}.
+  # Example    @state()
   state: -> {messages: [], draft: '', connected: no, busy: no}
 
+  # Method · Home.komponentDidMount
+  # Start @komponentDidMount() after the page has mounted so its browser dependencies are available.
+  # Example    @komponentDidMount()
   komponentDidMount: -> @connect()
+  # Method · Home.komponentWillUnmount
+  # Clean up Home's resources before its DOM nodes are removed so no late event reaches a disposed
+  # component.
+  # Example    @komponentWillUnmount()
   komponentWillUnmount: -> @stream?.close()
 
+  # Method · Home.connect
+  # Establish the live connection and attach handlers that update the view when events arrive.
+  # In the body    @setState messages: JSON.parse event.data
+  # Example    @connect()
   connect: =>
     @stream?.close()
     stream = make EventSource '/stream'
     @stream = stream
     @setState connected: no
+    # Function · stream.onopen
+    # Schedule the state change for stream onopen through Kofu so the component refreshes after the
+    # interaction.
+    # Example    stream.onopen()
     stream.onopen = => @setState connected: yes
+    # Function · stream.onerror
+    # Schedule the state change for stream onerror through Kofu so the component refreshes after the
+    # interaction.
+    # Example    stream.onerror()
     stream.onerror = => @setState connected: no
+    # Function · stream.onmessage
+    # Apply the stream onmessage transition through the component's state API so the next presentation
+    # sees the updated values.
+    # In the body    @setState messages: JSON.parse event.data
+    # Example    stream.onmessage event
     stream.onmessage = (event) =>
       if stream is @stream
         @setState messages: JSON.parse event.data
 
+  # Method · Home.post
+  # Cancel the browser’s default action so the application can handle this interaction without navigating away.
+  # Example    @post event
   post: (event) =>
     event.preventDefault()
     text = @state.draft.trim()
@@ -33,21 +72,51 @@ blueprint Home inheritsFrom Studio
     regardless
       @setState busy: no
 
+  # Method · Home.present
+  # Describe the Home view for Kofu. Rendering collects its child nodes and reactive reads.
+  # In the body    @notice()
+  # Example    @present()
   present: ->
+    # Function · message
+    # Group the div, String, span view calls under Home.present so Kofu attaches their output to the
+    # same parent.
+    # In the body    div row.text
+    # Example    message row
     message = (row) ->
+      # Callback · div
+      # Label each message with its guest name and preserve row identity by message ID.
+      # In the body    div row.text
+      # Example    div '.line', {key: String(row.id)}, -> …
       div '.line', {key: String(row.id)}, ->
         span '.eyebrow', "Guest #{row.name}"
         div row.text
+    # Callback · main
+    # Build the view around “Live chat” inside Home.present and keep its nested content in render
+    # order.
+    # In the body    @notice()
+    # Example    main => …
     main =>
       @brand "Live chat", "34"
+      # Callback · div
+      # Build the view around “Studio chat” inside message and keep its nested content in render order.
+      # In the body    button {onclick: @connect}, 'Reconnect'
+      # Example    div '.bar', => …
       div '.bar', =>
         h1 'Studio chat'
         button {onclick: @connect}, 'Reconnect'
       p if @state.connected then 'Connected' otherwise 'Connecting'
+      # Callback · section
+      # Group the p, message view calls under message so Kofu attaches their output to the same parent.
+      # In the body    message row forEvery row in @state.messages
+      # Example    section {'aria-live': 'polite'}, => …
       section {'aria-live': 'polite'}, =>
         unless @state.messages.length
           p 'Start the conversation.'
         message row forEvery row in @state.messages
+      # Callback · form
+      # Build the view around “Message” inside message and keep its nested content in render order.
+      # In the body    @notice()
+      # Example    form {onsubmit: @post}, => …
       form {onsubmit: @post}, =>
         @field 'draft', 'Message', {maxlength: 300, disabled: @state.busy}
         button '.primary', {disabled: @state.busy}, 'Send'

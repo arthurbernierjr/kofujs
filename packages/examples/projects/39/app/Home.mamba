@@ -1,33 +1,85 @@
+# Kofu · Home.mamba
+# Render the Scheduling project. The route provides props to Home and Kofu binds the same view in the
+# browser.
+
 grab {main, section, div, p, h1, h2, button} from 'kofujs/view'
 grab {Studio} from './studio'
 
 slots = ['2026-11-01T05:30:00Z', '2026-11-01T06:30:00Z', '2026-11-01T07:30:00Z']
 zones = ['America/New_York', 'America/Los_Angeles', 'UTC']
+# Blueprint · Home
+# Render the Scheduling project. The route provides props to Home and Kofu binds the same view in the
+# browser.
+# Methods    state, komponentDidMount, choose, present
+# Example    make Home
 blueprint Home inheritsFrom Studio
+  # Method · Home.state
+  # In Home, Home.state evaluates {zone: zones[0], booked: ''}.
+  # Example    @state()
   state: -> {zone: zones[0], booked: ''}
+  # Method · Home.komponentDidMount
+  # Start @komponentDidMount() after the page has mounted so its browser dependencies are available.
+  # Example    @komponentDidMount()
   komponentDidMount: -> @setState booked: @restore 'appointment', ''
 
+  # Method · Home.choose
+  # Save the chosen appointment before reflecting the booking in component state.
+  # In the body    @setState {booked: instant}
+  # Example    @choose instant
   choose: (instant) =>
     if @persist 'appointment', instant
       @setState {booked: instant}
 
+  # Method · Home.present
+  # Describe the Home view for Kofu. Rendering collects its child nodes and reactive reads.
+  # In the body    @notice()
+  # Example    @present()
   present: ->
     formatter = make Intl.DateTimeFormat 'en-US', {timeZone: @state.zone, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short'}
+    # Function · show
+    # In Home.present, show evaluates formatter.format make Date time.
+    # Example    show instant
     show = (time) -> formatter.format make Date time
+    # Function · zone
+    # Schedule the state change for zone through Kofu so the component refreshes after the interaction.
+    # Example    zone zone
     zone = (zone) => @setState {zone}
+    # Function · card
+    # Bind each time slot to the exact instant that will be saved on selection.
+    # In the body    button {key: instant, onclick: book, 'aria-pressed': instant is @state.booked}, show
+    # instant
+    # Example    card slot
     card = (instant) =>
+      # Function · book
+      # In card, book evaluates @choose instant.
+      # Example    book()
       book = => @choose instant
       button {key: instant, onclick: book, 'aria-pressed': instant is @state.booked}, show instant
+    # Callback · main
+    # Build the view around “Scheduling” inside Home.present and keep its nested content in render
+    # order.
+    # In the body    @notice()
+    # Example    main => …
     main =>
       @brand "Scheduling", "39"
       h1 'Book a session'
       p 'Choose a display zone and time for the November workshop.'
       @choices zones, @state.zone, zone
+      # Callback · section
+      # Build the view around “Cancel booking” inside card and keep its nested content in render order.
+      # In the body    @notice()
+      # Example    section => …
       section =>
+        # Callback · div
+        # In book, the callback evaluates card slot forEvery slot in slots.
+        # Example    card slot forEvery slot in slots
         div '.row', -> card slot forEvery slot in slots
         if @state.booked
           h2 'Booked · ' + show(@state.booked)
           p @state.booked
+          # Function · onclick
+          # Work with local state in Home.present.
+          # Example    onclick()
           button {onclick: (=> @choose '')}, 'Cancel booking'
         @notice()
 

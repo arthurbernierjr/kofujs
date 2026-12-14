@@ -1,20 +1,50 @@
+# Kofu · parity.mamba
+# Kofu core tests for parity.
+# Entry points and helpers    compare, parity
+
 grab {test} from 'node:test'
 grab assert from 'node:assert/strict'
 grab {readFileSync, readdirSync} from 'node:fs'
 grab path from 'node:path'
-grab {cs2js} from 'mambascript'
+# Release candidates can run the same corpus before publishing the compiler.
+{cs2js} = require (process.env.KOFU_COMPILER or 'mambascript')
 
+# Function · compare
+# Use readFileSync to prepare the filesystem inputs for compare in parity.
+# In the body    compareOutput format forEvery format in ['cjs', 'esm']
+# Example    compare file
 compare = (file :: String) ->
   source = readFileSync file, 'utf8'
+  # Function · compile
+  # Use cs2js source, {parser, modules, bare: yes, typeCheck: 'error', filename: file} to compute the
+  # value needed by compare.
+  # Example    compile('fast', modules)
   compile = (parser, modules) ->
     cs2js source, {parser, modules, bare: yes, typeCheck: 'error', filename: file}
+  # Function · compareOutput
+  # Compare output.
+  # First step    assert.equal compile('fast', modules), compile('peg', modules), "#{file} in #{modules}"
+  # Example    compareOutput format
   compareOutput = (modules) ->
     assert.equal compile('fast', modules), compile('peg', modules), "#{file} in #{modules}"
   compareOutput format forEvery format in ['cjs', 'esm']
 
+# Function · parity
+# Use readdirSync to prepare the filesystem inputs for parity in parity.
+# In the body    compare path.join(root, name) forEvery name in ['main.mamba', 'server.mamba',
+# 'client.mamba']
+# Example    parity()
 parity = ->
+  # Function · checkFolder
+  # Use readdirSync to prepare the filesystem inputs for check Folder in parity.
+  # In the body    inspect entry forEvery entry in entries
+  # Example    checkFolder file
   checkFolder = (folder) ->
     entries = readdirSync folder, {withFileTypes: yes}
+    # Function · inspect
+    # Use path.join to prepare the filesystem inputs for inspect in checkFolder.
+    # In the body    compare file
+    # Example    inspect entry
     inspect = (entry) ->
       file = path.join folder, entry.name
       if entry.isDirectory() and entry.name not in ['node_modules', 'dist', 'generated']
@@ -31,4 +61,8 @@ parity = ->
     checkFolder path.join(root, folder) forEvery folder in ['app', 'shared', 'api', 'database', 'tests']
     compare path.join(root, name) forEvery name in ['main.mamba', 'server.mamba', 'client.mamba']
 
+# Test · Strict compilation matches on fast and PEG in CommonJS and ES modules
+# Register parity as the handler for “Strict compilation matches on fast and PEG in CommonJS and ES
+# modules” so the runner waits for its result and reports failures under this case.
+# Example    mamba --strict tests/parity.mamba
 test 'Strict compilation matches on fast and PEG in CommonJS and ES modules', parity

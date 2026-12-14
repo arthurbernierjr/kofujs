@@ -1,3 +1,7 @@
+# Kofu · todo.mamba
+# Kofu core tests for todo.
+# Entry points and helpers    setup, editDraft, save, failedSave, handlers
+
 grab {test} from 'node:test'
 grab assert from 'node:assert/strict'
 grab {createKomponent} from '@kofu/core'
@@ -6,21 +10,45 @@ grab {loadRow} from './support/load-row'
 TodoRow = loadRow '@kofu/core'
 
 # Only the model and transport are doubles. Exercise the actual row and title rules.
+# Function · setup
+# Only the model and transport are doubles. Exercise the actual row and title rules.
+# In the body    {row, calls, todo}
+# Example    setup()
 setup = (succeeds = yes) ->
   calls = []
   todo =
+    # Function · toJSON
+    # In setup, toJSON evaluates {id: 'a', title: '.notes', revision: 3, done: no}.
+    # Example    toJSON()
     toJSON: -> {id: 'a', title: '.notes', revision: 3, done: no}
+    # Function · rename
+    # Record the observed value in call order so the test can detect extra or missing calls.
+    # Example    row.rename event
     rename: (title, revision) -> calls.push ['rename', title, revision]
+    # Function · toggle
+    # Record the observed value in call order so the test can detect extra or missing calls.
+    # Example    toggle()
     toggle: -> calls.push ['toggle']
+  # Function · run
+  # Model success or refusal so callers can check whether an operation should proceed.
+  # In the body    yes
+  # Example    run action
   run = (action) ->
     unless succeeds
       return no
     waitForIt action()
     yes
+  # Function · remove
+  # Record the observed value in call order so the test can detect extra or missing calls.
+  # Example    remove model
   remove = (model) -> calls.push ['remove', model]
   row = createKomponent TodoRow, {todo, run, remove, busy: no}
   {row, calls, todo}
 
+# Function · editDraft
+# The edit Draft step in todo coordinates setup, assert.deepEqual and edit.
+# First step    {row} = setup()
+# Example    editDraft()
 editDraft = ->
   {row} = setup()
   other = setup().row
@@ -35,8 +63,15 @@ editDraft = ->
   row.cancel()
   assert.equal row.state.editing, no
 
+# Function · save
+# The save step in todo coordinates setup, row.edit and row.typeTitle.
+# First step    {row, calls} = setup()
+# Example    save()
 save = ->
   {row, calls} = setup()
+  # Function · preventDefault
+  # Supply the fixed value nothing to isolate the behavior of save from varying input.
+  # Example    preventDefault()
   event = {preventDefault: -> nothing}
   row.edit()
   row.typeTitle {target: {value: '   '}}
@@ -48,6 +83,10 @@ save = ->
   assert.deepEqual calls, [['rename', 'Read', 3]]
   assert.equal row.state.editing, no
 
+# Function · failedSave
+# Reject an attempted save and check what remains in the editor after the failed request.
+# First step    {row} = setup no
+# Example    failedSave()
 failedSave = ->
   {row} = setup no
   row.edit()
@@ -55,9 +94,16 @@ failedSave = ->
   form = row.present().children[0]
   assert.equal form.tag, 'form'
   assert.equal form.children[0].props.value, 'Keep this draft'
+  # Function · preventDefault
+  # Supply the fixed value nothing to isolate the behavior of failedSave from varying input.
+  # Example    preventDefault()
   waitForIt form.props.onsubmit {preventDefault: -> nothing}
   assert.deepEqual row.state, {editing: yes, draft: 'Keep this draft', revision: 3}
 
+# Function · handlers
+# The handlers step in todo coordinates setup, row.present and assert.equal.
+# First step    {row, calls, todo} = setup()
+# Example    handlers()
 handlers = ->
   {row, calls, todo} = setup()
   tree = row.present()
@@ -67,7 +113,23 @@ handlers = ->
   tree.children[3].props.onclick()
   assert.deepEqual calls, [['toggle'], ['remove', todo]]
 
+# Test · TodoRow keeps detached edit and input handlers bound to one draft
+# Register editDraft as the handler for “TodoRow keeps detached edit and input handlers bound to one
+# draft” so the runner waits for its result and reports failures under this case.
+# Example    mamba --strict tests/todo.mamba
 test 'TodoRow keeps detached edit and input handlers bound to one draft', editDraft
+# Test · TodoRow rejects blank input and saves the original revision
+# Register save as the handler for “TodoRow rejects blank input and saves the original revision” so the
+# runner waits for its result and reports failures under this case.
+# Example    mamba --strict tests/todo.mamba
 test 'TodoRow rejects blank input and saves the original revision', save
+# Test · TodoRow keeps the draft open when a save fails
+# Register failedSave as the handler for “TodoRow keeps the draft open when a save fails” so the runner
+# waits for its result and reports failures under this case.
+# Example    mamba --strict tests/todo.mamba
 test 'TodoRow keeps the draft open when a save fails', failedSave
+# Test · TodoRow presents the actual title and dispatches each action once
+# Register handlers as the handler for “TodoRow presents the actual title and dispatches each action
+# once” so the runner waits for its result and reports failures under this case.
+# Example    mamba --strict tests/todo.mamba
 test 'TodoRow presents the actual title and dispatches each action once', handlers

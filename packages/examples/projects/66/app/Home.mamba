@@ -1,0 +1,36 @@
+# Kofu · Home.mamba
+# Render the Order confirmation project. The route provides props to Home and Kofu binds the same view
+# in the browser.
+
+grab {Lab} from './Lab'
+
+# Blueprint · Home
+# Render the Order confirmation project. The route provides props to Home and Kofu binds the same view
+# in the browser.
+# Methods    initial, summary, change
+# Example    make Home
+blueprint Home inheritsFrom Lab
+  number: '66'
+  title: 'Order confirmation'
+  controls: ['Confirm cart 7']
+  storage: 'memory'
+  # Method · Home.initial
+  # Create fresh state for this instance so a later mount starts with its own initial values.
+  # Example    @initial()
+  initial: -> {orders: []}
+  # Method · Home.summary
+  # In Home, Home.summary evaluates s.orders.join(", ") or "Basket".
+  # Example    @summary s
+  summary: (s) -> s.orders.join(", ") or "Basket"
+
+  # Method · Home.change
+  # Handle Confirm cart 7 against the current orders state before the page renders its next summary.
+  # Condition    unless s.orders.includes("Order 7") then s.orders.push "Order 7"
+  # Example    @change s, action
+  change: (s, action :: String) ->
+    consider action
+      when 'Confirm cart 7'
+        unless s.orders.includes("Order 7") then s.orders.push "Order 7"
+    s
+
+share {Home}

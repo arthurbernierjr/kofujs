@@ -1,3 +1,6 @@
+# Kofu · TodoRow.mamba
+# Kofu core tests for todo row.
+
 grab {Komponent} from '@kofu/core'
 grab {li, form, button, input, span} from '@kofu/view'
 grab {validTitle, titleLimit} from '../../shared/todos'
@@ -8,44 +11,95 @@ struct RowProps
   run :: Function
   remove :: Function
 
+# Blueprint · TodoRow
+# Kofu core tests for todo row.
+# Methods    state, edit, cancel, typeTitle, rename, toggle
+# Example    make TodoRow
 blueprint TodoRow inheritsFrom Komponent
   props :: RowProps
 
+  # Method · TodoRow.state
+  # Start a row outside edit mode with an empty draft until editing begins.
+  # In the body    draft: ''
+  # Example    @state()
   state: ->
     editing: no
     draft: ''
 
+  # Method · TodoRow.edit
+  # Enter editing mode with the current title as a draft. Typing should not mutate the stored title
+  # yet.
+  # In the body    @setState {editing: yes, draft: item.title, revision: item.revision}
+  # Example    @edit()
   edit: =>
     # Keep the version the user actually started editing.
     item = @props.todo.toJSON()
     @setState {editing: yes, draft: item.title, revision: item.revision}
 
+  # Method · TodoRow.cancel
+  # Schedule the state change for Todo Row cancel through Kofu so the component refreshes after the
+  # interaction.
+  # Example    @cancel()
   cancel: =>
     @setState {editing: no}
 
+  # Method · TodoRow.typeTitle
+  # Schedule the state change for Todo Row type Title through Kofu so the component refreshes after the
+  # interaction.
+  # Example    @typeTitle event
   typeTitle: (event) =>
     @setState {draft: event.target.value}
 
+  # Method · TodoRow.rename
+  # Cancel the browser’s default action so the application can handle this interaction without navigating away.
+  # Example    @props.todo.rename @state.draft, @state.revision
   rename: (event) =>
     event.preventDefault()
     unless validTitle @state.draft
       return
+    # Function · save
+    # In TodoRow.rename, save evaluates @props.todo.rename @state.draft, @state.revision.
+    # Example    save()
     save = => @props.todo.rename @state.draft, @state.revision
     saved = waitForIt @props.run save
     if saved then @cancel()
 
+  # Method · TodoRow.toggle
+  # Request a change to the task's completed state through the row's model.
+  # In the body    @props.run change
+  # Example    @props.todo.toggle()
   toggle: =>
+    # Function · change
+    # In TodoRow.toggle, change evaluates @props.todo.toggle().
+    # Example    change()
     change = => @props.todo.toggle()
     @props.run change
 
+  # Method · TodoRow.remove
+  # In TodoRow, TodoRow.remove evaluates @props.remove @props.todo.
+  # Example    @props.remove @props.todo
   remove: =>
     @props.remove @props.todo
 
+  # Method · TodoRow.present
+  # Describe the TodoRow view for Kofu. Rendering collects its child nodes and reactive reads.
+  # Condition    if @state.editing
+  # Example    @present()
   present: ->
     item = @props.todo.toJSON()
     busy = @props.busy
+    # Callback · li
+    # Build the view around “Rename task” inside TodoRow.present and keep its nested content in render
+    # order.
+    # Condition    if @state.editing
+    # Example    li '.row', => …
     li '.row', =>
       if @state.editing
+        # Callback · form
+        # Build the view around “Rename task” inside TodoRow.present and keep its nested content in
+        # render order.
+        # In the body    button {type: 'button', onclick: @cancel, disabled: busy}, 'Cancel'
+        # Example    form '.edit', {onsubmit: @rename}, => …
         form '.edit', {onsubmit: @rename}, =>
           input
             value: @state.draft

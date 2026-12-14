@@ -1,10 +1,29 @@
+# Kofu · cafe-navigation.mamba
+# Kofu server tests for cafe navigation.
+# Entry points and helpers    exercise, receipt, signedOut
+
 grab assert from 'node:assert/strict'
 
+# Function · exercise
+# Capture the cafe root and exercise client navigation to check that the application stays mounted.
+# In the body    page.off 'request', count
+# Example    exercise page, base
 exercise = (page, base) ->
+  # Function · capture
+  # In exercise, capture evaluates window.cafeRoot = document.getElementById 'app'.
+  # Example    capture()
   capture = -> window.cafeRoot = document.getElementById 'app'
+  # Function · retained
+  # Evaluate window.cafeRoot is document.getElementById 'app' as the selection condition used by
+  # exercise.
+  # Example    retained()
   retained = -> window.cafeRoot is document.getElementById 'app'
   waitForIt page.evaluate capture
   requests = []
+  # Function · count
+  # Append the next entry to requests in encounter order so exercise can inspect what happened during
+  # the callback.
+  # Example    count request
   count = (request) -> requests.push request.url()
   page.on 'request', count
   waitForIt page.getByText('PREVIOUS ORDERS').click()
@@ -15,12 +34,21 @@ exercise = (page, base) ->
   assert.equal (waitForIt button.getAttribute 'aria-pressed'), 'true'
   waitForIt page.locator('section').getByText('$55.85').waitFor()
   assert.ok waitForIt page.evaluate retained
+  # Function · histories
+  # In exercise, histories evaluates url.endsWith '/api/orders/history'.
+  # Example    histories url
   histories = (url) -> url.endsWith '/api/orders/history'
+  # Function · menus
+  # In exercise, menus evaluates url.endsWith '/api/items'.
+  # Example    menus url
   menus = (url) -> url.endsWith '/api/items'
   assert.equal requests.filter(histories).length, 1
   assert.equal requests.filter(menus).length, 0
   page.off 'request', count
 
+# Function · receipt
+# Wait for the expected text to appear after the action, allowing time for asynchronous rendering.
+# Example    receipt page, base
 receipt = (page, base) ->
   waitForIt page.getByText('Order Id:', {exact: no}).click()
   waitForIt page.waitForURL /\/orders\/[a-f0-9]{24}$/
@@ -30,6 +58,10 @@ receipt = (page, base) ->
   waitForIt page.getByText('NEW ORDER', {exact: yes}).click()
   waitForIt page.getByText('Hungry?').waitFor()
   attempts = 0
+  # Function · reject
+  # Count failed load attempts and return an unavailable response to exercise the retry UI.
+  # In the body    route.fulfill {status: 503, body: 'Unavailable'}
+  # Example    reject route
   reject = (route) ->
     attempts += 1
     route.fulfill {status: 503, body: 'Unavailable'}
@@ -43,6 +75,9 @@ receipt = (page, base) ->
   waitForIt page.getByText('PREVIOUS ORDERS').click()
   waitForIt page.getByText('Order Id:', {exact: no}).waitFor()
 
+# Function · signedOut
+# Find the element through its accessible role so markup changes do not require a new CSS selector.
+# Example    signedOut page, base
 signedOut = (page, base) ->
   waitForIt page.goto "#{base}/orders"
   waitForIt page.getByRole('button', {name: 'LOG IN'}).waitFor()

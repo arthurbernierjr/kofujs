@@ -1,6 +1,13 @@
+# Kofu · links.server.mamba
+# Support the Short links project through its links.server module.
+
 grab {serverFn, problem} from 'kofujs/server'
 grab {redirect} from 'kofujs/router'
 links = make Map()
+# Callback · serverFn
+# Validate the requested short name before recording its destination in the link table.
+# In the body    "/s/#{data.slug}"
+# Example    shorten = serverFn (data) -> …
 shorten = serverFn (data) ->
   unless typeof data?.slug is 'string' and /^[a-z0-9-]{2,32}$/.test(data.slug) and typeof data.path is 'string' and /^\/guides\/[a-z0-9-]{1,50}$/.test(data.path)
     panic problem 400, 'Choose a guide and a simple alias.'
@@ -8,6 +15,10 @@ shorten = serverFn (data) ->
     panic problem 409, 'Alias already used.'
   links.set data.slug, data.path
   "/s/#{data.slug}"
+# Callback · serverFn
+# Look up the route's slug and handle missing links before returning a destination.
+# In the body    redirect path
+# Example    resolveLink = serverFn (data) -> …
 resolveLink = serverFn (data) ->
   path = links.get data?.params?.slug
   unless path

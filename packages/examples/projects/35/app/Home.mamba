@@ -1,0 +1,36 @@
+# Kofu · Home.mamba
+# Render the Learning path project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+
+grab {Lab} from './Lab'
+
+# Blueprint · Home
+# Render the Learning path project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+# Methods    initial, summary, change
+# Example    make Home
+blueprint Home inheritsFrom Lab
+  number: '35'
+  title: 'Learning path'
+  controls: ['Score 60', 'Score 90']
+  storage: 'memory'
+  # Method · Home.initial
+  # Create fresh state for this instance so a later mount starts with its own initial values.
+  # Example    @initial()
+  initial: -> {units: [1]}
+  # Method · Home.summary
+  # In Home, Home.summary evaluates "Open units · " + s.units.join(", ").
+  # Example    @summary s
+  summary: (s) -> "Open units · " + s.units.join(", ")
+
+  # Method · Home.change
+  # Extract the score from the chosen action and derive the next state for the exercise.
+  # Condition    if score >= 80
+  # Example    @change s, action
+  change: (s, action :: String) ->
+    score = Number action.split(' ')[1]
+    if score >= 80
+      s.units = _.uniq s.units.concat([2])
+    s
+
+share {Home}

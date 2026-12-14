@@ -1,3 +1,7 @@
+# Kofu · artifact.mamba
+# Check artifact behavior during Kofu deployment validation.
+# Entry points and helpers    read, stage
+
 grab assert from 'node:assert/strict'
 grab path from 'node:path'
 grab {execFileSync} from 'node:child_process'
@@ -5,8 +9,15 @@ grab {copyFileSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs'
 grab {copyApp, inventory} from '../tests/release'
 grab {inspectAssets} from '../tests/artifacts'
 
+# Function · read
+# Read the file synchronously so artifact checks the stored contents before the fixture is removed.
+# Example    read(build, 'package-lock.json')
 read = (cwd, file) -> JSON.parse readFileSync(path.join(cwd, file), 'utf8')
 
+# Function · stage
+# Assemble a disposable deployment from the inspected package inventory and application sources.
+# In the body    cwd
+# Example    stage base
 stage = (base) ->
   files = inventory path.resolve('../dist/alpha'), 2
   source = path.resolve '../core/tests/fixtures/todos'

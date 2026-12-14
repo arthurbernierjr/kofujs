@@ -1,7 +1,16 @@
+# Kofu · Home.mamba
+# Render the Map explorer project. The route provides props to Home and Kofu binds the same view in the
+# browser.
+# Entry points and helpers    group
+
 grab {main, div, p, h1, button, span, strong} from 'kofujs/view'
 grab {Studio} from './studio'
 
 places = [[34, 35], [39, 36], [45, 39], [61, 35], [64, 42], [44, 56], [53, 62], [61, 66], [39, 63]]
+# Function · group
+# Assign observations to their computed buckets so nearby values appear together.
+# In the body    Array.from clusters.values()
+# Example    group zoom
 group = (zoom) ->
   clusters = make Map()
   forEvery [x, y] in places
@@ -15,24 +24,67 @@ group = (zoom) ->
     clusters.set id, point
   Array.from clusters.values()
 
+# Blueprint · Home
+# Render the Map explorer project. The route provides props to Home and Kofu binds the same view in the
+# browser.
+# Methods    state, present
+# Example    make Home
 blueprint Home inheritsFrom Studio
+  # Method · Home.state
+  # In Home, Home.state evaluates {zoom: 1}.
+  # Example    @state()
   state: -> {zoom: 1}
+  # Method · Home.present
+  # Describe the Home view for Kofu. Rendering collects its child nodes and reactive reads.
+  # In the body    p {role: 'status'}, "#{clusters.length} groups · #{places.length} stops"
+  # Example    @present()
   present: ->
     zoom = @state.zoom
     clusters = group zoom
+    # Function · change
+    # Schedule the state change for change through Kofu so the component refreshes after the
+    # interaction.
+    # Example    change zoom - 1
     change = (zoom) => @setState {zoom}
+    # Function · mark
+    # Group the span, String view calls under Home.present so Kofu attaches their output to the same
+    # parent.
+    # In the body    span '.marker', {key: id, style: "left:#{x / count}%;top:#{y / count}%"}, String count
+    # Example    mark item
     mark = (cluster) ->
       {x, y, count, id} = cluster
       span '.marker', {key: id, style: "left:#{x / count}%;top:#{y / count}%"}, String count
+    # Callback · main
+    # Build the view around “Map explorer” inside Home.present and keep its nested content in render
+    # order.
+    # In the body    p {role: 'status'}, "#{clusters.length} groups · #{places.length} stops"
+    # Example    main => …
     main =>
       @brand "Map explorer", "23"
       h1 'Harbor walks'
       p 'Nine stops around Lantern Bay. The number in each circle counts nearby stops.'
+      # Callback · div
+      # Build the view around “Zoom out” inside mark and keep its nested content in render order.
+      # Example    div '.row', -> …
       div '.row', ->
+        # Function · onclick
+        # Work with local state in Home.present.
+        # Example    onclick()
         button {disabled: zoom is 1, onclick: (-> change zoom - 1)}, 'Zoom out'
         strong "#{zoom}×"
+        # Function · onclick
+        # Work with local state in Home.present.
+        # Example    onclick()
         button {disabled: zoom is 2, onclick: (-> change zoom + 1)}, 'Zoom in'
+      # Callback · div
+      # Build the view around “Lantern Bay” inside mark and keep its nested content in render order.
+      # In the body    mark item forEvery item in clusters
+      # Example    div '.map', -> …
       div '.map', ->
+        # Callback · div
+        # Build the view around “Lantern Bay” inside mark and keep its nested content in render order.
+        # In the body    span 'Lantern Bay'
+        # Example    div '.land', {style: "transform:scale(#{zoom})"}, -> …
         div '.land', {style: "transform:scale(#{zoom})"}, ->
           div '.river'
           span 'Lantern Bay'

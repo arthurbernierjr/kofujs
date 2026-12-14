@@ -1,0 +1,38 @@
+# Kofu · Home.mamba
+# Render the Job board project. The route provides props to Home and Kofu binds the same view in the
+# browser.
+
+grab {Lab} from './Lab'
+
+# Blueprint · Home
+# Render the Job board project. The route provides props to Home and Kofu binds the same view in the
+# browser.
+# Methods    initial, summary, change
+# Example    make Home
+blueprint Home inheritsFrom Lab
+  number: '29'
+  title: 'Job board'
+  controls: ['API', 'UI']
+  storage: 'url'
+  # Method · Home.initial
+  # Create fresh state for this instance so a later mount starts with its own initial values.
+  # Example    @initial()
+  initial: -> {skills: []}
+  # Method · Home.summary
+  # Work with s in Home.
+  # Example    @summary s
+  summary: (s) -> (job.title forEvery job in [{title: "Web", active: yes, tags: ["UI", "API"]}, {title: "Data", active: yes, tags: ["API"]}, {title: "Closed", active: no, tags: ["UI"]}] when job.active and s.skills.every((tag) -> job.tags.includes tag)).join(", ")
+
+  # Method · Home.change
+  # Handle API, UI against the current skills state before the page renders its next summary.
+  # First step    consider action
+  # Example    @change s, action
+  change: (s, action :: String) ->
+    consider action
+      when 'API'
+        s.skills = _.uniq s.skills.concat(["API"])
+      when 'UI'
+        s.skills = _.uniq s.skills.concat(["UI"])
+    s
+
+share {Home}

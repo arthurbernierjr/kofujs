@@ -1,0 +1,178 @@
+# Kofu · bundled.mamba
+# Kofu server tests for bundled.
+
+grab {test} from 'node:test'
+grab assert from 'node:assert/strict'
+grab {once} from 'node:events'
+grab {registerHooks} from 'node:module'
+grab {randomBytes} from 'node:crypto'
+grab fs from 'node:fs'
+grab path from 'node:path'
+grab express from 'express'
+grab {Komponent} from '@kofu/core'
+grab {route} from '@kofu/router'
+grab {p} from '@kofu/view'
+grab {buildEntries} from '../dist/entries'
+grab {buildApp} from '@kofu/server/build'
+grab {tmpdir} from 'node:os'
+
+# Blueprint · Welcome
+# Define Welcome for the surrounding test fixture.
+# Methods    present
+# Example    make Welcome
+blueprint Welcome inheritsFrom Komponent
+  # Method · Welcome.present
+  # Describe the Welcome view for Kofu. Rendering collects its child nodes and reactive reads.
+  # In the body    p 'Welcome'
+  # Example    @present()
+  present: -> p 'Welcome'
+
+# Test · the bundle entry reads the generated action registry, honors existing headers and uses fallback routes
+# Setup    fixture = path.resolve __dirname, '../dist/manifest.json'
+# Example    assert.equal response.status, 200
+test 'the bundle entry reads the generated action registry, honors existing headers and uses fallback routes', (t) ->
+  originBefore = process.env.KOFU_ORIGIN
+  keyBefore = process.env.KOFU_SESSION_KEY
+  # Function · restore
+  # Restore the original environment value or remove the test override when the key was absent.
+  # Example    restore 'KOFU_ORIGIN', originBefore
+  restore = (name, value) ->
+    if value? then process.env[name] = value otherwise Reflect.deleteProperty process.env, name
+  fixture = path.resolve __dirname, '../dist/manifest.json'
+  read = fs.readFileSync
+  # Function · assetManifest
+  # Substitute controlled asset metadata only for the fixture manifest and delegate other reads.
+  # In the body    read file, args...
+  # Example    assetManifest file, args...
+  assetManifest = (file, args...) ->
+    if file is fixture
+      return JSON.stringify {script: '/client.js'}
+    read file, args...
+  # The esbuild entry normally supplies two virtual inputs. Use an empty registry and a JS-only manifest.
+  # Function · resolve
+  # The esbuild entry normally supplies two virtual inputs. Use an empty registry and a JS-only manifest.
+  # In the body    next id, context
+  # Example    path.resolve __dirname, '../dist/manifest.json'
+  resolve = (id, context, next) ->
+    if id is 'kofu:actions'
+      return {url: 'kofu:actions', shortCircuit: yes}
+    next id, context
+  # Function · load
+  # Supply the fixture action module through the loader while forwarding ordinary module loads.
+  # In the body    next url, context
+  # Example    load url, context, next
+  load = (url, context, next) ->
+    if url is 'kofu:actions'
+      return {format: 'commonjs', source: 'exports.groups = []', shortCircuit: yes}
+    next url, context
+  hooks = registerHooks {resolve, load}
+  app = express()
+  server = app.listen 0, '127.0.0.1'
+  attempt
+    waitForIt once server, 'listening'
+    origin = "http://127.0.0.1:#{server.address().port}"
+    process.env.KOFU_ORIGIN = origin
+    process.env.KOFU_SESSION_KEY = randomBytes(32).toString 'hex'
+    t.mock.method fs, 'readFileSync', assetManifest
+    {serve} = require '../dist/serve'
+    # Function · headers
+    # Inspect the response headers independently of the returned asset contents.
+    # In the body    next()
+    # Example    headers request, response, next
+    headers = (request, response, next) ->
+      response.set 'Content-Security-Policy', "object-src 'none'"
+      response.set 'Referrer-Policy', 'no-referrer'
+      next()
+    app.use headers
+    # Function · fail
+    # Raise an internal error whose message must stay out of the public response.
+    # Example    fail()
+    fail = -> panic make Error 'private failure'
+    routes = [
+      route '/', Welcome
+      route '/items/:id', Welcome, {params: {id: 'Int'}}
+      route '/failed', Welcome, {loader: fail}
+      # Function · loader
+      # In fail, loader evaluates Promise.reject nothing.
+      # Example    loader()
+      route '/empty', Welcome, {loader: -> Promise.reject nothing}
+      route '/custom', Welcome, {error: Welcome, loader: fail}
+    ]
+    # Function · context
+    # In load, context evaluates {}.
+    # Example    context()
+    app.use serve {routes, sessionMaxAgeMs: 120000, context: -> {}}
+    # Callback · app.use
+    # In load, the callback evaluates response.status(404).send 'fallback'.
+    # Example    response.status(404).send 'fallback'
+    app.use (request, response) -> response.status(404).send 'fallback'
+    response = waitForIt fetch origin
+    assert.match response.headers.get('set-cookie'), /Max-Age=120;/
+    assert.equal response.status, 200
+    assert.equal response.headers.get('referrer-policy'), 'no-referrer'
+    assert.equal response.headers.get('content-security-policy'), "object-src 'none'"
+    html = waitForIt response.text()
+    assert.match html, /Welcome/
+    assert.doesNotMatch html, /client.css/
+    forEvery target in ['/failed', '/empty', '/custom']
+      failure = waitForIt fetch origin + target
+      assert.equal failure.status, 500
+      body = waitForIt failure.text()
+      assert.doesNotMatch body, /private failure/
+      if target is '/custom' then assert.match body, /Welcome/ otherwise assert.match body, /role="alert"/
+    invalid = waitForIt fetch origin + '/items/bad'
+    assert.equal invalid.status, 400
+    assert.match (waitForIt invalid.text()), /role="alert"/
+    reserved = waitForIt fetch origin + '/_kofu/absent'
+    assert.equal reserved.status, 405
+    assert.equal reserved.headers.get('allow'), 'POST'
+    absent = waitForIt fetch origin + '/absent'
+    assert.equal (waitForIt absent.text()), 'fallback'
+  regardless
+    hooks.deregister()
+    restore 'KOFU_ORIGIN', originBefore
+    restore 'KOFU_SESSION_KEY', keyBefore
+    server.close()
+    server.closeAllConnections()
+
+# Test · a default export cannot masquerade as a named server function
+# Setup    root = fs.mkdtempSync path.join(tmpdir(), 'kofu-entries-')
+# Example    waitForIt assert.rejects buildApp({root, outdir}), /named local serverFn/
+test 'a default export cannot masquerade as a named server function', ->
+  root = fs.mkdtempSync path.join(tmpdir(), 'kofu-entries-')
+  attempt
+    fs.mkdirSync path.join(root, 'api')
+    fs.writeFileSync path.join(root, 'api/bad.server.mamba'), "fn = -> 1\nshare fn"
+    outdir = path.join root, 'dist'
+    waitForIt assert.rejects buildApp({root, outdir}), /named local serverFn/
+    assert.equal fs.existsSync(outdir), no
+  regardless
+    fs.rmSync root, {recursive: yes, force: yes}
+
+# Test · the browser rejects sibling files before writing and the source map checks independently
+# Setup    workspace = fs.mkdtempSync path.join(tmpdir(), 'kofu-map-')
+# Example    waitForIt assert.rejects buildApp({root, outdir}), /Server-only module/
+test 'the browser rejects sibling files before writing and the source map checks independently', ->
+  workspace = fs.mkdtempSync path.join(tmpdir(), 'kofu-map-')
+  root = path.join workspace, 'app'
+  outdir = path.join root, 'dist'
+  attempt
+    fs.mkdirSync path.join(root, 'api'), {recursive: yes}
+    fs.writeFileSync path.join(root, 'api/helper.mamba'), 'helper = -> 1'
+    fs.writeFileSync path.join(root, 'main.mamba'), "present 'app'"
+    fs.writeFileSync path.join(workspace, 'shared.mamba'), "present 'outside'"
+    fs.writeFileSync path.join(root, 'client.mamba'), "grab '../shared.mamba'"
+    waitForIt assert.rejects buildApp({root, outdir}), /Server-only module/
+    assert.equal fs.existsSync(outdir), no
+    # Callback · setup
+    # Register no source filters so we isolate the second check inside the source map writer.
+    # Example    setup builder
+    setup = -> missing
+    # Function · mapOnly
+    # Use the internal entry builder to test that a different plugin cannot publish a sibling path.
+    # Example    buildEntries {root, outdir}, mapOnly
+    mapOnly = -> {name: 'map-only', setup}
+    waitForIt assert.rejects buildEntries({root, outdir}, mapOnly), /Unexpected source outside/
+    assert.equal fs.existsSync(path.join(outdir, 'public/client.js.map')), no
+  regardless
+    fs.rmSync workspace, {recursive: yes, force: yes}

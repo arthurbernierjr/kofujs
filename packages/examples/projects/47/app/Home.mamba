@@ -1,0 +1,38 @@
+# Kofu · Home.mamba
+# Render the Property search project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+
+grab {Lab} from './Lab'
+
+# Blueprint · Home
+# Render the Property search project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+# Methods    initial, summary, change
+# Example    make Home
+blueprint Home inheritsFrom Lab
+  number: '47'
+  title: 'Property search'
+  controls: ['Next page', 'Studios']
+  storage: 'url'
+  # Method · Home.initial
+  # Create fresh state for this instance so a later mount starts with its own initial values.
+  # Example    @initial()
+  initial: -> {page: 1, filter: "All"}
+  # Method · Home.summary
+  # In Home, Home.summary evaluates s.filter + " · page " + s.page.
+  # Example    @summary s
+  summary: (s) -> s.filter + " · page " + s.page
+
+  # Method · Home.change
+  # Apply a page or filter action so the listings reflect the selected category.
+  # Example    @change s, action
+  change: (s, action :: String) ->
+    consider action
+      when 'Next page'
+        s.page++
+      when 'Studios'
+        s.filter = "Studios"
+        s.page = 1
+    s
+
+share {Home}

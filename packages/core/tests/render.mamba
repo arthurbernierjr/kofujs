@@ -1,15 +1,23 @@
+# Kofu · render.mamba
+# Kofu core tests for render.
+# Entry points and helpers    container, edit, retained, rollback, lifecycle, replacement
+
 grab {test} from 'node:test'
 grab assert from 'node:assert/strict'
 grab {JSDOM} from 'jsdom'
-grab {Komponent, mount} from '@kofu/core'
+grab {Komponent, mount, createStore} from '@kofu/core'
 grab {makeList, task} from './support/list'
-grab {div, button, span, komponent} from '@kofu/view'
+grab {div, button, span, komponent, input, li, ul, a} from '@kofu/view'
 grab {loadRow} from './support/load-row'
 
 dom = make JSDOM '<!doctype html><body></body>'
 global.document = dom.window.document
 TodoRow = loadRow '@kofu/core', '@kofu/view'
 
+# Function · container
+# Attach a fresh host to the document so focus and selection behave like a mounted page.
+# In the body    host
+# Example    container()
 container = ->
   host = document.createElement 'div'
   document.body.appendChild host
@@ -17,6 +25,10 @@ container = ->
 
 List = makeList TodoRow
 
+# Function · edit
+# Click into edit mode and wait for the render before inspecting the title field.
+# First step    host.querySelector('button').click()
+# Example    edit host
 edit = (host) ->
   host.querySelector('button').click()
   waitForIt Promise.resolve()
@@ -26,6 +38,10 @@ edit = (host) ->
   field.setSelectionRange 2, 6, 'backward'
   field
 
+# Function · retained
+# The retained step in render coordinates container, task and mount.
+# In the body    root.unmount()
+# Example    retained()
 retained = ->
   host = container()
   first = task 'a', 'Walk'
@@ -37,6 +53,10 @@ retained = ->
   assert.equal document.activeElement, field
   assert.equal row.state.draft, 'Read a chapter'
 
+  # Function · verify
+  # Locate a row by its new position and check that the original element survived reordering.
+  # First step    current = host.querySelectorAll('li')[index]
+  # Example    verify 1
   verify = (index) ->
     current = host.querySelectorAll('li')[index]
     assert.equal current, element
@@ -73,10 +93,18 @@ retained = ->
   assert.equal fresh.state.editing, no
   root.unmount()
 
+# Function · rollback
+# The rollback step in render coordinates container, task and mount.
+# First step    host = container()
+# Example    rollback()
 rollback = ->
   host = container()
   item = task 'a', 'Read'
   calls = 0
+  # Function · item.toggle
+  # Record a toggle attempt but decline the change so the view must preserve its previous state.
+  # In the body    no
+  # Example    item.toggle()
   item.toggle = ->
     calls += 1
     no
@@ -93,28 +121,65 @@ rollback = ->
   box.click()
   assert.equal calls, 2
 
+# Blueprint · Probe
+# Define Probe for the surrounding test fixture.
+# Methods    state, komponentDidMount, komponentDidUpdate, komponentWillUnmount, stopListening,
+# increase
+# Example    make Probe
 blueprint Probe inheritsFrom Komponent
+  # Method · Probe.state
+  # In Probe, Probe.state evaluates {count: 0}.
+  # Example    @state()
   state: -> {count: 0}
 
+  # Method · Probe.komponentDidMount
+  # Append the next entry to @props.log in encounter order so Probe can inspect what happened during
+  # the callback.
+  # Example    @komponentDidMount()
   komponentDidMount: ->
     @props.log.push ['mount', @el.isConnected]
 
+  # Method · Probe.komponentDidUpdate
+  # Append the next entry to @props.log in encounter order so Probe can inspect what happened during
+  # the callback.
+  # Example    @komponentDidUpdate()
   komponentDidUpdate: ->
     @props.log.push ['update', @el.textContent]
 
+  # Method · Probe.komponentWillUnmount
+  # Clean up Probe's resources before its DOM nodes are removed so no late event reaches a disposed
+  # component.
+  # Example    @komponentWillUnmount()
   komponentWillUnmount: ->
     @props.log.push ['unmount', @el.isConnected]
 
+  # Method · Probe.stopListening
+  # Append the next entry to @props.log in encounter order so Probe can inspect what happened during
+  # the callback.
+  # Example    @stopListening()
   stopListening: ->
     @props.log.push ['cleanup']
 
+  # Method · Probe.increase
+  # Apply the Probe increase transition through the component's state API so the next presentation sees
+  # the updated values.
+  # In the body    @setState {count: @state.count + 1}
+  # Example    instance.increase()
   increase: =>
     @setState {count: @state.count + 1}
     @setState {count: @state.count + 1}
 
+  # Method · Probe.present
+  # Describe the Probe view for Kofu. Rendering collects its child nodes and reactive reads.
+  # In the body    button {onClick: @increase, 'aria-pressed': no}, @state.count
+  # Example    @present()
   present: ->
     button {onClick: @increase, 'aria-pressed': no}, @state.count
 
+# Function · lifecycle
+# Record lifecycle callbacks around mounting, updates and teardown to verify their order.
+# First step    log = []
+# Example    lifecycle()
 lifecycle = ->
   log = []
   host = container()
@@ -134,14 +199,37 @@ lifecycle = ->
   assert.equal host.childNodes.length, 0
   assert.deepEqual log, [['mount', yes], ['update', '2'], ['unmount', yes], ['cleanup']]
 
+# Blueprint · Group
+# Define Group for the surrounding test fixture.
+# Methods    present
+# Example    make Group
 blueprint Group inheritsFrom Komponent
+  # Method · Group.present
+  # Describe the Group view for Kofu. Rendering collects its child nodes and reactive reads.
+  # In the body    komponent @props.Type, {key: 0, log: @props.log}
+  # Example    @present()
   present: ->
+    # Callback · div
+    # In Group.present, the callback evaluates komponent @props.Type, {key: 0, log: @props.log}.
+    # Example    div => …
     div =>
       komponent @props.Type, {key: 0, log: @props.log}
 
+# Blueprint · Alternate
+# Define Alternate for the surrounding test fixture.
+# Methods    present
+# Example    make Alternate
 blueprint Alternate inheritsFrom Probe
+  # Method · Alternate.present
+  # Describe the Alternate view for Kofu. Rendering collects its child nodes and reactive reads.
+  # In the body    button 'other'
+  # Example    @present()
   present: -> button 'other'
 
+# Function · replacement
+# The replacement step in render coordinates container, mount and host.querySelector.
+# In the body    root.unmount()
+# Example    replacement()
 replacement = ->
   host = container()
   log = []
@@ -153,12 +241,19 @@ replacement = ->
   assert.deepEqual log, [['mount', yes], ['unmount', yes], ['cleanup'], ['mount', yes]]
   root.unmount()
 
+# Function · duplicates
+# Present duplicate keys and check how the renderer handles ambiguous sibling identity.
+# In the body    root.unmount()
+# Example    duplicates()
 duplicates = ->
   item = task 'a', 'Read'
   host = container()
   root = mount List, host, {tasks: [item]}
   first = host.querySelector 'li'
   root.update {tasks: [item, item]}
+  # Function · flush
+  # In duplicates, flush evaluates root.flush().
+  # Example    root.flush()
   flush = -> root.flush()
   assert.throws flush, /Duplicate sibling key/
   root.update {tasks: [item]}
@@ -166,10 +261,18 @@ duplicates = ->
   assert.equal host.querySelector('li'), first
   root.unmount()
 
+# Function · submit
+# The submit step in render coordinates container, task and saved.push.
+# In the body    root.unmount()
+# Example    submit()
 submit = ->
   host = container()
   item = task 'b', 'Read', 4
   saved = []
+  # Function · item.rename
+  # Record the submitted title and revision and acknowledge the save without contacting a server.
+  # In the body    yes
+  # Example    item.rename title, revision
   item.rename = (title, revision) ->
     saved.push [title, revision]
     yes
@@ -185,20 +288,42 @@ submit = ->
   assert.equal host.querySelector('form'), nothing
   root.unmount()
 
+# Blueprint · Broken
+# Define Broken for the surrounding test fixture.
+# Methods    stopListening, present
+# Example    make Broken
 blueprint Broken inheritsFrom Komponent
+  # Method · Broken.stopListening
+  # Append the next entry to @props.log in encounter order so Broken can inspect what happened during
+  # the callback.
+  # Example    @stopListening()
   stopListening: ->
     @props.log.push 'released'
 
+  # Method · Broken.present
+  # Describe the Broken view for Kofu. Rendering collects its child nodes and reactive reads.
+  # First step    panic 'failed to present'
+  # Example    @present()
   present: ->
+    # Callback · div
+    # Interrupt presentation inside a child element to test render error handling.
+    # Example    div -> …
     div ->
       panic 'failed to present'
 
+# Function · failure
+# The failure step in render coordinates container, mount and root.update.
+# In the body    root.unmount()
+# Example    failure()
 failure = ->
   log = []
   host = container()
   root = mount Group, host, {Type: Probe, log}
   original = host.firstChild
   root.update {Type: Broken, log}
+  # Function · flush
+  # In failure, flush evaluates root.flush().
+  # Example    root.flush()
   flush = -> root.flush()
   assert.throws flush, /failed to present/
   assert.deepEqual log, [['mount', yes], 'released']
@@ -208,13 +333,29 @@ failure = ->
   assert.equal host.firstChild, original
   root.unmount()
 
+# Blueprint · Mixed
+# Define Mixed for the surrounding test fixture.
+# Methods    present
+# Example    make Mixed
 blueprint Mixed inheritsFrom Komponent
+  # Method · Mixed.present
+  # Describe the Mixed view for Kofu. Rendering collects its child nodes and reactive reads.
+  # In the body    span 'last'
+  # Example    @present()
   present: ->
+    # Callback · div
+    # Group the span view calls under Mixed.present so Kofu attaches their output to the same parent.
+    # In the body    span 'last'
+    # Example    div -> …
     div ->
       span 'first'
       div 'prefix', [span('inside'), ['suffix']]
       span 'last'
 
+# Function · mixed
+# The mixed step in render coordinates container, mount and assert.equal.
+# In the body    root.unmount()
+# Example    mixed()
 mixed = ->
   host = container()
   root = mount Mixed, host
@@ -222,27 +363,633 @@ mixed = ->
   assert.equal host.querySelectorAll('span').length, 3
   root.unmount()
 
+# Blueprint · Throwing
+# Define Throwing for the surrounding test fixture.
+# Methods    present, komponentWillUnmount
+# Example    make Throwing
 blueprint Throwing inheritsFrom Komponent
+  # Method · Throwing.present
+  # Describe the Throwing view for Kofu. Rendering collects its child nodes and reactive reads.
+  # In the body    div 'mounted'
+  # Example    @present()
   present: -> div 'mounted'
+  # Method · Throwing.komponentWillUnmount
+  # Raise a teardown error to check that remaining cleanup still runs.
+  # Example    @komponentWillUnmount()
   komponentWillUnmount: -> panic 'teardown'
 
+# Function · teardown
+# Unmount the test tree and verify that listeners and component resources are released.
+# In the body    next.unmount()
+# Example    teardown()
 teardown = ->
   host = container()
   root = mount Throwing, host
+  # Function · close
+  # Release the mounted tree in teardown before another case reuses the DOM container.
+  # Example    close()
   close = -> root.unmount()
   assert.throws close, /teardown/
   assert.equal host.childNodes.length, 0
   next = mount Mixed, host
   next.unmount()
 
+# Test · Inline tags and nested arrays keep their order and appear once
+# Register mixed as the handler for “Inline tags and nested arrays keep their order and appear once” so
+# the runner waits for its result and reports failures under this case.
+# Example    mamba --strict tests/render.mamba
 test 'Inline tags and nested arrays keep their order and appear once', mixed
+# Test · A throwing unmount hook still releases its host
+# Run teardown with the test runner. In Throwing, start with panic 'teardown'.
+# Example    mamba --strict tests/render.mamba
 test 'A throwing unmount hook still releases its host', teardown
 
+# Test · The real edit form prevents navigation and submits the original revision once
+# Register submit as the handler for “The real edit form prevents navigation and submits the original
+# revision once” so the runner waits for its result and reports failures under this case.
+# Example    mamba --strict tests/render.mamba
 test 'The real edit form prevents navigation and submits the original revision once', submit
+# Test · Failed presentation releases new subscriptions and preserves the committed tree
+# Register failure as the handler for “Failed presentation releases new subscriptions and preserves the
+# committed tree” so the runner waits for its result and reports failures under this case.
+# Example    mamba --strict tests/render.mamba
 test 'Failed presentation releases new subscriptions and preserves the committed tree', failure
 
+# Test · TodoRow retains instance, DOM, draft, focus and selection across prepend, reorder and conflict
+# Register retained as the handler for “TodoRow retains instance, DOM, draft, focus and selection
+# across prepend, reorder and conflict” so the runner waits for its result and reports failures under
+# this case.
+# Example    mamba --strict tests/render.mamba
 test 'TodoRow retains instance, DOM, draft, focus and selection across prepend, reorder and conflict', retained
+# Test · Rejected toggle restores checked even when virtual values are unchanged
+# Register rollback as the handler for “Rejected toggle restores checked even when virtual values are
+# unchanged” so the runner waits for its result and reports failures under this case.
+# Example    mamba --strict tests/render.mamba
 test 'Rejected toggle restores checked even when virtual values are unchanged', rollback
+# Test · Lifecycle surrounds DOM attachment, coalesces writes and detaches once
+# Register lifecycle as the handler for “Lifecycle surrounds DOM attachment, coalesces writes and
+# detaches once” so the runner waits for its result and reports failures under this case.
+# Example    mamba --strict tests/render.mamba
 test 'Lifecycle surrounds DOM attachment, coalesces writes and detaches once', lifecycle
+# Test · A different type at the same key replaces the instance and element
+# Register replacement as the handler for “A different type at the same key replaces the instance and
+# element” so the runner waits for its result and reports failures under this case.
+# Example    mamba --strict tests/render.mamba
 test 'A different type at the same key replaces the instance and element', replacement
+# Test · Duplicate keys fail before patch and the previous root can recover
+# Register duplicates as the handler for “Duplicate keys fail before patch and the previous root can
+# recover” so the runner waits for its result and reports failures under this case.
+# Example    mamba --strict tests/render.mamba
 test 'Duplicate keys fail before patch and the previous root can recover', duplicates
+
+# Blueprint · Inventory
+# Return a fresh description on every update so identity checks measure Kofu's
+# reconciliation, even when the application mutates the input list in place.
+# Example    mount Inventory, host, {rows, selected: 0}
+blueprint Inventory inheritsFrom Komponent
+  # Method · Inventory.present
+  # Select one row by key and render its label as nested text.
+  # Example    selecting 4 removes the class from the previous selection.
+  present: ->
+    # Function · rowView
+    # Keep identity separate from visual state so moves alone preserve a row.
+    # Example    rowView {id: 5, label: 'Coffee'}
+    rowView = (row) =>
+      style = if row.id is @props.selected then 'selected' otherwise ''
+      li {key: row.id, className: style, 'data-id': row.id}, span(row.label)
+    ul @props.rows.map(rowView)
+
+# Test · selective rendering
+# Count virtual nodes, since the same DOM element can also survive a full patch.
+# Example    moving selection between two rows must retain exactly 998 of 1000.
+test 'keyed lists rebuild only changed rows across selections, edits and moves', ->
+  host = container()
+  rows = ({id: id, label: "Row #{id}"} forEvery id in [0...1000])
+  root = mount Inventory, host, {rows, selected: 0}
+  before = root.record.node.children.slice()
+  root.update {rows, selected: 500}
+  root.flush()
+  after = root.record.node.children.slice()
+  changed = (index forEvery node, index in after when node isnt before[index])
+  assert.deepEqual changed, [0, 500]
+  assert.equal host.querySelector('.selected').textContent, 'Row 500'
+  rows[7].label = 'Updated'
+  rows.reverse()
+  root.update {rows, selected: 500}
+  root.flush()
+  latest = root.record.node.children
+  assert.equal latest[0], after[999]
+  assert.equal latest[999], after[0]
+  assert.notEqual latest[992], after[7]
+  assert.equal host.querySelectorAll('li')[992].textContent, 'Updated'
+  root.unmount()
+
+# Blueprint · Fixture
+# Render the supplied subtree verbatim to exercise mutations of the same
+# description, including cases where the browser also changes a property.
+# Example    mount Fixture, host, {row: div {key: 1}, 'Tea'}
+blueprint Fixture inheritsFrom Komponent
+  # Method · Fixture.present
+  # Wrap a keyed child in a predictable parent for each update.
+  # Example    @present() produces one section of the test fixture.
+  present: -> div @props.row
+
+# Test · live rows
+# A matching key must never preserve removed listeners, stale form state or
+# mutated props. Nested keys belong to their own sibling set.
+# Example    the second click after removing onclick must leave calls at one.
+test 'keyed reuse respects controls, listeners, attributes and child identity', ->
+  host = container()
+  calls = 0
+  # Function · clicked
+  # Count delegated clicks so a stale listener is observable.
+  # Example    clicked() increments calls by one.
+  clicked = -> calls += 1
+  row = div {key: 1}, button({onclick: clicked}, 'Go')
+  root = mount Fixture, host, {row}
+  # Function · updateRow
+  # Apply one description and synchronously inspect its committed node.
+  # Example    updateRow row
+  updateRow = (next) ->
+    root.update {row: next}
+    root.flush()
+    root.record.node.children[0]
+  host.querySelector('button').click()
+  updateRow div({key: 1}, button('Go'))
+  host.querySelector('button').click()
+  assert.equal calls, 1
+  field = div {key: 1}, input({value: 'saved'})
+  updateRow field
+  host.querySelector('input').value = 'draft'
+  updateRow field
+  assert.equal host.querySelector('input').value, 'saved'
+  plain = div {key: 1, title: 'Tea'}, 'A'
+  first = updateRow plain
+  assert.equal updateRow(plain), first
+  plain.attrs.title = 'Coffee'
+  assert.notEqual updateRow(plain), first
+  assert.equal host.querySelector('[title]').title, 'Coffee'
+  updateRow div({key: 1}, 'A')
+  assert.equal host.querySelector('[title]'), nothing
+  updateRow div({key: 1}, span('B'))
+  old = host.querySelector 'span'
+  updateRow div({key: 1}, span({key: 'inner'}, 'B'))
+  assert.notEqual host.querySelector('span'), old
+  updateRow div({key: 1}, span('B'))
+  alias = div {key: 1, className: 'hot', class: 'cold'}, 'B'
+  updateRow alias
+  updateRow alias
+  assert.equal host.firstChild.firstChild.className, 'cold'
+  updateRow div({key: 1, hidden: yes}, 'B')
+  updateRow div({key: 1, hidden: no}, 'B')
+  assert.equal host.firstChild.firstChild.hidden, no
+  root.unmount()
+
+# Test · guarded descendants
+# A parent key cannot hide validation, swallow component updates or convert an
+# object twice. A failed update leaves the previous link available for recovery.
+# Example    correcting the link after a rejected update changes the same anchor.
+test 'keyed rows revalidate changed URLs and revisit components and object text', ->
+  host = container()
+  row = div {key: 3}, a({href: '/tea'}, 'View')
+  root = mount Fixture, host, {row}
+  anchor = host.querySelector 'a'
+  # Function · refresh
+  # Reuse a mutable row description to expose stale comparisons by reference.
+  # Example    refresh() after changing the destination
+  refresh = ->
+    root.update {row}
+    root.flush()
+  row.children[0].attrs.href = ' /coffee'
+  assert.throws refresh, /Expected a relative/
+  assert.equal anchor.getAttribute('href'), '/tea'
+  row.children[0].attrs.href = '/coffee'
+  refresh()
+  assert.equal anchor.getAttribute('href'), '/coffee'
+  row.children[0] = komponent Fixture, {row: span('Tea')}
+  refresh()
+  row.children[0] = komponent Fixture, {row: span('Coffee')}
+  refresh()
+  assert.equal host.textContent, 'Coffee'
+  row.children[0] = div span('Coffee')
+  refresh()
+  assert.equal root.instanceFor(host.firstChild.firstChild.firstChild), nothing
+  calls = 0
+  # Function · label
+  # Count conversions so a speculative read followed by a rebuild fails the test.
+  # Example    String({toString: label}) yields 'Tea' and counts once.
+  label = ->
+    calls += 1
+    'Tea'
+  row.children[0] = {toString: label}
+  refresh()
+  assert.equal calls, 1
+  assert.equal host.textContent, 'Tea'
+  root.unmount()
+
+# Blueprint · Meter
+# Expose presentation and hook counts independently. A stable key and label
+# permit reuse, but a state change or a store notification always takes priority.
+# Example    komponent Meter, {key: 2, id: 2, label: 'Tea', log, source}
+blueprint Meter inheritsFrom Komponent
+  # Method · Meter.shouldPresent
+  # Compare the inputs used by the view. Ignore its unrelated tracking token.
+  # Example    changing the label to 'Coffee' requires a new presentation.
+  shouldPresent: (next) ->
+    next.label isnt @props.label or next.source isnt @props.source
+
+  # Method · Meter.komponentDidUpdate
+  # Record actual updates so skipped rows cannot silently run lifecycle code.
+  # Example    a state change on meter 4 appends 4.
+  komponentDidUpdate: -> @props.log.hooks.push @props.id
+
+  # Method · Meter.present
+  # Read a store inside the tracked callback and expose local state in the DOM.
+  # Example    a label of 'Tea' and a store value of 2 yield 'Tea 2 0'.
+  present: ->
+    {id, log, label, source} = @props
+    log.calls.push id
+    value = source.get()
+    panic make Error 'meter unavailable' if value is -1
+    span "#{label} #{value} #{@state.count orElse 0}"
+
+# Blueprint · Panel
+# Present keyed children with fresh props so a row's comparator is exercised
+# independently of the fast path for a clean parent.
+# Example    mount Panel, host, {rows, log}
+blueprint Panel inheritsFrom Komponent
+  # Method · Panel.present
+  # Count parent presentations and let each child decide whether to accept new props.
+  # Example    a state update inside a meter does not add a parent call.
+  present: ->
+    @props.log.parents += 1
+    div =>
+      forEvery row in @props.rows
+        komponent Meter, {key: row.id, id: row.id, label: row.label, source: row.source, log: @props.log, token: @props.token}
+
+# Test · component selection
+# Verify distinct component and virtual-node counts, then combine two local
+# updates with a parent reorder. The latest skipped props must remain visible.
+# Example    changing one label presents one of 1,000 mounted meters.
+test 'a keyed component can skip parent updates without losing local changes', ->
+  host = container()
+  source = createStore 1
+  log = {calls: [], hooks: [], parents: 0}
+  rows = ({id, label: "Row #{id}", source} forEvery id in [0...1000])
+  root = mount Panel, host, {rows, log}
+  before = root.record.node.children.slice()
+  first = root.instanceFor host.querySelector('span')
+  assert.equal log.calls.length, 1000
+  log.calls = []
+  rows[17].label = 'Tea'
+  root.update {rows, log, token: 2}
+  root.flush()
+  assert.deepEqual log.calls, [17]
+  assert.deepEqual log.hooks, [17]
+  assert.equal first.props.token, 2
+  changed = (i forEvery node, i in root.record.node.children when node isnt before[i])
+  assert.deepEqual changed, [17]
+  first.setState {count: 2}
+  first.setState {count: 3}
+  root.flush()
+  assert.equal log.parents, 2
+  assert.deepEqual log.calls, [17, 0]
+  assert.equal first.el.textContent, 'Row 0 1 3'
+  first.rePresent()
+  rows.reverse()
+  root.update {rows, log}
+  root.flush()
+  assert.deepEqual log.hooks, [17, 0, 0]
+  assert.equal first.el, host.firstChild.lastChild
+  root.unmount()
+
+# Test · dynamic dependencies
+# A store may have multiple readers. Keep their subscriptions across skips,
+# discard obsolete readers and retry failed updates without committing stale DOM.
+# Example    replacing a shared store with a different source moves just one reader.
+test 'store notifications follow successful component reads across skips and failures', ->
+  host = container()
+  left = createStore 1
+  right = createStore 2
+  log = {calls: [], hooks: [], parents: 0}
+  rows = [{id: 1, label: 'A', source: left}, {id: 2, label: 'B', source: right}, {id: 3, label: 'C', source: left}]
+  root = mount Panel, host, {rows, log}
+  log.calls = []
+  left.set 3
+  root.flush()
+  assert.deepEqual log.calls, [1, 3]
+  assert.equal log.parents, 1
+  rows[0].source = right
+  root.update {rows, log}
+  root.flush()
+  log.calls = []
+  left.set 4
+  right.set 5
+  root.flush()
+  assert.deepEqual log.calls, [1, 2, 3]
+  left.set -1
+  # Function · flushFailure
+  # Surface the queued error synchronously so the last successful DOM can be checked.
+  # Example    flushFailure() throws while the left store is unavailable.
+  flushFailure = -> root.flush()
+  assert.throws flushFailure, /meter unavailable/
+  assert.equal host.firstChild.lastChild.textContent, 'C 4 0'
+  left.set 6
+  root.flush()
+  assert.equal host.firstChild.lastChild.textContent, 'C 6 0'
+  rows.pop()
+  root.update {rows, log}
+  root.flush()
+  left.set 7
+  assert.equal root.queued, no
+  root.unmount()
+  right.set 8
+  assert.equal root.queued, no
+
+# Blueprint · EditorShell
+# Test a component returning another component directly. Its control remains
+# live while an unrelated sibling schedules an update.
+# Example    komponent EditorShell, {key: 'editor', source}
+blueprint EditorShell inheritsFrom Komponent
+  # Method · EditorShell.present
+  # Render through a component root so aliasing the DOM key would remount the input.
+  # Example    @present() displays the source's current value.
+  present: -> komponent Fixture, {row: input({value: @props.source.get()})}
+
+# Test · control and component identity
+# Skipping presentation still needs to repair a controlled field. Keys must
+# not gain an extra component prefix with every pass through a cached parent.
+# Example    a sibling update corrects the draft without replacing the input.
+test 'clean component roots retain identity while controlled values resynchronize', ->
+  host = container()
+  source = createStore 'saved'
+  log = {calls: [], hooks: []}
+  row = div [komponent(EditorShell, {key: 'editor', source}), komponent(Meter, {key: 2, id: 2, source, log, label: 'Count'})]
+  root = mount Fixture, host, {row}
+  field = host.querySelector 'input'
+  meter = root.instanceFor host.querySelector('span')
+  forEvery count in [1, 2]
+    field.value = 'draft'
+    meter.setState {count}
+    root.flush()
+    assert.equal host.querySelector('input'), field
+    assert.equal field.value, 'saved'
+  source.set 'changed'
+  root.flush()
+  assert.equal field.value, 'changed'
+  root.unmount()
+
+# Test · retained leaves
+# Observe actual DOM reference assignments. A retained leaf should not be
+# attached again when a sibling changes, even if the parent is also retained.
+# Example    updating one meter leaves the other meter's el setter idle.
+test 'only changed component records receive DOM references during a local update', ->
+  host = container()
+  source = createStore 1
+  log = {calls: [], hooks: [], parents: 0}
+  rows = [{id: 1, label: 'Tea', source}, {id: 2, label: 'Coffee', source}]
+  root = mount Panel, host, {rows, log}
+  first = root.instanceFor host.querySelector('span')
+  second = root.instanceFor host.firstChild.lastChild
+  element = second.el
+  writes = 0
+  # Function · current
+  # Preserve the normal component property contract while counting writes.
+  # Example    current() returns the last attached element.
+  current = -> element
+  # Function · attach
+  # Record real writes, including the final detach.
+  # Example    attach nothing records cleanup during unmount.
+  attach = (next) ->
+    writes += 1
+    element = next
+  Object.defineProperty second, 'el', {get: current, set: attach}
+  first.setState {count: 3}
+  root.flush()
+  assert.equal writes, 0
+  assert.equal second.el, host.firstChild.lastChild
+  root.update {rows: [rows[1], rows[0]], log}
+  root.flush()
+  assert.equal writes, 0
+  assert.equal second.el, host.firstChild.firstChild
+  root.update {rows: [rows[0]], log}
+  root.flush()
+  assert.equal writes, 1
+  assert.equal second.el, nothing
+  root.unmount()
+
+# Test · interruption of queued hooks
+# A child may synchronously tear down the root in its update hook. The next
+# child must never receive a lifecycle notification after being detached.
+# Example    meter 1 unmounts the panel before meter 2 is notified.
+test 'stops pending lifecycle callbacks when a sibling unmounts the root', ->
+  host = container()
+  source = createStore 1
+  log = {calls: [], hooks: [], parents: 0}
+  rows = [{id: 1, label: 'A', source}, {id: 2, label: 'B', source}]
+  root = mount Panel, host, {rows, log}
+  first = root.instanceFor host.querySelector('span')
+  # Function · closePanel
+  # Tear down after the first update to verify delivery checks root liveness.
+  # Example    closePanel() empties the host.
+  closePanel = -> root.unmount()
+  first.komponentDidUpdate = closePanel
+  source.set 2
+  root.flush()
+  assert.deepEqual log.hooks, []
+  assert.equal host.childNodes.length, 0
+
+# Test · Append and reorder
+# Keep the map and existing nodes during a tail insertion. Reordering must
+# rebuild the index in display order, even for keys with matching spellings.
+# Example    1 and '1' represent different records.
+test 'ordered updates reuse sibling indexes and reorders replace them', ->
+  host = container()
+  first = {id: 1, label: 'One'}
+  second = {id: '1', label: 'Other'}
+  root = mount Inventory, host, {rows: [first]}
+  siblings = root.record.output.children
+  original = siblings.get 'number:1'
+  root.update {rows: [first, second]}
+  root.flush()
+  assert.equal root.record.output.children, siblings
+  assert.equal siblings.get('number:1'), original
+  assert.equal siblings.get('string:1').node.elm.textContent, 'Other'
+  first.label = 'Changed'
+  root.update {rows: [first, second]}
+  root.flush()
+  assert.equal root.record.output.children, siblings
+  assert.notEqual siblings.get('number:1'), original
+  assert.equal siblings.get('number:1').node.elm, original.node.elm
+  root.update {rows: [second, first]}
+  root.flush()
+  assert.notEqual root.record.output.children, siblings
+  assert.equal host.textContent, 'OtherChanged'
+  root.unmount()
+
+# Test · Atomic sibling updates
+# A duplicate in a later branch must not commit an earlier pending append.
+# Example    A failed attempt to add B can be retried with the same key.
+test 'a failed sibling render leaves staged map writes invisible', ->
+  host = container()
+  row = li {key: 'a'}, 'A'
+  extra = li {key: 'b'}, 'B'
+  root = mount Fixture, host, {row: [ul(row), ul(row)]}
+  siblings = root.record.output.children.get('tag:ul:0').children
+  # Function · flush
+  # Deliver queued renders synchronously so duplicate errors reach the assertion.
+  # Example    assert.throws flush, /Duplicate/
+  flush = -> root.flush()
+  forEvery invalid in [[row, row], [row, extra, extra]]
+    root.update {row: [ul(row, extra), ul(invalid)]}
+    assert.throws flush, /Duplicate sibling key/
+    assert.equal siblings.size, 1
+    assert.equal host.textContent, 'AA'
+  root.update {row: [ul(row, extra), ul(row)]}
+  root.flush()
+  assert.equal siblings.size, 2
+  assert.equal host.textContent, 'ABA'
+  root.unmount()
+
+# Test · Bulk removal
+# Clear an owned list in one DOM operation, reuse its parent, then refill.
+# Unmanaged siblings must survive a later removal of just the owned items.
+# Example    A browser extension inserts an independent badge beside row B.
+test 'clears owned children once and preserves externally inserted siblings', ->
+  host = container()
+  root = mount Inventory, host, {rows: [{id: 1, label: 'A'}, {id: 2, label: 'B'}]}
+  list = host.firstChild
+  observer = make dom.window.MutationObserver -> nothing
+  observer.observe list, {childList: yes}
+  root.update {rows: []}
+  root.flush()
+  records = observer.takeRecords()
+  assert.equal records.length, 1
+  assert.equal records[0].removedNodes.length, 2
+  assert.equal list, host.firstChild
+  observer.disconnect()
+  root.update {rows: [{id: 2, label: 'B'}]}
+  root.flush()
+  assert.equal list.textContent, 'B'
+  badge = document.createElement 'span'
+  list.appendChild badge
+  root.update {rows: []}
+  root.flush()
+  assert.equal list.firstChild, badge
+  root.unmount()
+
+# Test · Event and lifecycle cleanup
+# Detached controls must lose their delegated callbacks even if a host
+# later reinserts the same DOM element outside the component tree.
+# Example    Clearing a probe unmounts it and unregisters the click handler.
+test 'clearing an interactive component releases its events and hooks exactly once', ->
+  host = container()
+  log = []
+  root = mount Fixture, host, {row: [div(komponent Probe, {key: 1, log}), span()]}
+  element = host.querySelector 'button'
+  root.update {row: []}
+  root.flush()
+  assert.equal root.dom.handlers.has(element), no
+  assert.equal element.isConnected, no
+  root.unmount()
+  assert.deepEqual log, [['mount', yes], ['unmount', yes], ['cleanup']]
+
+# Test · Retained component slots
+# Keep a clean keyed sibling addressable after a local update. Switching
+# between element and component output must retain the typed sibling slot.
+# Example    Replace component 2 with an ordinary span, then restore it.
+test 'retains clean keyed leaves through local changes and type transitions', ->
+  host = container()
+  left = komponent Fixture, {key: 1, row: 'left'}
+  right = komponent Fixture, {key: 2, row: 'right'}
+  root = mount Fixture, host, {row: [left, right]}
+  first = root.instanceFor host.firstChild.firstChild
+  second = root.instanceFor host.firstChild.lastChild
+  first.rePresent()
+  root.flush()
+  assert.equal root.instanceFor(host.firstChild.lastChild), second
+  second.rePresent()
+  root.flush()
+  assert.equal root.instanceFor(host.firstChild.firstChild), first
+  root.update {row: [left, span({key: 2}, 'plain')]}
+  root.flush()
+  assert.equal second.el, nothing
+  assert.equal root.record.node.children[1].key, 'number:2'
+  root.update {row: [left, right]}
+  root.flush()
+  assert.equal host.textContent, 'leftright'
+  assert.notEqual root.instanceFor(host.firstChild.lastChild), second
+  root.unmount()
+
+# Test · Component property projection
+# Extract the key separately, preserve enumerable symbols, and leave hidden
+# and inherited fields outside the child props. Accessors must run once.
+# Example    A zero key is identity metadata while a label remains an input.
+test 'keyed children receive a snapshot of their own enumerable props', ->
+  token = Symbol 'row'
+  hidden = Symbol 'private'
+  attrs = Object.create {inherited: 'ignored'}
+  attrs.key = 0
+  attrs[token] = 'kept'
+  Object.defineProperty attrs, hidden, {value: 2}
+  Object.defineProperty attrs, '__proto__', {enumerable: yes, value: {wrong: yes}}
+  calls = 0
+  # Function · read
+  # Count getter evaluations while constructing the element description.
+  # Example    read() yields the initial label.
+  read = ->
+    calls += 1
+    'original'
+  Object.defineProperty attrs, 'row', {enumerable: yes, get: read}
+  item = komponent Fixture, attrs
+  assert.equal item.key, 0
+  assert.equal calls, 1
+  assert.equal attrs.key, 0
+  assert.equal item.props.row, 'original'
+  assert.deepEqual Object.keys(item.props), ['row']
+  assert.equal item.props[token], 'kept'
+  assert.equal item.props[hidden], missing
+  assert.equal Object.getPrototypeOf(item.props), Object.prototype
+  assert.equal item.props.inherited, missing
+
+# Test · Partial row edits
+# Replacing a single field or deleting a field must invalidate reuse while
+# retaining the neighboring virtual rows and real DOM nodes.
+# Example    Edit every tenth price, then remove an unrelated title.
+test 'partial edits reuse only rows whose attributes and text still match', ->
+  host = container()
+  rows = (li({key: id, title: 'price'}, span("Item #{id}")) forEvery id in [0...100])
+  root = mount Fixture, host, {row: rows}
+  original = root.record.node.children.slice()
+  forEvery row, index in rows when index % 10 is 0
+    row.children[0].children[0] = 'sale'
+  root.update {row: rows}
+  root.flush()
+  current = root.record.node.children
+  forEvery node, index in current
+    assert.equal node is original[index], index % 10 isnt 0
+    assert.equal node.elm, original[index].elm
+  thanos rows[1].attrs.title
+  rows[2].attrs.title = 'changed'
+  root.update {row: rows}
+  root.flush()
+  assert.equal current[1].elm.hasAttribute('title'), no
+  assert.equal current[2].elm.title, 'changed'
+  assert.equal current[3], root.record.node.children[3]
+  root.unmount()
+
+# Test · Inherited fields during a partial update
+# Reuse a committed row when only its attribute prototype changed. The
+# patcher accepts own attributes only, even for a caller-supplied view.
+# Example    A prototype title must never turn into a tooltip.
+test 'inherited attributes leave a keyed row untouched', ->
+  host = container()
+  row = span {key: 0}, 'Ready'
+  root = mount Fixture, host, {row}
+  original = root.record.node.children[0]
+  Object.setPrototypeOf row.attrs, {title: 'inherited'}
+  root.update {row}
+  root.flush()
+  assert.equal root.record.node.children[0], original
+  assert.equal original.elm.hasAttribute('title'), no
+  root.unmount()

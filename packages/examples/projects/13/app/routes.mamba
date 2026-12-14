@@ -1,3 +1,6 @@
+# Kofu · routes.mamba
+# Support the Short links project through its routes module.
+
 grab {route} from 'kofujs/router'
 grab {resolveLink} from '../api/links.server'
 grab {Home} from './Home'

@@ -1,0 +1,41 @@
+# Kofu · Home.mamba
+# Render the Room presence project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+
+grab {Lab} from './Lab'
+
+# Blueprint · Home
+# Render the Room presence project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+# Methods    initial, summary, change
+# Example    make Home
+blueprint Home inheritsFrom Lab
+  number: '70'
+  title: 'Room presence'
+  controls: ['Blue message', 'Join Red', 'Red message']
+  storage: 'memory'
+  # Method · Home.initial
+  # Create fresh state for this instance so a later mount starts with its own initial values.
+  # Example    @initial()
+  initial: -> {room: "Blue", count: 0}
+  # Method · Home.summary
+  # In Home, Home.summary evaluates s.room + " · received " + s.count.
+  # Example    @summary s
+  summary: (s) -> s.room + " · received " + s.count
+
+  # Method · Home.change
+  # Check s.room is "Blue" then s.count++ before continuing in Home.
+  # Condition    if s.room is "Blue" then s.count++
+  # Example    @change s, action
+  change: (s, action :: String) ->
+    consider action
+      when 'Blue message'
+        if s.room is "Blue" then s.count++
+      when 'Join Red'
+        s.room = "Red"
+        s.count = 0
+      when 'Red message'
+        if s.room is "Red" then s.count++
+    s
+
+share {Home}

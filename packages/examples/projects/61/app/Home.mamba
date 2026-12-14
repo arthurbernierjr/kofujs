@@ -1,0 +1,39 @@
+# Kofu · Home.mamba
+# Render the Portfolio returns project. The route provides props to Home and Kofu binds the same view
+# in the browser.
+
+grab {Lab} from './Lab'
+
+# Blueprint · Home
+# Render the Portfolio returns project. The route provides props to Home and Kofu binds the same view
+# in the browser.
+# Methods    initial, summary, change
+# Example    make Home
+blueprint Home inheritsFrom Lab
+  number: '61'
+  title: 'Portfolio returns'
+  controls: ['Deposit ten', 'Raise price']
+  storage: 'memory'
+  # Method · Home.initial
+  # Create fresh state for this instance so a later mount starts with its own initial values.
+  # Example    @initial()
+  initial: -> {cash: 0, deposits: 0, price: 50}
+  # Method · Home.summary
+  # Use "Value " + (s.cash + s.price) + " · gain " + (s.cash + s.price - s.deposits - 50) to compute the
+  # value needed by Home.
+  # Example    @summary s
+  summary: (s) -> "Value " + (s.cash + s.price) + " · gain " + (s.cash + s.price - s.deposits - 50)
+
+  # Method · Home.change
+  # Record a deposit in both the available cash and the deposit history.
+  # Example    @change s, action
+  change: (s, action :: String) ->
+    consider action
+      when 'Deposit ten'
+        s.cash += 10
+        s.deposits += 10
+      when 'Raise price'
+        s.price += 3
+    s
+
+share {Home}

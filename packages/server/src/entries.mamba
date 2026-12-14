@@ -1,12 +1,22 @@
+# Kofu · entries.mamba
+# Discover application entry points and compile source modules. Keep generated asset names and source
+# maps portable.
+# Entry points and helpers    compiler, discover, registryPlugin, browserAliases, buildEntries
+
 grab path from 'node:path'
 grab {existsSync, readFileSync, readdirSync, realpathSync, mkdirSync, writeFileSync} from 'node:fs'
 grab {build} from 'esbuild'
 grab {parse, compile, jsWithSourceMap} from 'mambascript'
 grab {actionBindings} from './actions'
 
+# Function · compiler
 # Compile once per input. Read named exports from the same ESM tree we print.
+# Example    compiler()
 compiler = ->
   cache = make Map()
+  # Callback · file
+  # Cache the result of reading a source file to avoid repeating work across imports.
+  # Example    unit = readUnit filename    returns the cached tree and JavaScript on the second call.
   (file) ->
     if cache.has file
       return cache.get file
@@ -23,14 +33,24 @@ compiler = ->
 
 # Only top-level api/*.server.mamba modules can expose actions. Never execute
 # application code during the build. The runtime checks every serverFn brand.
+# Function · discover
+# Read top-level server action sources and extract export names without evaluating application code
+# during discovery.
+# Example    registry = discover root, read
 discover = (root, read) ->
   folder = path.join root, 'api'
   sources = make Map()
   groups = []
+  # Function · scan
+  # Collect one server file and its exported names for the manifest and generated registry module.
+  # Example    scan 'todos.server.mamba'
   scan = (file) ->
     name = path.basename file, '.server.mamba'
     location = path.join folder, file
     keys = []
+    # Function · inspect
+    # Inspect exported syntax nodes for bindings that can be exposed through the action registry.
+    # Example    inspect node
     inspect = (node) ->
       if node.type is 'ExportNamedDeclaration' and not node.source
         keys.push spec.exported.name forEvery spec in node.specifiers
@@ -41,25 +61,50 @@ discover = (root, read) ->
     groups.push "{name: '#{name}', functions: require('./api/#{file}')}"
   if existsSync folder
     scan file forEvery file in readdirSync(folder).sort() when file.endsWith '.server.mamba'
+  # Function · bindingsFor
+  # Use the canonical file path to find its bindings even when the importer used a different relative
+  # path.
+  # Example    bindingsFor file
   bindingsFor = (file) -> sources.get realpathSync(file)
   contents = "exports.groups = [#{groups.join(', ')}]"
   {root, bindingsFor, contents}
 
+# Function · registryPlugin
+# Make the generated action registry available as a virtual module to the server build.
+# Example    registryPlugin(root, registry)
 registryPlugin = (root, registry) ->
+  # Function · setup
+  # Install the resolution and loading hooks that serve the generated registry.
+  # Example    setup builder
   setup = (builder) ->
+    # Function · resolve
+    # Map the action registry import to an internal namespace rather than a file on disk.
+    # Example    require.resolve('@kofu/core')
     resolve = -> {path: 'actions', namespace: 'kofu-registry'}
+    # Function · generate
+    # Return the generated registry source and the directory used to resolve its imports.
+    # Example    generate()
     generate = -> {contents: registry.contents, resolveDir: root, loader: 'js'}
     builder.onResolve {filter: /^kofu:actions$/}, resolve
     builder.onLoad {filter: /.*/, namespace: 'kofu-registry'}, generate
   {name: 'kofu-registry', setup}
 
-# Resolve both import spellings to one tree-shakable browser graph.
-# The server and existing Node consumers keep their CommonJS entry points.
+# Function · browserAliases
+# Resolve both import spellings to one tree-shakable browser graph. The server and existing Node
+# consumers keep their CommonJS entry points.
+# Example    browserAliases()
 browserAliases = ->
+  # Function · entry
+  # Derive an entry path relative to the owning file so a build can move between directories.
+  # Example    entry require.resolve('@kofu/core')
   entry = (file) -> path.join path.dirname(file), 'browser', path.basename(file)
   core = entry require.resolve('@kofu/core')
   view = entry require.resolve('@kofu/view')
   router = entry require.resolve('@kofu/router')
+  # Use the same ES module graph as the browser patcher. Resolve from
+  # core so the attribute hooks and patcher always come from one install.
+  'snabbdom/modules/attributes': require.resolve 'snabbdom/es/modules/attributes', {paths: [core]}
+  'mambascript/stdlib': require.resolve 'mambascript/stdlib'
   '@kofu/core': core
   '@kofu/view': view
   '@kofu/router': router
@@ -68,12 +113,22 @@ browserAliases = ->
   'kofujs/router': router
   'kofujs': core
 
+# Function · buildEntries
+# Generate the server and browser graphs with different import permissions. Browser code receives
+# action stubs in place of server handlers.
+# Example    buildEntries options, actionPlugin
 buildEntries = (options, actionPlugin) ->
   root = realpathSync options.root
   outdir = path.resolve options.outdir
   read = compiler()
   registry = discover root, read
+  # Function · load
+  # Read the selected source and tell the bundler how to interpret its contents.
+  # Example    load args
   load = (args) -> {contents: read(args.path).contents, loader: 'js'}
+  # Function · setup
+  # Install a source loader for files matched by the plugin's filter.
+  # Example    setup builder
   setup = (builder) -> builder.onLoad {filter: /\.mamba$/}, load
   mamba = {name: 'mamba', setup}
   common =
@@ -110,10 +165,15 @@ buildEntries = (options, actionPlugin) ->
     plugins: [actionPlugin(registry), mamba]
   backend = waitForIt build Object.assign({}, common, server)
   frontend = waitForIt build Object.assign({}, common, client)
-  # Keep debugger labels relative to the app or package, even when the output
-  # directory is outside the project. Never embed the checkout in a map.
+  # Function · mapContents
+  # Keep debugger labels relative to the app or package, even when the output directory is outside the
+  # project. Never embed the checkout in a map.
+  # Example    mapContents(file)
   mapContents = (file) ->
     map = JSON.parse file.text
+    # Function · label
+    # Produce a stable label for an ordinary source path or a virtual action module.
+    # Example    label source
     label = (source) ->
       if source.startsWith 'kofu-actions:'
         return source
@@ -127,12 +187,18 @@ buildEntries = (options, actionPlugin) ->
       "packages/#{local}"
     map.sources = map.sources.map label
     JSON.stringify map
+  # Function · save
+  # Create missing output directories before writing each generated file.
+  # Example    save file
   save = (file) ->
     mkdirSync path.dirname(file.path), {recursive: yes}
     contents = if file.path.endsWith('.map') then mapContents(file) otherwise file.contents
     writeFileSync file.path, contents
   save file forEvery file in backend.outputFiles.concat(frontend.outputFiles)
   manifest = {}
+  # Function · asset
+  # Identify the emitted asset by its filename when preparing the browser build.
+  # Example    asset file
   asset = (file) ->
     name = path.basename file.path
     if name.endsWith '.js'

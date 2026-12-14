@@ -1,0 +1,38 @@
+# Kofu · Home.mamba
+# Render the Carpool matcher project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+
+grab {Lab} from './Lab'
+
+# Blueprint · Home
+# Render the Carpool matcher project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+# Methods    initial, summary, change
+# Example    make Home
+blueprint Home inheritsFrom Lab
+  number: '87'
+  title: 'Carpool matcher'
+  controls: ['Allow 20 minutes', 'Allow 5 minutes']
+  storage: 'memory'
+  # Method · Home.initial
+  # Create fresh state for this instance so a later mount starts with its own initial values.
+  # Example    @initial()
+  initial: -> {limit: 10, trips: [{name: "North", detour: 4}, {name: "South", detour: 16}]}
+  # Method · Home.summary
+  # In Home, Home.summary evaluates (trip.name forEvery trip in s.trips when trip.detour <=
+  # s.limit).join(", ").
+  # Example    @summary s
+  summary: (s) -> (trip.name forEvery trip in s.trips when trip.detour <= s.limit).join(", ")
+
+  # Method · Home.change
+  # Change the travel time limit used to decide which trips qualify.
+  # Example    @change s, action
+  change: (s, action :: String) ->
+    consider action
+      when 'Allow 20 minutes'
+        s.limit = 20
+      when 'Allow 5 minutes'
+        s.limit = 5
+    s
+
+share {Home}

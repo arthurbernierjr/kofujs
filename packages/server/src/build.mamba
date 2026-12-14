@@ -1,27 +1,79 @@
-grab {buildEntries} from './entries'
+# Kofu · build.mamba
+# Build separate server and browser bundles. Replace server actions with client bindings and reject
+# server-only imports.
+# Entry points and helpers    clientModule, actionPlugin, buildApp
+
+grab {realpathSync} from 'node:fs'
+grab {buildEntries, browserAliases} from './entries'
 grab path from 'node:path'
 
+# Function · clientModule
 # Generate ESM exports from the allowlist. Never put server source in the browser graph.
+# Example    clientModule args.pluginData
 clientModule = (bindings) ->
   lines = ["import {bind} from '@kofu/server/client'"]
+  # Function · emit
+  # Emit a client stub for one binding, giving it a distinct local name.
+  # Example    emit binding, index
   emit = (binding, index) ->
     lines.push "const fn#{index} = bind(#{JSON.stringify(binding.id)})"
     lines.push "export {fn#{index} as #{binding.key}}"
   bindings.forEach emit
   lines.join '\n'
 
+# Function · actionPlugin
+# Replace server action imports with client calls so implementation code stays on the server.
+# Example    actionPlugin manifest
 actionPlugin = (manifest) ->
+  # Function · setup
+  # Install import resolution and virtual module handlers on the bundler.
+  # Example    setup builder
   setup = (builder) ->
-    loadClient = -> {path: require.resolve('./client')}
+    base = manifest.root or builder.initialOptions.absWorkingDir
+    unless base
+      panic 'Set absWorkingDir to the application root for browser imports.'
+    root = realpathSync base
+    aliases = browserAliases()
+    publicDirs = make Set()
+    forEvery pkg in ['@kofu/core', '@kofu/view', '@kofu/router']
+      publicDirs.add path.dirname(aliases[pkg])
+    patcher = path.dirname require.resolve('snabbdom', {paths: [aliases['@kofu/core']]})
+    client = require.resolve './client'
+    stdlib = aliases['mambascript/stdlib']
+    publicFiles = make Set [client, stdlib, path.join(path.dirname(stdlib), 'lib/underscore.js')]
+    # Function · loadClient
+    # Resolve the virtual client import to the browser transport so action proxies share one implementation.
+    # Example    loadClient()
+    loadClient = -> {path: client}
+    # Function · forbidden
+    # Reject a server-only import before it can enter the browser dependency graph.
+    # Example    forbidden()
     forbidden = -> panic 'Server-only module in a browser import.'
+    # Function · checkSource
+    # Check the final file after resolution, including indirect imports and symlinks.
+    # Kofu's browser modules and DOM patcher can live outside an app in a workspace.
+    # Example    checkSource args
     checkSource = (args) ->
-      root = manifest.root or builder.initialOptions.absWorkingDir
-      if root
-        local = path.relative root, args.path
-        folder = local.split(path.sep)[0]
-        if folder in ['api', 'database'] or local in ['server.mamba', 'main.mamba']
+      file = realpathSync args.path
+      folder = path.dirname file
+      if publicDirs.has(folder)
+        if path.basename(file) in ['render.js', 'html.js']
           forbidden()
-      missing
+        return
+      if publicFiles.has(file) or file.startsWith(patcher + path.sep)
+        return
+      local = path.relative root, file
+      parts = local.split path.sep
+      if local is 'client.mamba' or parts[0] in ['app', 'shared']
+        return
+      if parts[0] is 'node_modules'
+        owner = parts[parts.lastIndexOf('node_modules') + 1]
+        unless owner in ['kofujs', '@kofu', 'mongodb']
+          return
+      forbidden()
+    # Function · resolve
+    # Resolve the action import to a client-facing module in the plugin namespace.
+    # Example    resolve args
     resolve = (args) ->
       name = if args.path.endsWith('.mamba') then args.path otherwise "#{args.path}.mamba"
       file = path.resolve args.resolveDir, name
@@ -31,6 +83,9 @@ actionPlugin = (manifest) ->
       path: bindings[0].id
       namespace: 'kofu-actions'
       pluginData: bindings
+    # Function · generate
+    # Produce a module containing client bindings for the selected source.
+    # Example    generate args
     generate = (args) ->
       contents: clientModule args.pluginData
       loader: 'js'
@@ -43,6 +98,12 @@ actionPlugin = (manifest) ->
     builder.onLoad {filter: /.*/, namespace: 'file'}, checkSource
   {name: 'kofu-actions', setup}
 
+# Function · buildApp
+# @reference build
+# Build the server and browser entries with the action plugin enabled. In the browser bundle,
+# imports of named server actions become calls to the server. Keep database access in the server
+# module and verify that the client receives only the public result.
+# Example    buildApp options
 buildApp = (options) -> buildEntries options, actionPlugin
 
 share {actionPlugin, buildApp}

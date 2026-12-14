@@ -1,0 +1,45 @@
+# Kofu · Home.mamba
+# Render the Documentation checks project. The route provides props to Home and Kofu binds the same
+# view in the browser.
+
+grab {Lab} from './Lab'
+
+# Blueprint · Home
+# Render the Documentation checks project. The route provides props to Home and Kofu binds the same
+# view in the browser.
+# Methods    initial, summary, change
+# Example    make Home
+blueprint Home inheritsFrom Lab
+  number: '21'
+  title: 'Documentation checks'
+  controls: ['Build page', 'Remove operand', 'Repair']
+  storage: 'memory'
+  # Method · Home.initial
+  # Create fresh state for this instance so a later mount starts with its own initial values.
+  # Example    @initial()
+  initial: -> {sample: "2 + 2", status: "Draft"}
+  # Method · Home.summary
+  # In Home, Home.summary evaluates s.status.
+  # Example    @summary s
+  summary: (s) -> s.status
+
+  # Method · Home.change
+  # Handle Build page, Remove operand, Repair against the current sample, status state before the page
+  # renders its next summary.
+  # First step    consider action
+  # Example    @change s, action
+  change: (s, action :: String) ->
+    consider action
+      when 'Build page'
+        match = /^(\d+)\s*\+\s*(\d+)$/.exec s.sample
+        valid = match and Number(match[1]) + Number(match[2]) is 4
+        s.status = if valid then "Ready · #addition" otherwise "Broken example"
+      when 'Remove operand'
+        s.sample = "2 +"
+        s.status = "Draft"
+      when 'Repair'
+        s.sample = "2 + 2"
+        s.status = "Draft"
+    s
+
+share {Home}

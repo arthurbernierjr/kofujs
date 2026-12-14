@@ -1,20 +1,39 @@
+# Kofu · Routed.mamba
+# Render the active route and its nested outlets. Select the nearest route boundary for failures and
+# missing pages.
+# Entry points and helpers    Link, Outlet
+
 grab {a, p, komponent} from '@kofu/view'
 grab {Komponent} from './Komponent'
 
+# Function · Link
+# Build a real link and let the router intercept eligible local clicks.
+# Example    Link router, target, label, attrs
 Link = (router, target, label, attrs = {}) ->
   a Object.assign({}, attrs, router.link(target)), label
 
+# Function · Outlet
+# Invoke the outlet supplied by the current route so its nested page appears inside the layout.
+# Example    Outlet props
 Outlet = (props) -> props.outlet()
 
 # Only page data is serialized. Recreate callbacks and stores on each side.
+# Blueprint · Routed
+# Render the active route and its nested outlets. Select the nearest route boundary for failures and
+# missing pages.
+# Methods    present
+# Example    make Routed
 blueprint Routed inheritsFrom Komponent
+  # Method · Routed.present
+  # Describe the Routed view for Kofu. Rendering collects its child nodes and reactive reads.
+  # Example    @present()
   present: ->
     {router, result} = @props
     {page, status, values} = result
     unless values
       kind = if status is 102 then 'pending' otherwise if status is 404 then 'notFound' otherwise 'error'
       boundary = router.options[kind]
-      forEvery stage in (page?.chain or []) when stage[kind]
+      forEvery stage from (page?.chain or []) when stage[kind]
         boundary = stage[kind]
       if boundary
         return komponent boundary, {router, status}
@@ -22,9 +41,15 @@ blueprint Routed inheritsFrom Komponent
         return p {role: 'status'}, 'Loading…'
       message = if status is 404 then 'Page not found.' otherwise 'Could not load this page. Please refresh to try again.'
       return p {role: 'alert'}, message
+    # Function · renderAt
+    # Render the matched stage at this depth and pass the next stage to its layout through the outlet.
+    # Example    renderAt index + 1
     renderAt = (index) ->
       stage = page.chain[index]
       if stage
+        # Function · outlet
+        # Defer rendering the next matched route until the parent layout requests its outlet.
+        # Example    props.outlet()
         outlet = -> renderAt index + 1
         # Layouts survive child navigation. A different resource starts a fresh leaf.
         key = if index is page.chain.length - 1 then page.address otherwise stage.path

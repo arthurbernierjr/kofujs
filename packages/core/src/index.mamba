@@ -1,3 +1,6 @@
+# Kofu · index.mamba
+# Expose the component, model, store, router and hydration APIs through one package entry.
+
 grab {createStore, derived, batch, QueryClient, Router} from '@kofu/router'
 grab {Routed, Outlet, Link} from './Routed'
 grab {Events} from './Events'

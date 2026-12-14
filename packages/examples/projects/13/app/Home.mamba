@@ -1,9 +1,24 @@
+# Kofu · Home.mamba
+# Render the Short links project. The route provides props to Home and Kofu binds the same view in the
+# browser.
+
 grab {main, form, p, h1, h2, button, a} from 'kofujs/view'
 grab {Studio} from './studio'
 grab {shorten} from '../api/links.server'
 
+# Blueprint · Home
+# Render the Short links project. The route provides props to Home and Kofu binds the same view in the
+# browser.
+# Methods    state, create, present
+# Example    make Home
 blueprint Home inheritsFrom Studio
+  # Method · Home.state
+  # In Home, Home.state evaluates {slug: '', destination: '/guides/kofu', result: ''}.
+  # Example    @state()
   state: -> {slug: '', destination: '/guides/kofu', result: ''}
+  # Method · Home.create
+  # Cancel the browser’s default action so the application can handle this interaction without navigating away.
+  # Example    @create event
   create: (event) =>
     event.preventDefault()
     path = @state.destination.trim()
@@ -14,7 +29,16 @@ blueprint Home inheritsFrom Studio
       @setState {result, notice: 'Link ready'}
     onFail error
       @setState notice: error.message
+  # Method · Home.present
+  # Describe the Home view for Kofu. Rendering collects its child nodes and reactive reads.
+  # In the body    a {href: @state.result}, @state.result
+  # Example    @present()
   present: ->
+    # Callback · main
+    # Build the view around “Short links” inside Home.present and keep its nested content in render
+    # order.
+    # In the body    a {href: @state.result}, @state.result
+    # Example    main => …
     main =>
       @brand "Short links", "13"
       h1 'Short cuts'
@@ -23,6 +47,11 @@ blueprint Home inheritsFrom Studio
         a {href: '/'}, 'Create a link'
       otherwise
         p 'Give a guide a short address. Links last until this server restarts.'
+        # Callback · form
+        # Build the view around “Guide path” inside Home.present and keep its nested content in render
+        # order.
+        # In the body    a {href: @state.result}, @state.result
+        # Example    form {onsubmit: @create}, => …
         form {onsubmit: @create}, =>
           @field 'destination', 'Guide path'
           @field 'slug', 'Alias', {placeholder: 'start'}

@@ -1,9 +1,24 @@
+# Kofu · Home.mamba
+# Render the Invoice editor project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+
 grab {main, section, div, form, p, h1, h2, button, strong} from 'kofujs/view'
 grab {Studio, money, cents} from './studio'
 
+# Blueprint · Home
+# Render the Invoice editor project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+# Methods    state, add, line, present
+# Example    make Home
 blueprint Home inheritsFrom Studio
+  # Method · Home.state
+  # In Home, Home.state evaluates {rows: [], qty: '1', price: '', title: '', notice: ''}.
+  # Example    @state()
   state: -> {rows: [], qty: '1', price: '', title: '', notice: ''}
 
+  # Method · Home.add
+  # Cancel the browser’s default action so the application can handle this interaction without navigating away.
+  # Example    @add event
   add: (event) =>
     event.preventDefault()
     rate = cents @state.price
@@ -16,37 +31,82 @@ blueprint Home inheritsFrom Studio
     row = {title, amount, id: crypto.randomUUID(), tax, rate, qty}
     @setState {rows: @state.rows.concat([row]), title: '', price: '', qty: '1', notice: ''}
 
+  # Method · Home.line
+  # Apply the Home line transition through the component's state API so the next presentation sees the
+  # updated values.
+  # In the body    button {onclick: remove}, 'Remove'
+  # Example    @line row
   line: (row) =>
+    # Function · remove
+    # Apply the remove transition through the component's state API so the next presentation sees the
+    # updated values.
+    # In the body    @setState rows: _.filter @state.rows, keep
+    # Example    remove()
     remove = =>
+      # Function · keep
+      # Evaluate item.id isnt row.id as the selection condition used by remove.
+      # Example    keep item
       keep = (item) -> item.id isnt row.id
       @setState rows: _.filter @state.rows, keep
+    # Callback · div
+    # Build the view around “Remove” inside Home.line and keep its nested content in render order.
+    # In the body    button {onclick: remove}, 'Remove'
+    # Example    div '.line', {key: row.id}, -> …
     div '.line', {key: row.id}, ->
       strong row.title
       p "#{row.qty} × #{money row.rate} · Tax #{money row.tax}"
+      # Callback · div
+      # Build the view around “Remove” inside remove and keep its nested content in render order.
+      # In the body    button {onclick: remove}, 'Remove'
+      # Example    div '.bar', -> …
       div '.bar', ->
         strong money(row.amount + row.tax)
         button {onclick: remove}, 'Remove'
 
+  # Method · Home.present
+  # Describe the Home view for Kofu. Rendering collects its child nodes and reactive reads.
+  # First step    sum = (key) => _.reduce @state.rows, ((total, row) -> total + row[key]), 0
+  # Example    @present()
   present: ->
+    # Function · sum
+    # Sum a named column across the current records without assuming a fixed metric.
+    # Example    sum 'amount'
     sum = (key) => _.reduce @state.rows, ((total, row) -> total + row[key]), 0
     subtotal = sum 'amount'
     tax = sum 'tax'
+    # Callback · main
+    # Build the view around “Invoice editor” inside Home.present and keep its nested content in render
+    # order.
+    # Example    main => …
     main =>
       @brand "Invoice editor", "43"
       h1 'Invoice'
+      # Callback · div
+      # Arrange the item entry form and its companion view together for side-by-side editing.
+      # Example    div '.split', => …
       div '.split', =>
+        # Callback · form
+        # Build the view around “Item” inside sum and keep its nested content in render order.
+        # In the body    @notice()
+        # Example    form {onsubmit: @add}, => …
         form {onsubmit: @add}, =>
           @field 'title', 'Item'
           @field 'qty', 'Units'
           @field 'price', 'Unit price'
           button '.primary', 'Add line'
           @notice()
+        # Callback · section
+        # Build the view around “Print” inside sum and keep its nested content in render order.
+        # Example    section => …
         section =>
           h2 'Statement · USD'
           p 'Example tax of 8.25% rounded per line'
           @line row forEvery row in @state.rows
           p "Subtotal #{money subtotal} · Tax #{money tax}"
           h2 "Total #{money(subtotal + tax)}"
+          # Function · onclick
+          # Work with local state in Home.present.
+          # Example    onclick()
           button {onclick: (-> window.print())}, 'Print'
 
 share {Home}

@@ -1,15 +1,32 @@
+# Kofu · http.mamba
+# Kofu server tests for http.
+# Entry points and helpers    boundary
+
 grab {test} from 'node:test'
 grab assert from 'node:assert/strict'
 grab {createManifest, problem, serverFn} from '@kofu/server'
 grab {file, listen, session, request} from './support'
 
+# Function · boundary
+# The boundary step in http coordinates serverFn, reached.push and problem.
+# In the body    waitForIt close()
+# Example    boundary()
 boundary = ->
   reached = []
+  # Callback · serverFn
+  # Record the viewer that reached the handler and echo its input to verify request dispatch.
+  # Example    echo = serverFn (input, context) -> …
   echo = serverFn (input, context) ->
     reached.push context.viewerId
     input
+  # Callback · serverFn
+  # Trigger a server failure and verify that the action endpoint hides the internal message.
+  # Example    fail = serverFn -> …
   fail = serverFn ->
     panic 'internal details'
+  # Callback · serverFn
+  # Raise a deliberate conflict so the transport test can verify the public error response.
+  # Example    invalid = serverFn -> …
   invalid = serverFn ->
     panic problem 409, 'Refresh the item.'
   registry = createManifest [{name: 'test', file, functions: {echo, fail, invalid}}]
@@ -17,10 +34,15 @@ boundary = ->
   attempt
     first = waitForIt session origin
     other = waitForIt session origin
+    assert.match first.cookie, /Max-Age=86400;/
     assert.match first.cookie, /HttpOnly/
     assert.match first.cookie, /SameSite=Strict/
     assert.notEqual first.cookie, other.cookie
     endpoint = 'actions/test.echo'
+    # Function · send
+    # Merge per-case headers with the authenticated fixture before sending a request body.
+    # In the body    reply.status
+    # Example    send {'X-Kofu-CSRF': ''}
     send = (extra, body) ->
       headers = Object.assign {}, first.headers, extra
       reply = waitForIt request origin, endpoint, {input: 1}, {headers, body}
@@ -31,9 +53,19 @@ boundary = ->
     assert.equal (waitForIt send {Cookie: 'invalid'}), 403
     assert.equal (waitForIt send {'Content-Type': 'text/plain'}), 415
     assert.equal (waitForIt send {}, '{'), 400
+    assert.equal (waitForIt send {'Content-Type': 'application/json; charset=latin1'}), 415
+    assert.equal (waitForIt send {'Content-Encoding': 'gzip'}), 415
+    assert.equal (waitForIt send {}, '{"input":1e999}'), 400
+    deep = []
+    deep = [deep] forEvery i in [1..34]
+    assert.equal (waitForIt send {}, JSON.stringify({input: deep})), 400
     assert.equal (waitForIt send {}, '{"input":1,"context":{}}'), 400
     assert.equal (waitForIt send {}, '{"input":{"__proto__":{}}}'), 400
     assert.equal (waitForIt send {}, JSON.stringify({input: 'x'.repeat(9000)})), 413
+    absent = waitForIt request origin, 'unknown', {}, {headers: first.headers}
+    assert.equal absent.status, 404
+    malformed = waitForIt request origin, 'actions/%', {}, {headers: first.headers}
+    assert.equal malformed.status, 400
     unknown = waitForIt first.call 'test.unknown'
     assert.equal unknown.status, 404
     wrongMethod = waitForIt fetch "#{origin}/_kofu/#{endpoint}"
@@ -55,4 +87,58 @@ boundary = ->
   regardless
     waitForIt close()
 
+# Test · HTTP guards run before actions and only public errors reach clients
+# Register boundary as the handler for “HTTP guards run before actions and only public errors reach
+# clients” so the runner waits for its result and reports failures under this case.
+# Example    mamba --strict tests/http.mamba
 test 'HTTP guards run before actions and only public errors reach clients', boundary
+
+# Test · the host handles a failure after a response has begun without a second JSON reply
+# Setup    express = require 'express'
+# Example    assert.equal (waitForIt response.text()), 'started finished'
+test 'the host handles a failure after a response has begun without a second JSON reply', {timeout: 5000}, ->
+  express = require 'express'
+  {once} = require 'node:events'
+  {randomBytes} = require 'node:crypto'
+  {serve} = require '@kofu/server'
+  app = express()
+  server = app.listen 0, '127.0.0.1'
+  attempt
+    waitForIt once server, 'listening'
+    origin = "http://127.0.0.1:#{server.address().port}"
+    failure = make Error 'private detail'
+    forwarded = []
+    # Function · context
+    # Begin the response before raising an error to exercise handling after headers have been sent.
+    # First step    req.res.write 'started'
+    # Example    context req
+    context = (req) ->
+      req.res.write 'started'
+      panic failure
+    # Callback · serverFn
+    # Supply the fixed value nothing to isolate the behavior of the host handles a failure after a
+    # response has begun without a second JSON reply from varying input.
+    # Example    nothing
+    noop = serverFn -> nothing
+    actions = createManifest [{name: 'test', functions: {noop}}]
+    app.use serve {actions, origin, context, secret: randomBytes(32), sessionMaxAgeMs: 60000}
+    short = waitForIt session origin
+    assert.match short.cookie, /Max-Age=60;/
+    # Function · handle
+    # Record the forwarded error and finish the response that the context builder already started.
+    # In the body    res.end ' finished'
+    # Example    handle error, req, res, next
+    handle = (error, req, res, next) ->
+      forwarded.push error
+      res.end ' finished'
+    app.use handle
+    viewer = waitForIt session origin
+    headers = Object.assign {Origin: origin, 'Content-Type': 'application/json'}, viewer.headers
+    body = JSON.stringify {input: nothing}
+    response = waitForIt fetch "#{origin}/_kofu/actions/test.noop", {method: 'POST', headers, body}
+    assert.equal (waitForIt response.text()), 'started finished'
+    assert.equal forwarded.length, 1
+    assert.equal forwarded[0], failure
+  regardless
+    server.close()
+    server.closeAllConnections()

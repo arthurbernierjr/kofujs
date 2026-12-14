@@ -98,5 +98,400 @@
     "75",
     "Music queue",
     "Shuffle a full queue without repeats and restore the previous track."
+  ],
+  [
+    "03",
+    "Student portal",
+    "Switch learner → Earn five · Ari · 70"
+  ],
+  [
+    "05",
+    "Blog publishing",
+    "Guest view → Publish · Published · Night sky"
+  ],
+  [
+    "06",
+    "Recipe scaling",
+    "Double → Halve · 2 servings · 150 g rice"
+  ],
+  [
+    "08",
+    "Workout streak",
+    "Log workout → Next day → Skip a day · Day 4 · streak 1"
+  ],
+  [
+    "10",
+    "News desk",
+    "Sync local → Lose remote feed · Harbor, Studio · feed offline"
+  ],
+  [
+    "12",
+    "Sign-in redirect simulator",
+    "Request lesson → Cancel → Approve · Lesson 4"
+  ],
+  [
+    "14",
+    "Notebook",
+    "Add paragraph → Undo paragraph · Outline"
+  ],
+  [
+    "16",
+    "Meal planner",
+    "Add salad → Add pasta · 35 g · 1 tbsp olive oil"
+  ],
+  [
+    "17",
+    "Menu availability",
+    "Toggle soup · Soup available · edits 2"
+  ],
+  [
+    "18",
+    "Budget envelopes",
+    "Move ten to art → Move ten to food · 60 food · 30 art · 10 free"
+  ],
+  [
+    "19",
+    "Newsletter outbox",
+    "Unsubscribe → Send issue → Subscribe · Subscribed · sent 1"
+  ],
+  [
+    "20",
+    "Linked wiki",
+    "Rename guide → Restore title · Index → Guide"
+  ],
+  [
+    "21",
+    "Documentation checks",
+    "Build page → Remove operand → Repair · Ready · #addition"
+  ],
+  [
+    "22",
+    "Nearest stops",
+    "Move halfway → Move east → Move west · Pier · 2"
+  ],
+  [
+    "24",
+    "Quiz buzzer",
+    "Ari answers → Close round → Jo answers · Ari"
+  ],
+  [
+    "25",
+    "Tic-tac-toe replay",
+    "X takes left → O takes center → Replay · XO- · moves 2"
+  ],
+  [
+    "28",
+    "Task sorter",
+    "Draft on Read → Reverse list · Write · Read chapter"
+  ],
+  [
+    "29",
+    "Job board",
+    "API → UI · Web"
+  ],
+  [
+    "31",
+    "Social circles",
+    "Leave Art → Join Art · Ink, Loop"
+  ],
+  [
+    "32",
+    "Photo carousel",
+    "Move cover to end · 1 Sea · 2 Sun"
+  ],
+  [
+    "33",
+    "Reply thread",
+    "Remove parent → Focus reply · Missing post · → Welcome"
+  ],
+  [
+    "35",
+    "Learning path",
+    "Score 60 → Score 90 · Open units · 1, 2"
+  ],
+  [
+    "36",
+    "Hotel calendar",
+    "Request nights 2–3 → Request nights 3–4 · 2 stays"
+  ],
+  [
+    "37",
+    "Table bookings",
+    "Release table 2 → Reserve table 2 · Tables held · 4, 2"
+  ],
+  [
+    "40",
+    "Grocery substitutions",
+    "Suggest pears → Decline → Accept · Basket · 325 cents"
+  ],
+  [
+    "41",
+    "Transfer ledger",
+    "Transfer five → Restore service · 45 · 25"
+  ],
+  [
+    "42",
+    "Token prices",
+    "Receive tick 3 → Receive tick 2 · Tick 3 · 80"
+  ],
+  [
+    "44",
+    "Appointment queue",
+    "Cancel visit → Decline offer · Bo"
+  ],
+  [
+    "45",
+    "Car rentals",
+    "Advance hour · Available"
+  ],
+  [
+    "46",
+    "Trip planner",
+    "Next day → Previous day · Day 1 · Museum · 45 min"
+  ],
+  [
+    "47",
+    "Property search",
+    "Next page → Studios · All · page 2"
+  ],
+  [
+    "48",
+    "Rental application",
+    "Submit → Change to loft · Studio · submissions 1"
+  ],
+  [
+    "49",
+    "Mail drafts",
+    "Queue mail → Undo · Hello · sent 0"
+  ],
+  [
+    "50",
+    "Client follow-ups",
+    "Finish next · Email · completed 1"
+  ],
+  [
+    "51",
+    "Warehouse bins",
+    "Move ten → Move two · 4 · 4 · total 8"
+  ],
+  [
+    "52",
+    "Register",
+    "Scan apple → Void last · 1 scans · 89 cents"
+  ],
+  [
+    "53",
+    "Photo credits",
+    "Upload PNG → Reject oversized image · Sky by Bo · rejected 1"
+  ],
+  [
+    "54",
+    "Admin permissions",
+    "Edit settings → Use editor fixture · Editor · edits 1"
+  ],
+  [
+    "55",
+    "Event analytics",
+    "Record A → Record B · Unique visits · 2"
+  ],
+  [
+    "56",
+    "Lesson assistant",
+    "Ask about loops → Ask about music → Ask about types · Read lesson 4"
+  ],
+  [
+    "57",
+    "Sentiment review",
+    "Match keyword → Handle negation · Checked 2 · errors none"
+  ],
+  [
+    "58",
+    "Forum ranking",
+    "Upvote tea → Downvote tea · Coffee, Tea · tea score -1"
+  ],
+  [
+    "59",
+    "Food courier",
+    "Deliver → Pick up · Delivered"
+  ],
+  [
+    "60",
+    "Shelf life",
+    "Next day · Available · 0"
+  ],
+  [
+    "61",
+    "Portfolio returns",
+    "Deposit ten → Raise price · Value 63 · gain 3"
+  ],
+  [
+    "62",
+    "Publishing history",
+    "Publish Sea → Restore first · Sky → Sea → Sky"
+  ],
+  [
+    "63",
+    "Response inspector",
+    "Truncated → Missing flag → No response · Timed out"
+  ],
+  [
+    "65",
+    "Room turnover",
+    "Admit Ari → Admit Bo → Discharge → Finish cleaning · Bo"
+  ],
+  [
+    "66",
+    "Order confirmation",
+    "Confirm cart 7 · Order 7"
+  ],
+  [
+    "67",
+    "Vendor payouts",
+    "Art shop → Book shop → All shops · All · 555"
+  ],
+  [
+    "68",
+    "Try-on coordinates",
+    "Rotate → Double size · Anchor 300, 100"
+  ],
+  [
+    "69",
+    "Network suggestions",
+    "Import contacts · Bo, Jo"
+  ],
+  [
+    "70",
+    "Room presence",
+    "Blue message → Join Red → Red message · Red · received 1"
+  ],
+  [
+    "71",
+    "Delivery receipts",
+    "Seen → Delivery receipt · Read"
+  ],
+  [
+    "72",
+    "Team inbox",
+    "Read Design → Read Code · Design 0 · Code 0"
+  ],
+  [
+    "73",
+    "Video profiles",
+    "Advance → Switch viewer · Ari · 30 sec"
+  ],
+  [
+    "74",
+    "Transcript finder",
+    "Next match · Hello at 15 sec"
+  ],
+  [
+    "76",
+    "Stream recovery",
+    "Seek → Buffer → Resume · 45 sec · streams 1"
+  ],
+  [
+    "77",
+    "Conference controls",
+    "Join → Leave · Jo · tracks 0"
+  ],
+  [
+    "78",
+    "Podcast chapters",
+    "Jump to interview → Advance · Interview · 105 sec"
+  ],
+  [
+    "79",
+    "Stay quotations",
+    "Quote → Block a night → Confirm · Refresh quote"
+  ],
+  [
+    "80",
+    "Flight connections",
+    "Require 30 minutes → Allow 20 minutes · 15 min past midnight, 60 min past midnight"
+  ],
+  [
+    "81",
+    "Concurrent cards",
+    "Edit first copy → Save stale copy → Keep latest · Design"
+  ],
+  [
+    "82",
+    "Block editor",
+    "Convert to heading → Undo · 7 · Paragraph · Ocean"
+  ],
+  [
+    "83",
+    "Issue dependencies",
+    "Make A depend on B → Resolve A · B ready"
+  ],
+  [
+    "85",
+    "Private visit simulator",
+    "Join as Bo → Join as Ari → End visit · Closed"
+  ],
+  [
+    "86",
+    "Ride dispatch",
+    "Ari accepts → Bo accepts · Ari"
+  ],
+  [
+    "87",
+    "Carpool matcher",
+    "Allow 20 minutes → Allow 5 minutes · North"
+  ],
+  [
+    "88",
+    "Building repairs",
+    "Advance hour → Close ticket · Closed · 1"
+  ],
+  [
+    "89",
+    "Arcade scores",
+    "Score → Switch game · Jump · 1"
+  ],
+  [
+    "90",
+    "Chess knight replay",
+    "Move to C2 → Replay · 3, 2 · moves 1"
+  ],
+  [
+    "91",
+    "Campaign consent",
+    "Preview → Opt out → Deliver · Messages sent · 0"
+  ],
+  [
+    "92",
+    "Shared canvas",
+    "Drag → Peer paints → Undo drag · Blue at 0"
+  ],
+  [
+    "93",
+    "Revenue report",
+    "East → West → All · All · 480"
+  ],
+  [
+    "94",
+    "Vault display simulator",
+    "Reveal fixture → Lock · Locked"
+  ],
+  [
+    "95",
+    "Challenge simulator",
+    "Open page → Verify fixture → Advance clock · Locked"
+  ],
+  [
+    "96",
+    "Image labels",
+    "Low confidence → Late result → New result · Lake"
+  ],
+  [
+    "98",
+    "Route comparison",
+    "Eastbound → Reverse · Distance 7 · stops 4"
+  ],
+  [
+    "99",
+    "Build monitor",
+    "Fail after ten twice → Start run twice → Fail after ten · Mean 13.33 · failed 2 · pending 1"
   ]
 ]

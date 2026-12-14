@@ -1,22 +1,50 @@
+# Kofu · Home.mamba
+# Render the Offline store project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+
 grab {main, aside, section, div, p, h1, h2, button} from 'kofujs/view'
 grab {Studio} from './studio'
 grab {order, stock} from '../api/orders.server'
 
+# Blueprint · Home
+# Render the Offline store project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+# Methods    state, komponentDidMount, komponentWillUnmount, disconnect, enqueue, sync
+# Example    make Home
 blueprint Home inheritsFrom Studio
+  # Method · Home.state
+  # In Home, Home.state evaluates {queue: [], available: @props.data, online: yes, busy: no}.
+  # Example    @state()
   state: -> {queue: [], available: @props.data, online: yes, busy: no}
 
+  # Method · Home.komponentDidMount
+  # Start @komponentDidMount() after the page has mounted so its browser dependencies are available.
+  # Condition    if navigator.onLine then @sync() otherwise @disconnect()
+  # Example    @komponentDidMount()
   komponentDidMount: ->
     @setState queue: @restore 'orders', []
     window.addEventListener 'online', @sync
     window.addEventListener 'offline', @disconnect
     if navigator.onLine then @sync() otherwise @disconnect()
 
+  # Method · Home.komponentWillUnmount
+  # Release the component's pending work when the page is removed.
+  # In the body    window.removeEventListener 'offline', @disconnect
+  # Example    @komponentWillUnmount()
   komponentWillUnmount: ->
     window.removeEventListener 'online', @sync
     window.removeEventListener 'offline', @disconnect
 
+  # Method · Home.disconnect
+  # Schedule the state change for Home disconnect through Kofu so the component refreshes after the
+  # interaction.
+  # Example    @disconnect()
   disconnect: => @setState online: no
 
+  # Method · Home.enqueue
+  # Give a queued entry a fresh ID and append it without mutating the previous queue.
+  # In the body    @sync()
+  # Example    @enqueue()
   enqueue: =>
     queue = @state.queue.concat([{id: crypto.randomUUID()}])
     if @persist 'orders', queue
@@ -24,6 +52,11 @@ blueprint Home inheritsFrom Studio
       if navigator.onLine
         @sync()
 
+  # Method · Home.sync
+  # Apply the Home sync transition through the component's state API so the next presentation sees the
+  # updated values.
+  # In the body    @setState busy: no
+  # Example    @sync()
   sync: =>
     if @state.busy
       return
@@ -41,16 +74,40 @@ blueprint Home inheritsFrom Studio
     regardless
       @setState busy: no
 
+  # Method · Home.present
+  # Describe the Home view for Kofu. Rendering collects its child nodes and reactive reads.
+  # In the body    @notice()
+  # Example    @present()
   present: ->
+    # Callback · main
+    # Build the view around “Offline store” inside Home.present and keep its nested content in render
+    # order.
+    # In the body    @notice()
+    # Example    main => …
     main =>
       @brand "Offline store", "26"
       h1 'Print shop'
+      # Callback · div
+      # Build the view around “Limited print” inside Home.present and keep its nested content in render
+      # order.
+      # In the body    @notice()
+      # Example    div '.split', => …
       div '.split', =>
+        # Callback · section
+        # Build the view around “Limited print” inside Home.present and keep its nested content in
+        # render order.
+        # In the body    button '.primary', {onclick: @enqueue, disabled: @state.busy}, 'Order a print'
+        # Example    section => …
         section =>
           div '.print', '01'
           h2 'Limited print'
           p "Last known stock: #{@state.available}"
           button '.primary', {onclick: @enqueue, disabled: @state.busy}, 'Order a print'
+        # Callback · aside
+        # Build the view around “Online” inside Home.present and keep its nested content in render
+        # order.
+        # In the body    @notice()
+        # Example    aside => …
         aside =>
           h2 if @state.online then 'Online' otherwise 'Offline'
           p "Pending: #{@state.queue.length}"

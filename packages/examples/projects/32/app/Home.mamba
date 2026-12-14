@@ -1,0 +1,36 @@
+# Kofu · Home.mamba
+# Render the Photo carousel project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+
+grab {Lab} from './Lab'
+
+# Blueprint · Home
+# Render the Photo carousel project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+# Methods    initial, summary, change
+# Example    make Home
+blueprint Home inheritsFrom Lab
+  number: '32'
+  title: 'Photo carousel'
+  controls: ['Move cover to end']
+  storage: 'memory'
+  # Method · Home.initial
+  # Create fresh state for this instance so a later mount starts with its own initial values.
+  # Example    @initial()
+  initial: -> {photos: [{id: 1, label: "Sea"}, {id: 2, label: "Sun"}]}
+  # Method · Home.summary
+  # In Home, Home.summary evaluates (item.id + " " + item.label forEvery item in s.photos).join(" · ").
+  # Example    @summary s
+  summary: (s) -> (item.id + " " + item.label forEvery item in s.photos).join(" · ")
+
+  # Method · Home.change
+  # Handle Move cover to end against the current photos state before the page renders its next summary.
+  # First step    consider action
+  # Example    @change s, action
+  change: (s, action :: String) ->
+    consider action
+      when 'Move cover to end'
+        s.photos.push s.photos.shift()
+    s
+
+share {Home}

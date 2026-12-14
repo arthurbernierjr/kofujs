@@ -1,3 +1,7 @@
+# Kofu · acceptance.mamba
+# Support 12.2 with the acceptance module.
+# Entry points and helpers    check
+
 grab assert from 'node:assert/strict'
 
 entry = """
@@ -7,13 +11,30 @@ grab saveEntry from './saveEntry'
 mount EntryForm, document.getElementById('root'), {onSave: saveEntry}
 """
 
+# Function · check
+# Drive the application workflow and verify the browser output after each interaction.
+# First step    see = (text) -> page.getByText(text, {exact: yes}).waitFor()
+# Example    waitForIt check page
 check = (page, url, lab) ->
+  # Function · see
+  # Wait for the expected text to appear after the action, allowing time for asynchronous rendering.
+  # Example    see 'Saving'
   see = (text) -> page.getByText(text, {exact: yes}).waitFor()
+  # Function · click
+  # Activate the control by its accessible role and name so the test also checks how users find it.
+  # Example    click 'Save'
   click = (name) -> page.getByRole('button', {name, exact: yes}).click()
+  # Function · fill
+  # Locate a form control through its visible label so the workflow depends on correctly associated fields.
+  # Example    fill 'Title', 'Letter'
   fill = (title, text) -> page.getByLabel(title, {exact: yes}).fill text
   attempts = []
   writes = make Map()
   held = Promise.withResolvers()
+  # Function · respond
+  # Exercise the request path for respond and expose its result to check.
+  # In the body    route.fulfill {json: writes.get(key)}
+  # Example    respond route
   respond = (route) ->
     request = route.request()
     key = request.headers()['idempotency-key']
@@ -28,6 +49,10 @@ check = (page, url, lab) ->
   waitForIt page.goto url
   waitForIt fill 'Title', 'Letter'
   waitForIt fill 'Body', 'Keep my draft'
+  # Function · twice
+  # Submit twice in a single turn to exercise duplicate submission handling.
+  # In the body    form.requestSubmit()
+  # Example    twice()
   twice = ->
     form = document.querySelector 'form'
     form.requestSubmit()

@@ -1,23 +1,39 @@
+# Kofu · Events.mamba
+# Index subscriptions by emitter and owner so removing a listener releases both references.
+# Entry points and helpers    groupsFor, ownedBy, namesOf, detach, subscribe
+
 # A subscription is indexed by the emitter and by the listening owner.
 # Removing it from either side drops both references.
 listeners = make WeakMap()
 owned = make WeakMap()
 
+# Function · groupsFor
+# Allocate a per-source map lazily so unrelated event emitters never share their subscribers.
+# Example    groupsFor source
 groupsFor = (source) ->
   unless listeners.has source
     listeners.set source, make Map()
   listeners.get source
 
+# Function · ownedBy
+# Track the bindings held by one owner so its teardown can detach subscriptions from multiple sources.
+# Example    ownedBy(owner).delete binding
 ownedBy = (owner) ->
   unless owned.has owner
     owned.set owner, make Set()
   owned.get owner
 
+# Function · namesOf
+# Split event names into individual subscriptions so a caller can register several names together.
+# Example    namesOf(names)
 namesOf = (names :: String) ->
   unless typeof names is 'string' and names.trim()
     panic make TypeError 'Supply at least one event name.'
   names.trim().split /\s+/
 
+# Function · detach
+# Remove the binding from both the source group and the owner's subscriptions.
+# Example    detach binding
 detach = (binding) ->
   {source, name, owner} = binding
   groups = groupsFor source
@@ -29,10 +45,17 @@ detach = (binding) ->
   if owner
     ownedBy(owner).delete binding
 
+# Function · subscribe
+# Register the callback for the requested events while keeping enough information to unsubscribe it
+# later.
+# Example    subscribe @, names, callback, nothing, no
 subscribe = (source, names, callback, owner, once) ->
   unless typeof callback is 'function'
     panic make TypeError 'An event handler must be a function.'
   groups = groupsFor source
+  # Function · add
+  # Create the listener group on first use and retain the binding under this event name.
+  # Example    group.add binding
   add = (name) ->
     unless groups.has name
       groups.set name, make Set()
@@ -44,56 +67,80 @@ subscribe = (source, names, callback, owner, once) ->
     group.add binding
     if owner
       ownedBy(owner).add binding
-  add name forEvery name in namesOf(names)
+  add name forEvery name from namesOf(names)
+  return
 
+# Blueprint · Events
+# Index subscriptions by emitter and owner so removing a listener releases both references.
+# Methods    on, once, off, trigger, listenTo, stopListening
+# Example    make Events
 blueprint Events
+  # Method · Events.on
+  # Subscribe a handler to one or more event names.
+  # Example    model.on 'change', refresh
   on: (names :: String, callback) ->
     subscribe @, names, callback, nothing, no
     @
 
+  # Method · Events.once
+  # Unsubscribe before the first call so a reentrant event cannot invoke the handler twice.
+  # Example    model.once 'ready', show
   once: (names :: String, callback) ->
     subscribe @, names, callback, nothing, yes
     @
 
+  # Method · Events.off
+  # Remove matching subscriptions from the emitter and listener indexes.
+  # Example    model.off 'change', refresh
   off: (names, callback) ->
     groups = groupsFor @
     selected = if names exists then namesOf names otherwise Array.from groups.keys()
-    remove = (name) ->
+    forEvery name from selected
       group = groups.get name
       if group
         detach binding forEvery binding from group when not callback or binding.callback is callback
-    remove name forEvery name in selected
     @
 
+  # Method · Events.trigger
+  # Deliver an event and its arguments to registered listeners.
+  # Example    model.trigger 'change', model
   trigger: (name :: String, args...) ->
     group = groupsFor(@).get name
     if group
-      # New handlers wait for the next emission. Removed handlers stay removed.
-      invoke = (binding) =>
+      # Snapshot the audience so reentrant additions wait for the next event.
+      forEvery binding from Array.from(group) when group.has binding
         if binding.once
           detach binding
         receiver = binding.owner orElse @
         binding.callback.apply receiver, args
-      invoke binding forEvery binding in Array.from(group) when group.has binding
     @
 
+  # Method · Events.listenTo
+  # @reference event
+  # Give the listening object ownership of a subscription. Supply the event source, one or more
+  # space-separated names and a callback. This lets a component detach its own listeners with
+  # stopListening without removing another component’s subscriptions.
+  # Example    @listenTo @tasks, 'add remove change reset', @rePresent
   listenTo: (source, names :: String, callback) ->
     unless source areYouA Events
       panic make TypeError 'listenTo requires a Kofu event source.'
     subscribe source, names, callback, @, no
     @
 
+  # Method · Events.stopListening
+  # Discard subscriptions owned by this listener, including subscriptions on other emitters.
+  # Example    view.stopListening()
   stopListening: (source, names, callback) ->
     selected = if names exists then namesOf names otherwise nothing
-    matches = (binding) ->
-      if source and binding.source isnt source
-        return no
-      if selected and binding.name not in selected
-        return no
-      not callback or binding.callback is callback
-    detach binding forEvery binding from ownedBy(@) when matches binding
+    forEvery binding from ownedBy(@)
+      keepGoing if source and binding.source isnt source
+      keepGoing if selected and not selected.includes binding.name
+      detach binding unless callback and binding.callback isnt callback
     @
 
+  # Method · Events.listenerCount
+  # Count active listeners without triggering any callbacks.
+  # Example    @listenerCount name
   listenerCount: (name :: String) :: Int ->
     group = groupsFor(@).get name
     if group then group.size otherwise 0

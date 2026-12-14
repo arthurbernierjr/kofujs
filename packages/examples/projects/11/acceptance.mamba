@@ -1,11 +1,36 @@
+# Kofu · acceptance.mamba
+# Exercise Image caption editor in a real browser. The project runner passes an open page to check and
+# awaits its assertions.
+# Entry points and helpers    check
+
 grab assert from 'node:assert/strict'
 
+# Function · check
+# Drive the Image caption editor workflow and verify the browser output after each interaction.
+# First step    control = (name) -> page.getByRole 'button', {name, exact: yes}
+# Example    waitForIt check page
 check = (page) ->
+  # Function · control
+  # Find the control by its exact accessible name so a similarly named control cannot satisfy the test.
+  # Example    control(name).click()
   control = (name) -> page.getByRole 'button', {name, exact: yes}
+  # Function · click
+  # Activate the named button and return the browser operation so the next assertion can wait for the click.
+  # Example    click('Download PNG')
   click = (name) -> control(name).click()
+  # Function · field
+  # Locate a form control through its visible label so the workflow depends on correctly associated fields.
+  # Example    field(name).fill value
   field = (name) -> page.getByLabel name, {exact: yes}
+  # Function · fill
+  # Replace the named field’s current value before submitting the form.
+  # Example    fill 'Caption', 'First line\nMiddle line\nLast line'
   fill = (name, value) -> field(name).fill value
   waitForIt fill 'Caption', 'First line\nMiddle line\nLast line'
+  # Function · pixels
+  # Decode the rendered image before sampling pixels so assertions examine the finished frame.
+  # In the body    [hasInk(637), hasInk(721), hasInk(805)]
+  # Example    pixels()
   pixels = ->
     image = document.querySelector 'img'
     waitForIt image.decode()
@@ -13,15 +38,20 @@ check = (page) ->
     canvas.width = canvas.height = 900
     ctx = canvas.getContext '2d'
     ctx.drawImage image, 0, 0
+    # Function · hasInk
+    # Sample the canvas color channel across a strip to check that text was actually painted.
+    # Example    hasInk(637)
     hasInk = (y) -> ctx.getImageData(50, y, 600, 60).data.some (value, i) -> i % 4 is 2 and value > 170
     [hasInk(637), hasInk(721), hasInk(805)]
   assert.deepEqual (waitForIt page.evaluate pixels), [yes, yes, yes]
-  pending = page.waitForEvent 'download'
-  waitForIt click 'Download PNG'
-  file = waitForIt pending
+  [file] = waitForIt Promise.all [page.waitForEvent('download'), click('Download PNG')]
+  assert.equal file.suggestedFilename(), 'caption.png'
   content = require('node:fs').readFileSync waitForIt file.path()
   assert.equal 'data:image/png;base64,' + content.toString('base64'), (waitForIt page.locator('img').getAttribute 'src')
   waitForIt page.setViewportSize {width: 360, height: 800}
+  # Function · fits
+  # Compare document width with the viewport to catch horizontal scrolling at narrow screen sizes.
+  # Example    fits()
   fits = -> document.documentElement.scrollWidth <= window.innerWidth
   assert.ok waitForIt page.evaluate fits
 

@@ -1,3 +1,6 @@
+# Kofu · index.mamba
+# Export the server entry points used by application code and the development runtime.
+
 grab {serverFn, problem, createManifest} from './actions'
 grab {anonymousViewer} from './session'
 grab {listen} from './runtime'

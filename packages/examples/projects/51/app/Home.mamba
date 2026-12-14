@@ -1,0 +1,38 @@
+# Kofu · Home.mamba
+# Render the Warehouse bins project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+
+grab {Lab} from './Lab'
+
+# Blueprint · Home
+# Render the Warehouse bins project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+# Methods    initial, summary, change
+# Example    make Home
+blueprint Home inheritsFrom Lab
+  number: '51'
+  title: 'Warehouse bins'
+  controls: ['Move ten', 'Move two']
+  storage: 'memory'
+  # Method · Home.initial
+  # Create fresh state for this instance so a later mount starts with its own initial values.
+  # Example    @initial()
+  initial: -> {bins: [6, 2]}
+  # Method · Home.summary
+  # In Home, Home.summary evaluates s.bins.join(" · ") + " · total " + (s.bins[0] + s.bins[1]).
+  # Example    @summary s
+  summary: (s) -> s.bins.join(" · ") + " · total " + (s.bins[0] + s.bins[1])
+
+  # Method · Home.change
+  # Check s.bins[0] >= 10 then s.bins = [s.bins[0] - 10, s.bins[1] + 10] before continuing in Home.
+  # Condition    if s.bins[0] >= 10 then s.bins = [s.bins[0] - 10, s.bins[1] + 10]
+  # Example    @change s, action
+  change: (s, action :: String) ->
+    consider action
+      when 'Move ten'
+        if s.bins[0] >= 10 then s.bins = [s.bins[0] - 10, s.bins[1] + 10]
+      when 'Move two'
+        if s.bins[0] >= 2 then s.bins = [s.bins[0] - 2, s.bins[1] + 2]
+    s
+
+share {Home}

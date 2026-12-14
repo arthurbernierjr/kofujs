@@ -113,3 +113,47 @@ dist
 # TernJS port file
 .tern-port
 /packages/
+
+# Local configuration and development-only artifacts
+.env*
+.npmrc
+*.pem
+*.key
+*.p12
+*.pfx
+*.vsix
+*.tgz
+*.cpuprofile
+*.heapsnapshot
+*.log
+.DS_Store
+*.code-workspace
+.git*
+.claude/
+.cursor/
+.codex/
+.agents/
+.vscode/
+AGENTS.md
+CLAUDE.md
+GROK.md
+HANDOFF*.md
+handoff*.md
+internal-notes/
+internal-comms/
+.private/
+.local/
+launch/
+review-output/
+coverage/
+playwright-report/
+test-results/
+tdd/
+tests/
+scripts/
+bench/
+.github/
+node_modules/
+
+# Only the dedicated distribution build creates publishable packages.
+*

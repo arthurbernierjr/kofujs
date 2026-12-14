@@ -1,3 +1,6 @@
+# Kofu · course.mamba
+# Run the course step of Kofu package verification.
+
 grab {course, required} from '../tests/course'
 args = process.argv.slice 2
 waitForIt course (if args.length then args otherwise required)

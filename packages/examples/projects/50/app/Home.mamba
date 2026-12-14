@@ -1,0 +1,37 @@
+# Kofu · Home.mamba
+# Render the Client follow-ups project. The route provides props to Home and Kofu binds the same view
+# in the browser.
+
+grab {Lab} from './Lab'
+
+# Blueprint · Home
+# Render the Client follow-ups project. The route provides props to Home and Kofu binds the same view
+# in the browser.
+# Methods    initial, summary, change
+# Example    make Home
+blueprint Home inheritsFrom Lab
+  number: '50'
+  title: 'Client follow-ups'
+  controls: ['Finish next']
+  storage: 'local'
+  # Method · Home.initial
+  # Create fresh state for this instance so a later mount starts with its own initial values.
+  # Example    @initial()
+  initial: -> {today: ["Call", "Email"], history: []}
+  # Method · Home.summary
+  # In Home, Home.summary evaluates s.today.join(", ") + " · completed " + s.history.length.
+  # Example    @summary s
+  summary: (s) -> s.today.join(", ") + " · completed " + s.history.length
+
+  # Method · Home.change
+  # Handle Finish next against the current today, history state before the page renders its next
+  # summary.
+  # Condition    if s.today.length then s.history.push s.today.shift()
+  # Example    @change s, action
+  change: (s, action :: String) ->
+    consider action
+      when 'Finish next'
+        if s.today.length then s.history.push s.today.shift()
+    s
+
+share {Home}

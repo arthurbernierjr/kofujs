@@ -1,3 +1,7 @@
+# Kofu · pack.mamba
+# Run the pack step of Kofu package verification.
+# Entry points and helpers    read, info, pack
+
 grab path from 'node:path'
 grab {execFileSync} from 'node:child_process'
 grab {mkdtempSync, mkdirSync, readFileSync, writeFileSync, readdirSync, rmSync, copyFileSync} from 'node:fs'
@@ -6,7 +10,13 @@ grab {cs2js} from 'mambascript'
 
 base = path.resolve __dirname, '../..'
 out = path.join base, 'dist/packages'
+# Function · read
+# Read the file synchronously so pack checks the stored contents before the fixture is removed.
+# Example    read(path.join(base, dir, 'package.json'))
 read = (file) -> readFileSync file, 'utf8'
+# Function · info
+# Decode the serialized data into a record before pack reads its fields.
+# Example    info('core')
 info = (dir) -> JSON.parse read(path.join(base, dir, 'package.json'))
 version = info('core').version
 descriptions =
@@ -18,6 +28,10 @@ descriptions =
   'create-kofu-app': 'Create a minimal Kofu application in MambaScript.'
 
 # Write a clean staging tree from explicit inputs, never from workspace dist.
+# Function · pack
+# Write a clean staging tree from explicit inputs, never from workspace dist.
+# In the body    rmSync work, {recursive: yes, force: yes}
+# Example    pack dir
 pack = (dir) ->
   src = path.join base, dir
   pkg = info dir
@@ -25,6 +39,10 @@ pack = (dir) ->
     panic make Error "Version mismatch for #{pkg.name}."
   work = mkdtempSync path.join(tmpdir(), 'kofu-pack-')
   attempt
+    # Function · write
+    # Use path.join to prepare the filesystem inputs for write in pack.
+    # In the body    writeFileSync target, contents, {mode}
+    # Example    write file, "#!/usr/bin/env node\n#{code}\n", 493
     write = (file, contents, mode = 420) ->
       target = path.join work, file
       mkdirSync path.dirname(target), {recursive: yes}
@@ -38,6 +56,10 @@ pack = (dir) ->
       private: yes
       publishConfig: {access: 'public', tag: 'next'}
       dependencies: Object.assign {}, pkg.dependencies
+    # Function · pin
+    # Pin internal Kofu dependencies to the version being packaged.
+    # In the body    manifest.dependencies[id] = version
+    # Example    pin id
     pin = (id) ->
       if id.startsWith '@kofu/'
         manifest.dependencies[id] = version
@@ -46,6 +68,10 @@ pack = (dir) ->
       manifest.exports = pkg.exports
     if pkg.bin
       manifest.bin = {}
+    # Function · compile
+    # Compile the named MambaScript source with distribution settings before writing its output.
+    # In the body    write "dist/browser/#{stem}.js", cs2js(source, options)
+    # Example    compile name
     compile = (name) ->
       source = read path.join(src, 'src', name)
       options = {bare: yes, typeCheck: 'error', filename: name, modules: 'cjs'}
@@ -63,9 +89,18 @@ pack = (dir) ->
           write "dist/browser/#{stem}.js", cs2js(source, options)
     compile name forEvery name in readdirSync(path.join(src, 'src')).sort() when name.endsWith '.mamba'
     if dir is 'create-kofu-app'
+      manifest.kofuDistribution = 'split'
       common = ['README.md', 'main.mamba', 'client.mamba', 'app/style.css']
       page = ['app/Home.mamba', 'app/routes.mamba']
+      # Function · template
+      # Copy the selected files for one starter while preserving the template folder structure.
+      # In the body    copy name forEvery name in files
+      # Example    template 'common', common
       template = (folder, files) ->
+        # Function · copy
+        # Write a single template file to its matching path in the generator package.
+        # In the body    write file, read(path.join(src, file))
+        # Example    copy name
         copy = (name) ->
           file = "templates/#{folder}/#{name}"
           write file, read(path.join(src, file))

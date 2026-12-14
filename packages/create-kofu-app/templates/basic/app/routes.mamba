@@ -1,3 +1,7 @@
+# Kofu · routes.mamba
+# Starter routes module for the basic template. The generator copies this file into the new
+# application.
+
 grab {route} from '@kofu/router'
 grab {Home} from './Home'
 

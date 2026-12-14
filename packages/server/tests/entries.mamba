@@ -1,10 +1,24 @@
+# Kofu · entries.mamba
+# Kofu server tests for entries.
+# Entry points and helpers    routing, graphs
+
 grab {test} from 'node:test'
 grab assert from 'node:assert/strict'
 grab {matcher, route} from '@kofu/router'
 grab {withApp, inspect} from './artifacts'
 
+# Function · routing
+# The routing step in entries coordinates route, matcher and assert.equal.
+# First step    Page = -> nothing
+# Example    routing()
 routing = ->
+  # Function · Page
+  # Supply the fixed value nothing to isolate the behavior of routing from varying input.
+  # Example    Page()
   Page = -> nothing
+  # Function · loader
+  # In routing, loader evaluates [].
+  # Example    loader()
   loader = -> []
   home = route '/', Page, {loader}
   matchPage = matcher [home, route('/tasks', Page)]
@@ -12,14 +26,34 @@ routing = ->
   assert.equal matchPage('/tasks').Page, Page
   assert.equal matchPage('/Tasks'), missing
   assert.equal matchPage('/tasks/first'), missing
+  # Function · duplicate
+  # In routing, duplicate evaluates matcher [home, home].
+  # Example    duplicate()
   duplicate = -> matcher [home, home]
+  # Function · invalid
+  # In routing, invalid evaluates route '/wrong', Page, {loader: 'list'}.
+  # Example    invalid()
   invalid = -> route '/wrong', Page, {loader: 'list'}
+  # Function · reserved
+  # In routing, reserved evaluates route '/_kofu/session', Page.
+  # Example    reserved()
   reserved = -> route '/_kofu/session', Page
   assert.throws duplicate, /Duplicate/
   assert.throws invalid, /loader/
   assert.throws reserved, /namespace/
 
+# Function · graphs
+# In entries, graphs evaluates withApp inspect.
+# Example    graphs()
 graphs = -> withApp inspect
 
+# Test · Exact routes share the same loader and reject ambiguous definitions
+# Register routing as the handler for “Exact routes share the same loader and reject ambiguous
+# definitions” so the runner waits for its result and reports failures under this case.
+# Example    mamba --strict tests/entries.mamba
 test 'Exact routes share the same loader and reject ambiguous definitions', routing
+# Test · Both Todo entry graphs build and browser assets contain only public code
+# Register graphs as the handler for “Both Todo entry graphs build and browser assets contain only
+# public code” so the runner waits for its result and reports failures under this case.
+# Example    mamba --strict tests/entries.mamba
 test 'Both Todo entry graphs build and browser assets contain only public code', graphs

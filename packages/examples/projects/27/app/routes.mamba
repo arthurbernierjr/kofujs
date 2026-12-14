@@ -1,3 +1,6 @@
+# Kofu · routes.mamba
+# Support the Course player project through its routes module.
+
 grab {route} from 'kofujs/router'
 grab {current} from '../api/study.server'
 grab {Home} from './Home'

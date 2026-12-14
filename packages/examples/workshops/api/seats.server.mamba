@@ -1,7 +1,16 @@
+# Kofu · seats.server.mamba
+# Support api with the seats.server module.
+# Entry points and helpers    workshop, schedule
+
 grab {serverFn, problem} from '@kofu/server'
 
 # A single studio session lives in this process. Only public counts and
 # the current viewer's reservation status are returned.
+# Function · workshop
+# A single studio session lives in this process. Only public counts and the current viewer's
+# reservation status are returned.
+# In the body    {id, title, time, capacity, guests: make Set()}
+# Example    workshop 'type', 'Letterpress', '10 AM', 1
 workshop = (id, title, time, capacity) ->
   {id, title, time, capacity, guests: make Set()}
 
@@ -11,7 +20,15 @@ sessions = [
   workshop 'book', 'Bookbinding', '4 PM', 2
 ]
 
+# Function · schedule
+# Build a session schedule showing availability and reservation status for the current viewer.
+# In the body    _.map sessions, describe
+# Example    schedule context.viewer
 schedule = (viewer) ->
+  # Function · describe
+  # Compute remaining capacity and whether the viewer already has a seat for this session.
+  # In the body    {id, title, time, seats, reserved}
+  # Example    describe session
   describe = (session) ->
     {id, title, time, guests, capacity} = session
     seats = capacity - guests.size
@@ -19,9 +36,19 @@ schedule = (viewer) ->
     {id, title, time, seats, reserved}
   _.map sessions, describe
 
+# Callback · serverFn
+# In seats server, the callback evaluates schedule context.viewer.
+# Example    schedule context.viewer
 listSessions = serverFn (input, context) -> schedule context.viewer
 
+# Callback · serverFn
+# Locate the requested session before checking whether the viewer can reserve a seat.
+# In the body    schedule viewer
+# Example    reserve = serverFn (input, context) -> …
 reserve = serverFn (input, context) ->
+  # Function · matches
+  # Evaluate session.id is input?.id as the selection condition used by schedule.
+  # Example    matches session
   matches = (session) -> session.id is input?.id
   session = sessions.find matches
   unless session and _.isBoolean(input?.reserve)

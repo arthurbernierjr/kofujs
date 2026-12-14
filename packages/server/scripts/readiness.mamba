@@ -1,20 +1,27 @@
+# Kofu · readiness.mamba
+# Run the readiness step of Kofu package verification.
+# Entry points and helpers    usesReact
+
 grab {course} from '../tests/course'
 grab {existsSync, readFileSync, readdirSync} from 'node:fs'
 grab path from 'node:path'
 grab assert from 'node:assert/strict'
 
 catalog = require '../../examples/projects/catalog.json'
+# Callback · catalog.map
+# In readiness, the callback evaluates row[0].
+# Example    row[0]
 ids = catalog.map (row) -> row[0]
-assert.equal ids.length, 20
-assert.equal (make Set ids).size, 20
+assert.equal ids.length, 99
+assert.equal (make Set ids).size, 99
 pending = []
 forEvery id in ids
-  assert.match id, /^[0-9]{2}$/
+  assert.match id, /^(?!00)[0-9]{2}$/
   base = path.resolve '../examples/projects', id
   complete = existsSync(path.join(base, 'app/Home.mamba')) and existsSync(path.join(base, 'acceptance.mamba'))
   unless complete
     pending.push id
-present "Project implementations #{20 - pending.length}/20"
+present "Project implementations #{99 - pending.length}/99"
 if pending.length
   present "Missing #{pending.join ', '}"
   process.exitCode = 1
@@ -22,8 +29,15 @@ if pending.length
 dir = process.env.KOFU_COURSE_DIR
 unless dir
   panic 'Set KOFU_COURSE_DIR to the course sessions directory.'
+# Callback · readdirSync(dir).filter
+# In readiness, the callback evaluates file.endsWith '.md'.
+# Example    file.endsWith '.md'
 lessons = readdirSync(dir).filter (file) -> file.endsWith '.md'
 assert.ok lessons.length >= 79
+# Function · usesReact
+# Use readFileSync to prepare the filesystem inputs for uses React in readiness.
+# First step    text = readFileSync path.join(dir, file), 'utf8'
+# Example    usesReact file
 usesReact = (file) ->
   text = readFileSync path.join(dir, file), 'utf8'
   /from ['"]react(?:-dom|-router-dom)?(?:\/[^'"]*)?['"]|require ['"]react|createRoot\(|use(State|Effect|Ref) /.test text

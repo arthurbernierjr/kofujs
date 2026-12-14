@@ -1,10 +1,31 @@
+# Kofu · acceptance.mamba
+# Support 4.12 with the acceptance module.
+# Entry points and helpers    check
+
 grab assert from 'node:assert/strict'
 
+# Function · check
+# Drive the application workflow and verify the browser output after each interaction.
+# First step    see = (text) -> page.getByText(text, {exact: yes}).waitFor()
+# Example    waitForIt check page
 check = (page, url, lab) ->
+  # Function · see
+  # Wait for the expected text to appear after the action, allowing time for asynchronous rendering.
+  # Example    see 'Registered. Log in.'
   see = (text) -> page.getByText(text, {exact: yes}).waitFor()
+  # Function · click
+  # Activate the control by its accessible role and name so the test also checks how users find it.
+  # Example    click 'Register'
   click = (name) -> page.getByRole('button', {name, exact: yes}).click()
+  # Function · fill
+  # Locate a form control through its visible label so the workflow depends on correctly associated fields.
+  # Example    fill 'Email', email
   fill = (title, text) -> page.getByLabel(title, {exact: yes}).fill text
   waitForIt page.goto url
+  # Function · register
+  # Fill the registration form for the supplied test address using the fixture's credentials.
+  # In the body    waitForIt see 'Quest slate'
+  # Example    register 'sera@example.org'
   register = (email) ->
     waitForIt fill 'Email', email
     waitForIt fill 'Password', lab.env.KOFU_SESSION_KEY.slice(0, 18)
@@ -25,8 +46,15 @@ check = (page, url, lab) ->
   waitForIt page.reload()
   waitForIt see 'Reopen'
   waitForIt see 'Mend gate'
+  # Function · token
+  # In check, token evaluates sessionStorage.getItem 'slateToken'.
+  # Example    token()
   token = -> sessionStorage.getItem 'slateToken'
   original = waitForIt page.evaluate token
+  # Function · list
+  # Exercise the request path for list and expose its result to check.
+  # In the body    result.json()
+  # Example    list original
   list = (value) ->
     headers = {Authorization: "Bearer #{value}"}
     result = waitForIt fetch lab.env.KOFU_ORIGIN + '/api/todos', {headers}
@@ -46,7 +74,14 @@ check = (page, url, lab) ->
   assert.equal (waitForIt fetch address, {method: 'DELETE', headers}).status, 404
   jwt = require require('node:path').resolve(process.env.KOFU_CAFE_DIR, 'node_modules/jsonwebtoken')
   expired = jwt.sign {sub: tasks[0].owner}, lab.env.KOFU_SESSION_KEY, {expiresIn: -1}
+  # Function · restore
+  # Restore a test token in the browser session before rechecking the signed-in view.
+  # In the body    waitForIt page.reload()
+  # Example    restore expired
   restore = (value) ->
+    # Function · write
+    # In restore, write evaluates sessionStorage.setItem 'slateToken', item.
+    # Example    write item
     write = (item) -> sessionStorage.setItem 'slateToken', item
     waitForIt page.evaluate write, value
     waitForIt page.reload()

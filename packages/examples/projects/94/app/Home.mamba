@@ -1,0 +1,38 @@
+# Kofu · Home.mamba
+# Render the Vault display simulator project. The route provides props to Home and Kofu binds the same
+# view in the browser.
+
+grab {Lab} from './Lab'
+
+# Blueprint · Home
+# Render the Vault display simulator project. The route provides props to Home and Kofu binds the same
+# view in the browser.
+# Methods    initial, summary, change
+# Example    make Home
+blueprint Home inheritsFrom Lab
+  number: '94'
+  title: 'Vault display simulator'
+  controls: ['Reveal fixture', 'Lock']
+  storage: 'memory'
+  # Method · Home.initial
+  # Create fresh state for this instance so a later mount starts with its own initial values.
+  # Example    @initial()
+  initial: -> {visible: no}
+  # Method · Home.summary
+  # Check s.visible then "Sample label" otherwise "Locked" before continuing in Home.
+  # Condition    if s.visible then "Sample label" otherwise "Locked"
+  # Example    @summary s
+  summary: (s) -> if s.visible then "Sample label" otherwise "Locked"
+
+  # Method · Home.change
+  # Control whether the example record is visible during the exercise.
+  # Example    @change s, action
+  change: (s, action :: String) ->
+    consider action
+      when 'Reveal fixture'
+        s.visible = yes
+      when 'Lock'
+        s.visible = no
+    s
+
+share {Home}

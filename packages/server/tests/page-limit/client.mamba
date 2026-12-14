@@ -1,1 +1,4 @@
+# Kofu · client.mamba
+# Kofu server tests for client.
+
 # The load test needs only a server entry. No browser code is required.

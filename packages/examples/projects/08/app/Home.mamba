@@ -1,0 +1,43 @@
+# Kofu · Home.mamba
+# Render the Workout streak project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+
+grab {Lab} from './Lab'
+
+# Blueprint · Home
+# Render the Workout streak project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+# Methods    initial, summary, change
+# Example    make Home
+blueprint Home inheritsFrom Lab
+  number: '08'
+  title: 'Workout streak'
+  controls: ['Log workout', 'Next day', 'Skip a day']
+  storage: 'memory'
+  # Method · Home.initial
+  # Create fresh state for this instance so a later mount starts with its own initial values.
+  # Example    @initial()
+  initial: -> {day: 1, last: 0, streak: 0}
+  # Method · Home.summary
+  # In Home, Home.summary evaluates "Day " + s.day + " · streak " + s.streak.
+  # Example    @summary s
+  summary: (s) -> "Day " + s.day + " · streak " + s.streak
+
+  # Method · Home.change
+  # Check s.last isnt s.day then s.streak = if s.day is s.last + 1 then s.streak + 1 otherwise 1 before
+  # continuing in Home.
+  # Condition    if s.last isnt s.day then s.streak = if s.day is s.last + 1 then s.streak + 1 otherwise
+  # 1
+  # Example    @change s, action
+  change: (s, action :: String) ->
+    consider action
+      when 'Log workout'
+        if s.last isnt s.day then s.streak = if s.day is s.last + 1 then s.streak + 1 otherwise 1
+        s.last = s.day
+      when 'Next day'
+        s.day++
+      when 'Skip a day'
+        s.day += 2
+    s
+
+share {Home}

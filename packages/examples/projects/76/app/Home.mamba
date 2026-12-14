@@ -1,0 +1,40 @@
+# Kofu · Home.mamba
+# Render the Stream recovery project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+
+grab {Lab} from './Lab'
+
+# Blueprint · Home
+# Render the Stream recovery project. The route provides props to Home and Kofu binds the same view in
+# the browser.
+# Methods    initial, summary, change
+# Example    make Home
+blueprint Home inheritsFrom Lab
+  number: '76'
+  title: 'Stream recovery'
+  controls: ['Seek', 'Buffer', 'Resume']
+  storage: 'memory'
+  # Method · Home.initial
+  # Create fresh state for this instance so a later mount starts with its own initial values.
+  # Example    @initial()
+  initial: -> {seconds: 0, playing: no}
+  # Method · Home.summary
+  # In Home, Home.summary evaluates s.seconds + " sec · streams " + Number(s.playing).
+  # Example    @summary s
+  summary: (s) -> s.seconds + " sec · streams " + Number(s.playing)
+
+  # Method · Home.change
+  # Jump ahead in the current playback timeline and update its playing state.
+  # Example    @change s, action
+  change: (s, action :: String) ->
+    consider action
+      when 'Seek'
+        s.seconds += 45
+        s.playing = yes
+      when 'Buffer'
+        s.playing = no
+      when 'Resume'
+        s.playing = yes
+    s
+
+share {Home}

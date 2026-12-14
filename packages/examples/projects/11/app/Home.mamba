@@ -1,14 +1,35 @@
-grab {main, section, div, h1, input, button, span, label, textarea, img} from 'kofujs/view'
-grab {Studio, download} from './studio'
+# Kofu · Home.mamba
+# Render the Image caption editor project. The route provides props to Home and Kofu binds the same
+# view in the browser.
 
+grab {main, section, div, h1, input, button, span, label, textarea, img} from 'kofujs/view'
+grab {Studio} from './studio'
+
+# Blueprint · Home
+# Render the Image caption editor project. The route provides props to Home and Kofu binds the same
+# view in the browser.
+# Methods    state, komponentDidMount, draw, change, choose, komponentWillUnmount
+# Example    make Home
 blueprint Home inheritsFrom Studio
+  # Method · Home.state
+  # In Home, Home.state evaluates {text: 'A quiet morning\nabove the clouds', picture: '', tone:
+  # '#fff2c7'}.
+  # Example    @state()
   state: -> {text: 'A quiet morning\nabove the clouds', picture: '', tone: '#fff2c7'}
+  # Method · Home.komponentDidMount
+  # Start @komponentDidMount() after the page has mounted so its browser dependencies are available.
+  # In the body    @draw()
+  # Example    @komponentDidMount()
   komponentDidMount: ->
     @canvas = document.createElement 'canvas'
     @canvas.width = 900
     @canvas.height = 900
     @draw()
 
+  # Method · Home.draw
+  # Paint the scene on the canvas starting with a vertical sky gradient.
+  # In the body    @setState picture: @canvas.toDataURL 'image/png'
+  # Example    @draw()
   draw: =>
     ctx = @canvas.getContext '2d'
     sky = ctx.createLinearGradient 0, 0, 0, 900
@@ -33,11 +54,18 @@ blueprint Home inheritsFrom Studio
     ctx.textBaseline = 'middle'
     height = Math.min 84, 770 / lines.length
     ctx.font = "bold #{Math.floor(height * 0.72)}px sans-serif"
+    # Function · paint
+    # In Home.draw, paint evaluates ctx.fillText line, 54, 835 - (lines.length - 1 - i) * height, 792.
+    # Example    paint line, i
     paint = (line, i) -> ctx.fillText line, 54, 835 - (lines.length - 1 - i) * height, 792
     _.each lines, paint
     ctx.shadowBlur = 0
     @setState picture: @canvas.toDataURL 'image/png'
 
+  # Method · Home.change
+  # Check the number of input lines before updating the displayed text.
+  # In the body    @draw()
+  # Example    @change event
   change: (event) =>
     text = event.target.value
     if text.split('\n').length > 10
@@ -45,6 +73,10 @@ blueprint Home inheritsFrom Studio
     @setState {text, notice: ''}
     @draw()
 
+  # Method · Home.choose
+  # Ignore an empty file selection and handle errors while loading the chosen image.
+  # In the body    @setState notice: 'Choose a readable image.'
+  # Example    @choose event
   choose: (event) =>
     file = event.target.files[0]
     unless file
@@ -57,17 +89,61 @@ blueprint Home inheritsFrom Studio
     onFail error
       @setState notice: 'Choose a readable image.'
 
+  # Method · Home.komponentWillUnmount
+  # Clean up Home's resources before its DOM nodes are removed so no late event reaches a disposed
+  # component.
+  # Example    @komponentWillUnmount()
   komponentWillUnmount: -> @photo?.close()
-  save: => @canvas.toBlob (blob) -> download 'caption.png', blob
+  # Download the PNG already displayed, in the original click event.
+  # Method · Home.save
+  # Download the PNG already displayed, in the original click event.
+  # In the body    link.click()
+  # Example    @save()
+  save: =>
+    unless @state.picture
+      return
+    link = document.createElement 'a'
+    link.download = 'caption.png'
+    link.href = @state.picture
+    link.click()
+  # Method · Home.present
+  # Describe the Home view for Kofu. Rendering collects its child nodes and reactive reads.
+  # In the body    img {alt: 'Caption preview', src: @state.picture or missing}
+  # Example    @present()
   present: ->
+    # Callback · main
+    # Build the view around “Caption editor” inside Home.present and keep its nested content in render
+    # order.
+    # In the body    img {alt: 'Caption preview', src: @state.picture or missing}
+    # Example    main => …
     main =>
       @brand "Caption editor", "11"
       h1 'Picture this'
+      # Callback · div
+      # Build the view around “Background” inside Home.present and keep its nested content in render
+      # order.
+      # In the body    img {alt: 'Caption preview', src: @state.picture or missing}
+      # Example    div '.split', => …
       div '.split', =>
+        # Callback · section
+        # Build the view around “Background” inside Home.present and keep its nested content in render
+        # order.
+        # In the body    @notice()
+        # Example    section => …
         section =>
+          # Callback · label
+          # Build the view around “Background” inside Home.present and keep its nested content in
+          # render order.
+          # In the body    input {type: 'file', accept: 'image/png,image/jpeg', onchange: @choose}
+          # Example    label => …
           label =>
             span 'Background'
             input {type: 'file', accept: 'image/png,image/jpeg', onchange: @choose}
+          # Callback · label
+          # Build the view around “Caption” inside Home.present and keep its nested content in render
+          # order.
+          # In the body    textarea {value: @state.text, rows: 6, oninput: @change}
+          # Example    label => …
           label =>
             span 'Caption'
             textarea {value: @state.text, rows: 6, oninput: @change}

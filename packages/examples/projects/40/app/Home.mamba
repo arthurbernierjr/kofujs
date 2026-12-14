@@ -1,0 +1,39 @@
+# Kofu · Home.mamba
+# Render the Grocery substitutions project. The route provides props to Home and Kofu binds the same
+# view in the browser.
+
+grab {Lab} from './Lab'
+
+# Blueprint · Home
+# Render the Grocery substitutions project. The route provides props to Home and Kofu binds the same
+# view in the browser.
+# Methods    initial, summary, change
+# Example    make Home
+blueprint Home inheritsFrom Lab
+  number: '40'
+  title: 'Grocery substitutions'
+  controls: ['Suggest pears', 'Decline', 'Accept']
+  storage: 'memory'
+  # Method · Home.initial
+  # Create fresh state for this instance so a later mount starts with its own initial values.
+  # Example    @initial()
+  initial: -> {price: 400, proposal: 0}
+  # Method · Home.summary
+  # In Home, Home.summary evaluates "Basket · " + s.price + " cents".
+  # Example    @summary s
+  summary: (s) -> "Basket · " + s.price + " cents"
+
+  # Method · Home.change
+  # Record the proposed amount separately from the accepted value.
+  # Example    @change s, action
+  change: (s, action :: String) ->
+    consider action
+      when 'Suggest pears'
+        s.proposal = 325
+      when 'Decline'
+        s.proposal = 0
+      when 'Accept'
+        if s.proposal then s.price = s.proposal
+    s
+
+share {Home}

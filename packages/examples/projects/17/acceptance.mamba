@@ -1,0 +1,17 @@
+# Kofu · acceptance.mamba
+# Exercise Menu availability in a real browser. The project runner passes an open page to check and
+# awaits its assertions.
+# Entry points and helpers    check
+
+grab {exercise, finish} from '../check-lab'
+
+# Function · check
+# Drive the Menu availability workflow and verify the browser output after each interaction.
+# In the body    waitForIt finish page
+# Example    waitForIt check page
+check = (page) ->
+  waitForIt exercise page, 'Toggle soup', 'Soup sold out · edits 1'
+  waitForIt exercise page, 'Toggle soup', 'Soup available · edits 2'
+  waitForIt finish page
+
+share {check}

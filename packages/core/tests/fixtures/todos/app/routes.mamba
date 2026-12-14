@@ -1,11 +1,26 @@
+# Kofu · routes.mamba
+# Kofu core tests for routes.
+# Entry points and helpers    filterName, load
+
 grab {route} from '@kofu/router'
 grab {Komponent, Outlet} from '@kofu/core'
 grab {listTodos} from '../api/todos.server'
 grab {TodoPage} from './pages/TodoPage'
 
+# Blueprint · TaskLayout
+# Define TaskLayout for the surrounding test fixture.
+# Methods    present
+# Example    make TaskLayout
 blueprint TaskLayout inheritsFrom Komponent
+  # Method · TaskLayout.present
+  # Describe the TaskLayout view for Kofu. Rendering collects its child nodes and reactive reads.
+  # In the body    Outlet @props
+  # Example    @present()
   present: -> Outlet @props
 
+# Function · filterName
+# Translate the URL filter slug to the label used by the Todo view.
+# Example    filterName slug
 filterName = (slug) ->
   consider slug
     when 'active' then 'Active'
@@ -13,6 +28,11 @@ filterName = (slug) ->
 
 # Keep one live collection across filters. Direct visits still use the
 # authenticated server loader and transfer exactly one list of public rows.
+# Function · load
+# Keep one live collection across filters. Direct visits still use the authenticated server loader and
+# transfer exactly one list of public rows.
+# Condition    if tasks then tasks.toJSON() otherwise listTodos nothing, context
+# Example    load input, context, scope
 load = (input, context, scope) ->
   tasks = scope.store.get().tasks
   if tasks then tasks.toJSON() otherwise listTodos nothing, context

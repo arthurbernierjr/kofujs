@@ -1,0 +1,41 @@
+# Kofu · Home.mamba
+# Render the Private visit simulator project. The route provides props to Home and Kofu binds the same
+# view in the browser.
+
+grab {Lab} from './Lab'
+
+# Blueprint · Home
+# Render the Private visit simulator project. The route provides props to Home and Kofu binds the same
+# view in the browser.
+# Methods    initial, summary, change
+# Example    make Home
+blueprint Home inheritsFrom Lab
+  number: '85'
+  title: 'Private visit simulator'
+  controls: ['Join as Bo', 'Join as Ari', 'End visit']
+  storage: 'memory'
+  # Method · Home.initial
+  # Create fresh state for this instance so a later mount starts with its own initial values.
+  # Example    @initial()
+  initial: -> {invited: ["Ari"], participant: ""}
+  # Method · Home.summary
+  # In Home, Home.summary evaluates s.participant or "Closed".
+  # Example    @summary s
+  summary: (s) -> s.participant or "Closed"
+
+  # Method · Home.change
+  # Handle Join as Bo, Join as Ari, End visit against the current invited, participant state before the
+  # page renders its next summary.
+  # Condition    if s.invited.includes("Bo") then s.participant = "Bo"
+  # Example    @change s, action
+  change: (s, action :: String) ->
+    consider action
+      when 'Join as Bo'
+        if s.invited.includes("Bo") then s.participant = "Bo"
+      when 'Join as Ari'
+        if s.invited.includes("Ari") then s.participant = "Ari"
+      when 'End visit'
+        s.participant = ""
+    s
+
+share {Home}

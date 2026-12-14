@@ -1,13 +1,33 @@
+# Kofu · Home.mamba
+# Render the Weather project. The route provides props to Home and Kofu binds the same view in the
+# browser.
+
 grab {main, section, p, h1, h2, strong} from 'kofujs/view'
 grab {Studio} from './studio'
 grab {forecast} from '../api/weather.server'
 
+# Blueprint · Home
+# Render the Weather project. The route provides props to Home and Kofu binds the same view in the
+# browser.
+# Methods    state, lookup, present
+# Example    make Home
 blueprint Home inheritsFrom Studio
+  # Method · Home.state
+  # In Home, Home.state evaluates {city: '', status: 'Choose a station', report: nothing}.
+  # Example    @state()
   state: -> {city: '', status: 'Choose a station', report: nothing}
+  # Method · Home.lookup
+  # Apply the Home lookup transition through the component's state API so the next presentation sees
+  # the updated values.
+  # In the body    @setState status: 'Forecast unavailable'
+  # Example    @lookup city
   lookup: (city) =>
     @setState {city, status: 'Loading forecast', report: nothing}
     ticket = make Object()
     @active = ticket
+    # Function · load
+    # In Home.lookup, load evaluates forecast city.
+    # Example    load()
     load = -> forecast city
     attempt
       report = waitForIt @props.queries.fetch ['weather', city], load, {staleTime: 30000}
@@ -16,12 +36,25 @@ blueprint Home inheritsFrom Studio
     onFail error
       if ticket is @active
         @setState status: 'Forecast unavailable'
+  # Method · Home.present
+  # Describe the Home view for Kofu. Rendering collects its child nodes and reactive reads.
+  # In the body    strong "#{@state.report.temp}°C"
+  # Example    @present()
   present: ->
+    # Callback · main
+    # Build the view around “Weather” inside Home.present and keep its nested content in render order.
+    # In the body    strong "#{@state.report.temp}°C"
+    # Example    main => …
     main =>
       @brand "Weather", "09"
       h1 'Weather desk'
       p 'Simulated observations · Celsius'
       @choices ['Seabrook', 'Fairhaven', 'Hillcrest'], @state.city, @lookup
+      # Callback · section
+      # Group the h2, p, strong view calls under Home.present so Kofu attaches their output to the same
+      # parent.
+      # In the body    strong "#{@state.report.temp}°C"
+      # Example    section => …
       section =>
         h2 @state.city
         p {role: 'status'}, @state.status
