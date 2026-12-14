@@ -28,10 +28,12 @@ slotFor = (item, index :: Int) :: String ->
 keyedPrefix = (previous, items, nodes) ->
   gap = previous.size - items.length
   return no if gap > 1
+  cursor = 0
   forEvery record from previous.values()
-    item = items[nodes.length]
+    item = items[cursor]
     if item?.kind and record.key exists and record.key is item.key
-      nodes.push record
+      nodes[cursor] = record
+      cursor += 1
     otherwise if gap is 1 and not removed
       removed = record.slot
     otherwise
@@ -148,13 +150,9 @@ blueprint Tree
       return @component item, before, slot
     tag = item.tag
     if before and before.tag is tag
-      # Component roots acquire a new key prefix below component(). Only
-      # sibling slots can pass the last committed node straight to the patcher.
-      if item.key exists and slot isnt 'root' and unchanged(item, before.node)
-        return before
       previous = before.children
-    nodes = []
     items = item.children
+    nodes = make Array items.length
     reuse = previous and keyedPrefix previous, items, nodes
     children = nothing
     occurrences = nothing
@@ -191,7 +189,13 @@ blueprint Tree
           overlap = yes if oldChild
         if (children and children.has key) or (reuse and oldChild)
           panic make Error "Duplicate sibling key #{key}"
-      record = @build child, oldChild, key
+      # Compare keyed elements here, after duplicate detection. An unchanged
+      # sibling needs no recursive builder frame. Component roots still
+      # rebuild through component() to track reads and changes in local state.
+      if oldChild?.tag and child.kind is 'element' and child.key exists and unchanged(child, oldChild.node)
+        record = oldChild
+      otherwise
+        record = @build child, oldChild, key
       # A lone unkeyed leaf has no component identity or nested state.
       # The patcher already retains its DOM by tag and position.
       unless (reuse and record is oldChild) or (items.length is 1 and record.tag and not child.key exists and not record.children)

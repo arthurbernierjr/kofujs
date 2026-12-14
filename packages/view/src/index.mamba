@@ -70,7 +70,14 @@ capture = (body) ->
 # Example    append children, value
 append = (items, value) ->
   if Array.isArray value
-    append items, child forEvery child from value
+    # A mapped list often consists entirely of element descriptions. Avoid
+    # recursing once per row, but copy each reference into our own array so
+    # a later mutation of the caller's list cannot change the previous view.
+    forEvery child from value
+      if not collector and typeof child is 'object' and child and not Array.isArray(child)
+        items.push child
+      otherwise
+        append items, child
   otherwise if typeof value is 'function'
     items.push capture(value)...
   otherwise if value exists and typeof value isnt 'boolean'
