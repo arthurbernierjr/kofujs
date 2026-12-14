@@ -65,7 +65,8 @@ unchanged = (item, node) ->
   count = 0
   # Iterate own fields directly. A nested label with no attributes can
   # now be checked without constructing a throwaway list of keys.
-  forEvery own name, value of attrs when name isnt 'key'
+  forEvery name of attrs when name isnt 'key' and Object.hasOwn(attrs, name)
+    value = attrs[name]
     unless typeof value is 'string' or typeof value is 'number'
       return no
     field = name
@@ -109,14 +110,14 @@ syncControls = (before, node) ->
 # Example    releaseHandlers rows, handlers also visits each row's controls.
 releaseHandlers = (children, handlers) ->
   forEvery child from children when child.sel
-    handlers.delete child.elm if child.data.handlers
+    handlers.delete child.elm
     releaseHandlers child.children, handlers if child.children and child.children.length
   return
 
 # One native listener per event type per root, including after repeated patches.
 # Blueprint · Dom
 # Commit virtual nodes to the DOM while preserving focus, form values and browser event handlers.
-# Methods    bindNode, unbindNode, listen, commit, destroy
+# Methods    bindNode, handleEvent, commit, destroy
 # Example    make Dom host
 blueprint Dom
   # Method · Dom.constructor
@@ -126,7 +127,11 @@ blueprint Dom
     @events = make Map()
     @handlers = make WeakMap()
     bind = @bindNode.bind @
-    bindings = {create: bind, update: bind, destroy: @unbindNode.bind(@)}
+    # Function · release
+    # Drop a detached node's delegated handlers during normal patching.
+    # Example    release button removes its callback without touching siblings.
+    release = (node) => @handlers.delete node.elm
+    bindings = {create: bind, update: bind, destroy: release}
     @patch = init [attributesModule, bindings]
 
   # Method · Dom.bindNode
@@ -136,7 +141,7 @@ blueprint Dom
     # Root already ran component teardown. Clear owned children together
     # and drain the patcher's removal queue so it cannot remove them twice.
     # A host with extra DOM children needs normal per-node reconciliation.
-    if not node.children.length and before.children and before.children.length and node.elm.childNodes.length is before.children.length
+    if (node.data.replace or not node.children.length) and before.children?.length and node.elm.childNodes.length is before.children.length
       releaseHandlers before.children, @handlers if @events.size
       node.elm.replaceChildren()
       before.children.length = 0
@@ -144,37 +149,27 @@ blueprint Dom
     handlers = node.data.handlers
     if handlers
       @handlers.set node.elm, handlers
-      @listen name forEvery name from Object.keys(handlers) when not @events.has(name)
+      forEvery name from Object.keys(handlers) when not @events.has name
+        capture = name in ['focus', 'blur', 'scroll', 'mouseenter']
+        @events.set name, capture
+        @host.addEventListener name, @, capture
     otherwise if before.data.handlers
       @handlers.delete node.elm
     return
 
-  # Method · Dom.unbindNode
-  # Release listeners attached to a node before the node leaves the active tree.
-  # Example    @unbindNode node
-  unbindNode: (node) ->
-    @handlers.delete node.elm
-
-  # Method · Dom.listen
-  # Attach an event handler and track its cleanup so repeated renders do not accumulate duplicate listeners.
-  # Example    @listen name
-  listen: (name :: String) ->
-    # Function · dispatch
-    # Walk from the event target toward the host to locate the delegated handler for this event.
-    # Example    dispatch event
-    dispatch = (event) =>
-      target = event.target
-      while target and target isnt @host
-        handlers = @handlers.get target
-        if handlers and handlers[name]
-          handlers[name].call target, event
-        if event.cancelBubble or not event.bubbles
-          bail
-        target = target.parentNode
-      return
-    capture = name in ['focus', 'blur', 'scroll', 'mouseenter']
-    @events.set name, {dispatch, capture}
-    @host.addEventListener name, dispatch, capture
+  # Method · Dom.handleEvent
+  # One bound listener handles every delegated event type for this root.
+  # Example    a click bubbles from an icon to its enclosing button.
+  handleEvent: (event) ->
+    target = event.target
+    while target and target isnt @host
+      handlers = @handlers.get target
+      if handlers and handlers[event.type]
+        handlers[event.type].call target, event
+      if event.cancelBubble or not event.bubbles
+        bail
+      target = target.parentNode
+    return
 
   # Method · Dom.commit
   # Patch the mounted node and synchronize form controls with the new presentation.
@@ -198,8 +193,8 @@ blueprint Dom
   # Remove DOM listeners and release the mounted tree during teardown.
   # Example    @destroy()
   destroy: ->
-    forEvery [name, binding] from @events
-      @host.removeEventListener name, binding.dispatch, binding.capture
+    forEvery pair from @events
+      @host.removeEventListener pair[0], @, pair[1]
     @events.clear()
     @host.replaceChildren()
 

@@ -6,7 +6,7 @@ grab {Events} from './Events'
 
 # A renderer owns presentation. Keep its callback out of application state.
 renderers = make WeakMap()
-initializing = make WeakSet()
+# A null renderer marks construction, including reentrant genesis calls.
 
 # Function · checkState
 # Reject null, arrays and primitive state before an invalid update can reach the renderer.
@@ -64,9 +64,9 @@ blueprint Komponent inheritsFrom Events
 # listeners on failure.
 # Example    initializeKomponent instance, invalidate
 initializeKomponent = (instance, invalidate) ->
-  if renderers.has(instance) or initializing.has(instance)
+  if renderers.has instance
     return instance
-  initializing.add instance
+  renderers.set instance, nothing
   attempt
     initial = if typeof instance.state is 'function' then instance.state() otherwise instance.state
     instance.state = checkState (initial orElse {})
@@ -74,10 +74,9 @@ initializeKomponent = (instance, invalidate) ->
       instance.komponentGenesis()
     renderers.set instance, invalidate
   onFail error
+    renderers.delete instance
     instance.stopListening()
     panic error
-  regardless
-    initializing.delete instance
   instance
 
 # Function · createKomponent
