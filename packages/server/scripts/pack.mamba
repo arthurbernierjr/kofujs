@@ -63,6 +63,9 @@ pack = (dir) ->
     pin = (id) ->
       if id.startsWith '@kofu/'
         manifest.dependencies[id] = version
+      otherwise if id is 'mambascript'
+        # Both distributions must resolve the same compiler as the test app.
+        manifest.dependencies[id] = "#{pkg.dependencies[id]} || #{version}"
     pin id forEvery id in Object.keys(manifest.dependencies)
     if pkg.exports
       manifest.exports = pkg.exports

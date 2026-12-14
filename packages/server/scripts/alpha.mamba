@@ -58,9 +58,12 @@ pack = (name) ->
       unless pkg.version is version
         panic 'Release versions do not match.'
       # Function · add
-      # In addModule, add evaluates manifest.dependencies[id] = pkg.dependencies[id].
-      # Example    add id
-      add = (id) -> manifest.dependencies[id] = pkg.dependencies[id]
+      # A local compiler candidate can satisfy both the app and Kofu.
+      # Keep the published compiler usable before the candidate ships.
+      # Example    add 'mambascript' accepts the stable pin or this build.
+      add = (id) ->
+        spec = pkg.dependencies[id]
+        manifest.dependencies[id] = if id is 'mambascript' then "#{spec} || #{version}" otherwise spec
       add id forEvery id in Object.keys(pkg.dependencies or {}) when not id.startsWith '@kofu/'
       # Function · compile
       # Compile the package source file to JavaScript for the unified distribution.
