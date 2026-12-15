@@ -12,11 +12,19 @@
     [
       [
         "Before you start",
-        "Open a terminal in a folder where you keep projects. The next command downloads the starter from npm. When npm asks to install it, check that the package name is @codecomeup/create-kofu-app."
+        "You’ll need a text editor, a browser and Node.js 22.15 or newer. Open a terminal in the folder where you keep projects. Run these two checks one line at a time. The first prints the Node version, such as v24.13.0. The second prints the version of npm, the tool that installs packages. If a command is missing, install Node.js with npm and open a new terminal.",
+        "node --version\nnpm --version",
+        "Terminal",
+        null,
+        null,
+        {
+          "anchor": "setup",
+          "topic": "Set up a project"
+        }
       ],
       [
         "Create the project",
-        "Install Node.js 22.15 or newer and open a terminal, a window where you type commands. New to the terminal? Code Come Up lesson 1.1 lets you practice. Run these lines one at a time. The first creates a new folder called hello. If hello already exists, use a new folder name in the first two commands. The second enters that folder and the third installs the libraries the app needs.",
+        "Run these lines one at a time. The first asks npm to run @codecomeup/create-kofu-app. Check that name if npm asks for confirmation. The generator creates a folder called hello. If it already exists, use a new name on both of the first two lines. The second command moves into that folder and the third installs the packages listed in package.json.",
         "npx @codecomeup/create-kofu-app@2.0.4 hello --template fullstack\ncd hello\nnpm install",
         "Terminal"
       ],
@@ -32,17 +40,53 @@
       ],
       [
         "How did the first greeting get there?",
-        "main.mamba starts the server. When your browser asks for /, app/routes.mamba chooses Home and calls greet to load the first message. That makes greet the route’s loader. The server sends a page with the heading already in place. Then client.mamba connects the button to the code in app/Home.mamba."
+        "main.mamba starts the server. When your browser asks for /, app/routes.mamba chooses Home and calls greet to load the first message. That makes greet the route’s loader. The server sends a page with the heading already in place. Then client.mamba connects the button to the code in app/Home.mamba.",
+        null,
+        null,
+        null,
+        null,
+        {
+          "anchor": "greeting",
+          "topic": "Trace the greeting"
+        }
       ],
       [
         "Change just the reply",
         "Open api/greeting.server.mamba. The word grab brings in serverFn. The word share lets other files use greet. Each click sends the input 'again', so the first branch runs. On the initial visit the input is different, so otherwise runs. Replace only 'Hello again.' with 'Good to see you.' Predict both headings, save, wait for the rebuild and refresh. Click once to check.",
         "grab {serverFn} from '@codecomeup/kofu/server'\n\ngreet = serverFn (input) ->\n  if input is 'again' then 'Hello again.' otherwise 'Hello from Kofu.'\n\nshare {greet}",
-        "api/greeting.server.mamba"
+        "api/greeting.server.mamba",
+        null,
+        null,
+        {
+          "anchor": "change-reply",
+          "topic": "Change the reply"
+        }
       ],
       [
         "Find the caller",
-        "In app/Home.mamba, find the ask method. Find message = waitForIt greet 'again'. That line sends the request and waits for the reply. The next line stores the message, which changes the heading. The button label lives farther down in the same file. Changing the label alone leaves the reply unchanged."
+        "In app/Home.mamba, read this version of the starter without its comments. Begin at the bottom. The button receives @ask, a function it can call later. The heading reads @state.message. Find the two places that give message a value. Which one runs before the first click?",
+        "grab {Komponent} from '@codecomeup/kofu/core'\ngrab {main, span, h1, p, button} from '@codecomeup/kofu/view'\ngrab {greet} from '../api/greeting.server'\n\nblueprint Home inheritsFrom Komponent\n  state: -> {message: @props.data, busy: no}\n\n  ask: =>\n    @setState busy: yes\n    attempt\n      message = waitForIt greet 'again'\n      @setState {message}\n    onFail error\n      @setState message: 'Try again.'\n    regardless\n      @setState busy: no\n\n  present: ->\n    main =>\n      span 'KOFU'\n      h1 {'aria-live': 'polite'}, @state.message\n      p 'Edit the greeting in api/greeting.server.mamba.'\n      button {onclick: @ask, disabled: @state.busy}, 'Say hello'\n\nshare {Home}",
+        "app/Home.mamba"
+      ],
+      [
+        "Read the page in time order",
+        "When Home starts, @props.data holds the greeting the route loaded. The state method copies it into message. On a click, ask makes the button busy and waits for greet to reply. The shorthand {message} means {message: message}. It replaces that one field in state. If the request fails, onFail supplies a fallback. Either way, regardless enables the button again."
+      ],
+      [
+        "Test one change at a time",
+        "Change only the button text from Say hello to Welcome. Save, refresh and click. The heading should still change to “Good to see you.” The label describes the control to the reader. The string passed to greet chooses the reply. If the first heading changed instead, check which side of otherwise you edited."
+      ],
+      [
+        "Find a missing step",
+        "If npm cannot find package.json, look for the hello folder and open a terminal there. If Kofu asks for a valid PORT, check the spelling of .env beside package.json and restart npm run dev. If you still see the old wording after an edit, look at the first error in your terminal. Fix that line, wait for a successful rebuild and refresh the browser.",
+        null,
+        null,
+        null,
+        null,
+        {
+          "anchor": "troubleshooting",
+          "topic": "Troubleshoot setup"
+        }
       ],
       [
         "Where to go next",
@@ -81,7 +125,12 @@
         "Open Examples in the navigation and choose Counter. Think of + as Add a book. Click it once, then click −. Watch the number go from 0 to 1 and back to 0. The buttons and the number together form a component, a reusable part of the page.",
         null,
         null,
-        "/examples/"
+        "/examples/",
+        null,
+        {
+          "anchor": "click",
+          "topic": "Follow a click"
+        }
       ],
       [
         "What changed?",
@@ -97,7 +146,15 @@
       ],
       [
         "Compare how the number changes",
-        "The diagram highlights one technique for each row. Frameworks can combine several of them. To build your own counter now, choose Components in the navigation."
+        "The diagram highlights one technique for each row. Frameworks can combine several of them. To build your own counter now, choose Components in the navigation.",
+        null,
+        null,
+        null,
+        null,
+        {
+          "anchor": "updates",
+          "topic": "Compare screen updates"
+        }
       ],
       [
         "React · render and commit",
@@ -136,7 +193,15 @@
       ],
       [
         "Compare how the page arrives",
-        "A component describes what the visitor sees. An application framework also helps decide where to load the bag, which HTML arrives first and which code the browser needs."
+        "A component describes what the visitor sees. An application framework also helps decide where to load the bag, which HTML arrives first and which code the browser needs.",
+        null,
+        null,
+        null,
+        null,
+        {
+          "anchor": "delivery",
+          "topic": "Compare page loads"
+        }
       ],
       [
         "Next.js · server and client components",
@@ -190,20 +255,39 @@
     [
       [
         "Try the live counter in Examples",
-        "Try Counter on the Examples page. Click + twice, then − once. You should see 1. To build your own pair, open the hello project from Getting started. Create app/Counter.mamba and paste the code below. A blueprint describes how to build one instance. Kofu calls state once for each new instance to give it a starting count.",
+        "In Examples, click + twice and − once. You should see 1. Now open the hello project from Getting started and save the code below as app/Counter.mamba. A component is one part of a page, with its own inputs and behavior. A blueprint describes how to make one. By inheriting from Komponent, Counter gets a method called setState that tells Kofu when something changes.",
         "@Counter",
         "app/Counter.mamba",
-        "/examples/"
+        "/examples/",
+        null,
+        {
+          "anchor": "counter",
+          "topic": "Build a counter"
+        }
+      ],
+      [
+        "Read the view like a tree",
+        "Find present. Kofu calls this method to ask what to display. The div call creates one container. The indented button, span and button become its children, in that order. The string '.counter' gives the container a CSS class. The buttons have fixed labels. The span reads the number from this instance each time Kofu asks for the view."
+      ],
+      [
+        "Predict the first frame",
+        "When Kofu creates a counter, it calls state once to get its starting values. The @ sign refers to that instance. Suppose you change count: 0 to count: 10. What number would the span show before any click? It would start at 10. Leave it at 0 for the two-door experiment below."
       ],
       [
         "Read a click from bottom to top",
-        "In present, find the + button. Its onclick function calls step with 1. The minus button passes -1. That amount is called delta. Here @ means this instance, so @state.count is its own number. The bound arrow => keeps @ pointing to the same counter when the function runs. The call to @setState changes the count and schedules a redraw. Each door has its own count, just as two actors built from one blueprint in Code Come Up lesson 3.10 each have their own health."
+        "Find the + button. Its onclick function calls step with 1. The minus button passes -1. That amount is the parameter named delta. The bound arrow => keeps @ pointing at this counter when the function runs later. At zero, clicking + gives @setState a change of {count: 1}. Kofu updates the state and schedules another call to present."
       ],
       [
         "Put two counters on the page",
         "Save your greeting page elsewhere if you want to keep it. Replace app/Home.mamba with the code below. The indented lines inside main describe its children. Each komponent line creates a counter. Home passes each child an input called a prop. Here the label prop tells the counter which door it belongs to.",
         "grab {Komponent} from '@codecomeup/kofu/core'\ngrab {main, h1, komponent} from '@codecomeup/kofu/view'\ngrab {Counter} from './Counter'\n\nblueprint Home inheritsFrom Komponent\n  present: ->\n    main ->\n      h1 'Attendance'\n      komponent Counter, {label: 'Door A'}\n      komponent Counter, {label: 'Door B'}\n\nshare {Home}",
-        "app/Home.mamba"
+        "app/Home.mamba",
+        null,
+        null,
+        {
+          "anchor": "props",
+          "topic": "Pass props"
+        }
       ],
       [
         "Show the door names",
@@ -217,11 +301,39 @@
       ],
       [
         "Pass a method to the button",
-        "Try a Reset button at each door. In Counter, add reset: => @setState count: 0 at the same indentation as step. Inside div, add button {onclick: @reset}, 'Reset' just below the + button. Pass the method itself. Adding parentheses would call it while building the page. The bound arrow keeps @ pointing at that door when Kofu calls the handler later. An ordinary function handed directly to onclick would receive the button as @."
+        "Try a Reset button at each door. In Counter, add reset: => @setState count: 0 at the same indentation as step. Inside div, add button {onclick: @reset}, 'Reset' just below the + button. Pass the method itself. Adding parentheses would call it while building the page. The bound arrow keeps @ pointing at that door when Kofu calls the handler later. An ordinary function handed directly to onclick would receive the button as @.",
+        null,
+        null,
+        null,
+        null,
+        {
+          "anchor": "handlers",
+          "topic": "Reset a door"
+        }
       ],
       [
         "Which door did you reset?",
         "Start with two arrivals at A and one at B. Click Reset beside Door A. Look for 0 at A and 1 at B. If both change, check where you stored the count. If a click fails to find setState, check the arrow on reset and the one after div. Both need the counter as their receiver."
+      ],
+      [
+        "Show one total for both doors",
+        "Suppose the entrance desk needs a running total. Both door counts must be available in one place. Move them to Home, the nearest parent of both doors. This is called lifting state up. Save your current Home first, then replace it with this complete file. Keep Counter.mamba for the next experiment.",
+        "grab {Komponent} from '@codecomeup/kofu/core'\ngrab {main, h1, p, button, komponent} from '@codecomeup/kofu/view'\n\nblueprint Door inheritsFrom Komponent\n  present: ->\n    {name, arrivals, admit} = @props\n    button {onclick: admit}, \"Door #{name} · #{arrivals}\"\n\nblueprint Home inheritsFrom Komponent\n  state: -> {east: 0, west: 0}\n\n  enterEast: => @setState (before) -> {east: before.east + 1}\n  enterWest: => @setState (before) -> {west: before.west + 1}\n\n  present: ->\n    east = @state.east\n    west = @state.west\n    main =>\n      h1 'Attendance'\n      komponent Door, {name: 'A', arrivals: east, admit: @enterEast}\n      komponent Door, {name: 'B', arrivals: west, admit: @enterWest}\n      p {'aria-live': 'polite'}, \"Total arrivals · #{east + west}\"\n\nshare {Home}",
+        "app/Home.mamba",
+        null,
+        null,
+        {
+          "anchor": "lifting-state",
+          "topic": "Share a total"
+        }
+      ],
+      [
+        "Trace a click across the two components",
+        "Click A twice and B once. Read the buttons and the total. You should see 2, 1 and 3. Door B receives a number and a function as props. Its click calls enterWest on Home. The function passed to setState reads the current state and returns just the changed field. Kofu keeps east at 2. Home then calculates the total from the same numbers it passes to the buttons."
+      ],
+      [
+        "Try a reset from the parent",
+        "Inside main, add button {onclick: => @setState {east: 0, west: 0}}, 'Start over' at the same indentation as p. Try it with both doors above zero. All three numbers return to zero. There is no separate total to clear. Keep this rule in mind when you build a cart subtotal or count unfinished tasks."
       ],
       [
         "When a counter appears or leaves",
@@ -233,9 +345,15 @@
       ],
       [
         "Swap the doors",
-        "Keep the Counter you just built, including the line that shows its label. Replace Home with this version. Put two arrivals at A and one at B. Switch their positions. Before clicking, decide whether the first counter should still show 2.",
+        "Return to the separate Counter.mamba file from the first exercise, including the line that shows its label. Replace Home with this version. Put two arrivals at A and one at B. Switch their positions. Before clicking, decide whether the first counter should still show 2.",
         "grab {Komponent} from '@codecomeup/kofu/core'\ngrab {main, h1, button, komponent} from '@codecomeup/kofu/view'\ngrab {Counter} from './Counter'\n\nblueprint Home inheritsFrom Komponent\n  state: -> {doors: ['A', 'B']}\n\n  swap: =>\n    @setState (current) ->\n      doors: current.doors.slice().reverse()\n\n  present: ->\n    main =>\n      h1 'Attendance'\n      button {onclick: @swap}, 'Swap doors'\n      forEvery door in @state.doors\n        komponent Counter, {key: door, label: \"Door #{door}\"}\n      return\n\nshare {Home}",
-        "app/Home.mamba"
+        "app/Home.mamba",
+        null,
+        null,
+        {
+          "anchor": "keys",
+          "topic": "Reorder with keys"
+        }
       ],
       [
         "Make the mistake on purpose",
@@ -245,7 +363,13 @@
         "End a shift",
         "Can you tell a hidden counter from a clock that has really stopped? Keep a copy of your door experiment. In the basic starter replace app/Home.mamba with this page. Open the browser console before you start a shift.",
         "grab {Komponent} from '@codecomeup/kofu/core'\ngrab {main, h1, button, p, komponent} from '@codecomeup/kofu/view'\n\nblueprint Watch inheritsFrom Komponent\n  state: -> {ticks: 0}\n\n  tick: =>\n    @setState (before) -> {ticks: before.ticks + 1}\n\n  komponentDidMount: ->\n    @timer = setInterval @tick, 1000\n\n  komponentWillUnmount: ->\n    clearInterval @timer\n    present 'Watch stopped'\n\n  present: -> p \"Ticks · #{@state.ticks}\"\n\nblueprint Home inheritsFrom Komponent\n  state: -> {visible: yes}\n\n  change: =>\n    @setState (before) -> {visible: not before.visible}\n\n  present: ->\n    main =>\n      h1 'Night watch'\n      label = if @state.visible then 'End shift' otherwise 'Start shift'\n      button {onclick: @change}, label\n      komponent Watch if @state.visible\n\nshare {Home}",
-        "app/Home.mamba"
+        "app/Home.mamba",
+        null,
+        null,
+        {
+          "anchor": "lifecycle",
+          "topic": "Clean up timers"
+        }
       ],
       [
         "Who owns the interval?",
@@ -256,10 +380,28 @@
         "In Code Come Up 4.11, the watch and the board have different lifetimes. Imagine the interval belongs to the board instead. When the watch disappears, which component is still present? That is where to look if the ticks keep coming."
       ],
       [
+        "Choose your next exercise",
+        "The two-door exercise at the end uses the original Counter. You can jump there with Try it yourself at the top of the page. The examples below are independent. Pick one to explore a different decision about state. Keep a copy of your attendance page before replacing Home.",
+        null,
+        null,
+        null,
+        null,
+        {
+          "anchor": "practice-path",
+          "topic": "More practice"
+        }
+      ],
+      [
         "What does a blank cell mean?",
         "A tutor leaves Paid? blank in a fictional ledger. In Code Come Up lesson 8.1 you ask what happened before deciding what to build. Try the same problem in a separate fullstack greeting starter. Save the original app/Home.mamba first. Replace it with this component and run npm run dev. Choose once before you read the tutor’s reply.",
         "grab {Komponent} from '@codecomeup/kofu/core'\ngrab {main, span, h1, p, button} from '@codecomeup/kofu/view'\n\nblueprint Home inheritsFrom Komponent\n  state: -> {choice: ''}\n\n  choose: (label) => => @setState choice: label\n\n  present: ->\n    choice = @state.choice\n    clue = 'What can you tell from a blank cell?'\n    if choice\n      clue = if choice is 'Unpaid' then 'That assumes too much.' otherwise 'That leaves room to check.'\n    main =>\n      span 'P0 · FICTIONAL PRACTICE'\n      h1 'Tuesday’s lesson'\n      p 'The tutor left the Paid? cell blank.'\n      button {onclick: @choose 'Unpaid'}, 'Unpaid'\n      button {onclick: @choose 'Needs checking'}, 'Needs checking'\n      p {role: 'status'}, clue\n      if choice\n        p '“The second time, they’d already paid.”'\n        button {onclick: @choose ''}, 'Start over'\n\nshare {Home}",
-        "app/Home.mamba"
+        "app/Home.mamba",
+        null,
+        null,
+        {
+          "anchor": "case-studies",
+          "topic": "Case studies"
+        }
       ],
       [
         "What belongs in state?",
@@ -392,7 +534,7 @@
       ]
     ],
     [
-      "A group of five enters Door A and then leaves. Change both buttons to count by five. What numbers should appear after each click? Can you reset a single door without refreshing?",
+      "Go back to the first two-door Home and Counter.mamba. A group of five enters Door A and then leaves. Change both buttons to count by five. What numbers should appear after each click? Can you reset a single door without refreshing?",
       "Change @step 1 to @step 5 and @step(-1) to @step(-5). From zero, + should show 5 and − should bring it back to 0. Door B stays at 0. For a reset, add button {onclick: => @setState count: 0}, 'Reset' beneath the other buttons. Raise both counts, then reset only A. B should keep its count."
     ],
     [
@@ -422,13 +564,25 @@
         "Start with one source of truth",
         "A store holds a value. Read it with get and change it with set. Save this as bag.mamba in your project and run npx mamba bag.mamba. Before you run it, point to the line that creates a store. How many times does that line run? The two calls to makeBag each create a count. Each add function remembers its own count after makeBag finishes. That’s a closure.",
         "grab {createStore} from '@codecomeup/kofu/core'\n\nmakeBag = ->\n  count = createStore 0\n  add = -> count.set count.get() + 1\n  {count, add}\n\neast = makeBag()\nwest = makeBag()\neast.add()\neast.add()\npresent east.count.get(), west.count.get()",
-        "bag.mamba"
+        "bag.mamba",
+        null,
+        null,
+        {
+          "anchor": "store",
+          "topic": "Create a store"
+        }
       ],
       [
         "Follow one click to both displays",
         "Expect 2 0 in the terminal. Now try the opposite arrangement. Let two displays read one bag so they always agree. In the basic starter, replace app/Home.mamba with this file and run npm run dev. Each Home creates its bag once in state. The button gets the add function by itself. It can still find count because it closed over that name. Click twice. Both displays should say 2.",
         "grab {Komponent, createStore} from '@codecomeup/kofu/core'\ngrab {main, h1, p, button, komponent} from '@codecomeup/kofu/view'\n\nmakeBag = ->\n  count = createStore 0\n  add = -> count.set count.get() + 1\n  {count, add}\n\nblueprint Display inheritsFrom Komponent\n  present: ->\n    p \"#{@props.label} · #{@props.count.get()}\"\n\nblueprint Home inheritsFrom Komponent\n  state: ->\n    bag: makeBag()\n\n  present: ->\n    bag = @state.bag\n    main ->\n      h1 'Bookshop'\n      komponent Display, {label: 'Header', count: bag.count}\n      button {onclick: bag.add}, 'Add a book'\n      komponent Display, {label: 'Checkout', count: bag.count}\n\nshare {Home}",
-        "app/Home.mamba"
+        "app/Home.mamba",
+        null,
+        null,
+        {
+          "anchor": "readers",
+          "topic": "Connect two displays"
+        }
       ],
       [
         "Find the two meanings of present",
@@ -439,10 +593,36 @@
         "In the attendance example, @state.count belongs to one counter. In the bookshop, both displays need the same value. A dropdown’s open state usually belongs to that dropdown. A record with a title, validation and a save operation is a good fit for a model. Listen to a model with listenTo so the component can release the listener when it leaves the page."
       ],
       [
+        "Which totals reach a listener?",
+        "A customer buys two books at 500 cents each, then switches to three at 400 cents each. Should a receipt printer get a temporary total of 1,500 cents? Save this file next to package.json and run npx mamba --strict total.mamba. Predict how many times the listener will print a line.",
+        "grab {createStore, derived, batch} from '@codecomeup/kofu/core'\n\nquantity = createStore 2\nprice = createStore 500\ntotal = derived [quantity, price], (books, cents) -> books * cents\n\nannounce = (value) -> present \"Changed to #{value}\"\nstop = total.subscribe announce\npresent \"Started at #{total.get()}\"\n\nbatch ->\n  quantity.set 3\n  price.set 400\n\nstop()\nquantity.set 1\npresent \"Now #{total.get()}\"",
+        "total.mamba",
+        null,
+        null,
+        {
+          "anchor": "batch",
+          "topic": "Batch notifications"
+        }
+      ],
+      [
+        "Compare reads and notifications",
+        "Look for “Started at 1000”, “Changed to 1200” and “Now 400”. A derived value computes its result from its inputs. The synchronous batch changes both inputs before subscribers are notified. The listener sees 1200 once. Calling stop removes that listener, so the last change is visible only when you read the total yourself."
+      ],
+      [
+        "Remove the batch",
+        "Delete the batch line and move both set calls two spaces left. Run the file again. The listener should now print 1500 and then 1200. Each set takes effect immediately. A batch groups notifications. It cannot undo a change if your code throws halfway through."
+      ],
+      [
         "Try two updates in one click",
         "Go back to Counter from Components. Keep the label in the div. Replace app/Counter.mamba with this file. Before clicking Admit two, write down the two values you think current.count will have if the door starts at zero.",
         "grab {Komponent} from '@codecomeup/kofu/core'\ngrab {button, div, span} from '@codecomeup/kofu/view'\n\nblueprint Counter inheritsFrom Komponent\n  state: -> {count: 0}\n\n  pair: =>\n    increment = (current) -> {count: current.count + 1}\n    @setState increment\n    @setState increment\n\n  present: ->\n    div '.counter', =>\n      span @props.label\n      span {'aria-live': 'polite'}, @state.count\n      button {onclick: @pair}, 'Admit two'\n\nshare {Counter}",
-        "app/Counter.mamba"
+        "app/Counter.mamba",
+        null,
+        null,
+        {
+          "anchor": "updates",
+          "topic": "Apply two changes"
+        }
       ],
       [
         "Separate the read from the write",
@@ -454,7 +634,13 @@
         "How many letters fit?",
         "A draft and its remaining space always change together. Keep the text in state and calculate the space while rendering. In the basic starter, save your current Home and replace app/Home.mamba with this one. Run npm run dev. The limit here is six so you can cross it in a single word.",
         "grab {Komponent} from '@codecomeup/kofu/core'\ngrab {main, h1, label, input, p, button} from '@codecomeup/kofu/view'\n\nblueprint Home inheritsFrom Komponent\n  state: -> {draft: ''}\n\n  edit: (event) =>\n    @setState draft: event.target.value\n\n  clear: => @setState draft: ''\n\n  present: ->\n    draft = @state.draft\n    left = 6 - draft.trim().length\n    main =>\n      h1 'Short notes'\n      label {'for': 'note'}, 'Message '\n      input {id: 'note', value: draft, oninput: @edit}\n      p {'aria-live': 'polite'}, \"#{left} remaining\"\n      button {onclick: @clear}, 'Clear'\n\nshare {Home}",
-        "app/Home.mamba"
+        "app/Home.mamba",
+        null,
+        null,
+        {
+          "anchor": "input",
+          "topic": "Read input"
+        }
       ],
       [
         "Try a paste and a reset",
@@ -494,7 +680,8 @@
         {
           "anchor": "draft-or-done",
           "url": "https://codecomeup.com/learn/10-3-binding-the-great-spirits/",
-          "label": "Code Come Up · 10.3 Binding the Great Spirits"
+          "label": "Code Come Up · 10.3 Binding the Great Spirits",
+          "topic": "Handle late events"
         }
       ],
       [
@@ -557,7 +744,8 @@
         {
           "anchor": "lost-reply",
           "url": "https://codecomeup.com/learn/12-2-sprint-2-build/",
-          "label": "Code Come Up · 12.2 Sprint 2 — Build"
+          "label": "Code Come Up · 12.2 Sprint 2 — Build",
+          "topic": "Recover a lost reply"
         }
       ],
       [
@@ -600,7 +788,13 @@
         "Give the library a door",
         "Start in a fresh basic starter. Keep its main.mamba and client.mamba. Save the following as app/routes.mamba, replacing the starter routes. Library stays on screen and Outlet is where the matched child appears. The child path is relative to the parent. The colon in :id marks a place for a value. The question mark in the address introduces the search fields.",
         "grab {Komponent, Link, Outlet} from '@codecomeup/kofu/core'\ngrab {route} from '@codecomeup/kofu/router'\ngrab {main, h1, p, div} from '@codecomeup/kofu/view'\n\nloadBook = (request) ->\n  id = request.params.id\n  page = request.search.page orElse 1\n  title = if id is 7 then 'The Last Gate' otherwise 'No matching title'\n  {title, id, page}\n\nblueprint Library inheritsFrom Komponent\n  present: ->\n    main =>\n      Link @props.router, {name: 'book', params: {id: 7}, search: {page: 1}}, 'Book seven'\n      Outlet @props\n\nblueprint Book inheritsFrom Komponent\n  present: ->\n    {title, id, page} = @props.data\n    div ->\n      h1 title\n      p \"Book #{id} · Page #{page}\"\n      p \"Next page · #{page + 1}\"\n\nroutes = [\n  route '/', Library, [\n    route 'books/:id', Book, {name: 'book', params: {id: 'Int'}, search: {page: 'Int'}, loader: loadBook}\n  ]\n]\nshare {routes}",
-        "app/routes.mamba"
+        "app/routes.mamba",
+        null,
+        null,
+        {
+          "anchor": "library",
+          "topic": "Define routes"
+        }
       ],
       [
         "Make the link easy to see",
@@ -610,7 +804,15 @@
       ],
       [
         "Follow the number",
-        "Visit /books/7?page=2 directly. The router checks id and page against 'Int' before loadBook gets them. The loader puts the results in a record. Book receives it through @props.data. If page were still text, adding 1 would give 21. The screen should say Next page · 3. Leave off ?page=2 and the loader uses 1. Try ?page=0 too. The fallback keeps a supplied zero."
+        "Visit /books/7?page=2 directly. The router checks id and page against 'Int' before loadBook gets them. The loader puts the results in a record. Book receives it through @props.data. If page were still text, adding 1 would give 21. The screen should say Next page · 3. Leave off ?page=2 and the loader uses 1. Try ?page=0 too. The fallback keeps a supplied zero.",
+        null,
+        null,
+        null,
+        null,
+        {
+          "anchor": "params",
+          "topic": "Check URL values"
+        }
       ],
       [
         "Find the boundary",
@@ -624,11 +826,25 @@
         "Navigate by name",
         "Link builds the address from a name, params and search. It can start loading on focus or hover. For a button or a completed form, save this helper in app/links.mamba and call openBook with the router and a book number. Test a direct visit as well as a click. The browser and the server both need the route table.",
         "openBook = (router, id :: Int) ->\n  router.navigate {name: 'book', params: {id}, search: {page: 1}}\n\nshare {openBook}",
-        "app/links.mamba"
+        "app/links.mamba",
+        null,
+        null,
+        {
+          "anchor": "navigation",
+          "topic": "Navigate by name"
+        }
       ],
       [
         "Load more than one level",
-        "A static path takes priority over a parameter. Put a final * child under a layout to catch unknown descendants. Before any loader runs, the router checks beforeLoad on each matched level. Return false to deny a visit or use redirect for a local destination. Then loaders run from parent to child. A loader receives input, context and details. With no parameters or search values the input can be nothing. The details include the parent result, store, query client and abort signal."
+        "A static path takes priority over a parameter. Put a final * child under a layout to catch unknown descendants. Before any loader runs, the router checks beforeLoad on each matched level. Return false to deny a visit or use redirect for a local destination. Then loaders run from parent to child. A loader receives input, context and details. With no parameters or search values the input can be nothing. The details include the parent result, store, query client and abort signal.",
+        null,
+        null,
+        null,
+        null,
+        {
+          "anchor": "loaders",
+          "topic": "Nest loaders"
+        }
       ],
       [
         "Handle a slow page",
@@ -654,7 +870,8 @@
         {
           "anchor": "checkout-return",
           "url": "https://codecomeup.com/learn/10-2-sealed-gates/",
-          "label": "Code Come Up · 10.2 Sealed Gates"
+          "label": "Code Come Up · 10.2 Sealed Gates",
+          "topic": "Check a receipt"
         }
       ],
       [
@@ -667,8 +884,8 @@
       ]
     ],
     [
-      "A visitor opens a receipt by its URL. Where should its data load?",
-      "Read the ID in a route loader. Check access on the server and return the public receipt. Test a direct page load, a link and the Back button."
+      "For the library route, predict the result of /books/7?page=0, /books/7?page=01 and /books/8. Which links reach the loader? Which show a title?",
+      "The first reaches the loader with page 0 and shows The Last Gate. The next page is 1. The second fails integer conversion before the loader runs. The third supplies a valid ID, so the loader runs with page 1 and returns No matching title. The example still serves that page successfully."
     ],
     [
       "Route",
@@ -695,7 +912,15 @@
     [
       [
         "Read the first response",
-        "Start the fullstack project from Getting started. In the browser’s Network panel, reload / and open the document request. Select Response and look for Hello from Kofu. between the opening and closing h1 tags. A match inside a block of data alone wouldn’t prove that the browser had a heading to draw."
+        "Start the fullstack project from Getting started. In the browser’s Network panel, reload / and open the document request. Select Response and look for Hello from Kofu. between the opening and closing h1 tags. A match inside a block of data alone wouldn’t prove that the browser had a heading to draw.",
+        null,
+        null,
+        null,
+        null,
+        {
+          "anchor": "response",
+          "topic": "Inspect HTML"
+        }
       ],
       [
         "Who answers the request?",
@@ -709,7 +934,13 @@
         "Separate rendering from data access",
         "The renderer turns a component and its props into markup. A route loader supplies the props first. This example renders a small receipt line without a browser. Text passed to a view tag is treated as text. Keep private data out of props intended for the browser.",
         "grab {Komponent} from '@codecomeup/kofu/core'\ngrab {render} from '@codecomeup/kofu/core/render'\ngrab {p} from '@codecomeup/kofu/view'\n\nblueprint Receipt inheritsFrom Komponent\n  present: -> p @props.label\n\npresent render Receipt, {label: 'Paid'}",
-        "receipt.mamba"
+        "receipt.mamba",
+        null,
+        null,
+        {
+          "anchor": "receipt",
+          "topic": "Render a receipt"
+        }
       ],
       [
         "Print the receipt",
@@ -723,7 +954,15 @@
       ],
       [
         "Can you read the page with scripts off?",
-        "In a fresh fullstack starter, disable JavaScript for the page in your browser’s developer tools and reload. You can still read Hello from Kofu. Try Say hello. The button needs its click handler, so the heading stays put. Enable JavaScript, reload, then click again. This time the second greeting appears."
+        "In a fresh fullstack starter, disable JavaScript for the page in your browser’s developer tools and reload. You can still read Hello from Kofu. Try Say hello. The button needs its click handler, so the heading stays put. Enable JavaScript, reload, then click again. This time the second greeting appears.",
+        null,
+        null,
+        null,
+        null,
+        {
+          "anchor": "scripts",
+          "topic": "Test without scripts"
+        }
       ],
       [
         "Follow the form instead",
@@ -731,7 +970,15 @@
       ],
       [
         "Two replies behind one address",
-        "Open the fullstack starter at the address you configured. In Network, select All and clear the list after the page loads. Click Say hello once. In a fresh page you should see a POST to /_kofu/session and another to /_kofu/actions/ followed by an identifier. The first prepares the session. The second carries the call to greet. Check the status and path only. Keep cookies, tokens and request bodies private."
+        "Open the fullstack starter at the address you configured. In Network, select All and clear the list after the page loads. Click Say hello once. In a fresh page you should see a POST to /_kofu/session and another to /_kofu/actions/ followed by an identifier. The first prepares the session. The second carries the call to greet. Check the status and path only. Keep cookies, tokens and request bodies private.",
+        null,
+        null,
+        null,
+        null,
+        {
+          "anchor": "requests",
+          "topic": "Compare responses"
+        }
       ],
       [
         "Why did the first heading work?",
@@ -779,13 +1026,25 @@
         "Give the counter one rule",
         "Start in a fresh basic starter. Create app/rules.mamba. The function takes the current count and returns a new one. Keep the count itself in the component. Each visit needs its own starting state.",
         "award = (current :: Number) -> current + 1\nshare {award}",
-        "app/rules.mamba"
+        "app/rules.mamba",
+        null,
+        null,
+        {
+          "anchor": "counter",
+          "topic": "Build the page"
+        }
       ],
       [
         "Use the rule on a click",
         "Replace app/Home.mamba. Both the server and browser start with a count of zero. The server can describe the button without anyone clicking it. The browser calls add when a visitor enters.",
         "grab {Komponent} from '@codecomeup/kofu/core'\ngrab {main, h1, button, p} from '@codecomeup/kofu/view'\ngrab {award} from './rules'\n\nblueprint Home inheritsFrom Komponent\n  state: ->\n    count: 0\n\n  add: => @setState count: award @state.count\n\n  present: ->\n    main =>\n      h1 'Gate counter'\n      p {'aria-live': 'polite'}, \"Arrivals · #{@state.count}\"\n      button {onclick: @add}, 'Admit one'\n\nshare {Home}",
-        "app/Home.mamba"
+        "app/Home.mamba",
+        null,
+        null,
+        {
+          "anchor": "click",
+          "topic": "Wire up the button"
+        }
       ],
       [
         "Follow the two entry points",
@@ -797,7 +1056,13 @@
         "Connect the server page",
         "Check the starter’s client.mamba and run npm run dev. Kofu reads the snapshot of public route data from the document. A usable snapshot for the same address can satisfy the first load. With a missing or unreadable snapshot, the router runs the matching loaders if there are any. This little counter has none.",
         "grab {hydrate} from '@codecomeup/kofu/core'\ngrab {routes} from './app/routes'\ngrab './app/style.css'\n\nhydrate {routes}",
-        "client.mamba"
+        "client.mamba",
+        null,
+        null,
+        {
+          "anchor": "hydrate",
+          "topic": "Connect the browser"
+        }
       ],
       [
         "Check the first number twice",
@@ -805,7 +1070,19 @@
       ],
       [
         "Watch the same element",
-        "In the browser’s Elements panel, select the Admit one button. Click it again and watch the count beside it change. To separate the two stages, disable JavaScript for this tab and reload. You still see the counter, but the button does nothing. Re-enable JavaScript and reload to restore the interaction."
+        "An unchanged label can hide a replacement. Temporarily replace client.mamba with this file. The first query finds the button already in the server HTML. The second runs after hydrate finishes. MambaScript’s is compares the two references. Why check that the first button exists?",
+        "grab {hydrate} from '@codecomeup/kofu/core'\ngrab {routes} from './app/routes'\ngrab './app/style.css'\n\ncheck = ->\n  before = document.querySelector '#kofu button'\n  waitForIt hydrate {routes}\n  after = document.querySelector '#kofu button'\n  present 'Same button?', before? and before is after\n\ncheck()",
+        "client.mamba",
+        null,
+        null,
+        {
+          "anchor": "identity",
+          "topic": "Verify reuse"
+        }
+      ],
+      [
+        "Check the result in the console",
+        "Refresh with the browser console open. Expect “Same button? true”. If both queries missed the button they would both return null, so an equality check alone could mislead you. Click Admit one to test the handler separately. Try a selector such as '#kofu textarea' in both queries to see the check fail. Restore the shorter client.mamba above when you finish."
       ],
       [
         "Keep the first render predictable",
@@ -815,7 +1092,13 @@
         "Would the button work for Sera?",
         "A heading alone can fool a browser test. Return to the unmodified fullstack greeting from Getting started for this exercise. Keep it separate from the basic counter. Build it and run it at http://127.0.0.1:3000 with that exact origin configured. Use a second terminal in this project to install the browser tools from Code Come Up lesson 7.3.",
         "npm install --save-dev --save-exact playwright@1.65.2\nnpx playwright install chromium",
-        "Terminal"
+        "Terminal",
+        null,
+        null,
+        {
+          "anchor": "test",
+          "topic": "Automate the check"
+        }
       ],
       [
         "Compare the first visit with a reload",
@@ -829,8 +1112,8 @@
       ]
     ],
     [
-      "Why might a clock show two times during startup?",
-      "The server and browser sampled different instants. Serialize the initial instant and use it for the first render. Start the ticking clock after mount and stop it on unmount."
+      "The counter shows zero before and after startup. Does that prove the browser kept the original button? How could you distinguish reuse from replacement?",
+      "No. Two buttons can display identical text. Pause before hydration, keep a reference to the original element, resume, then compare it with the live button using strict equality. Click once to check that the handler is connected too. Matching text, element identity and a working click answer three different questions."
     ],
     [
       "Handoff",
@@ -859,7 +1142,13 @@
         "Validate the input",
         "In a basic Kofu project, create an api folder beside app. Save this file inside it. A .server.mamba file here exposes its named serverFn exports as actions. Keep helpers private. An annotation can catch a mistake in your own code, but a request arrives while the program is running. Check its value before calling trim. The message in problem is safe for the caller to read.",
         "grab {serverFn, problem} from '@codecomeup/kofu/server'\n\nwelcome = serverFn (name) ->\n  unless _.isString(name) and name.trim().length\n    panic problem 400, 'Enter a name.'\n  'Welcome, ' + name.trim()\n\nshare {welcome}",
-        "api/welcome.server.mamba"
+        "api/welcome.server.mamba",
+        null,
+        null,
+        {
+          "anchor": "validation",
+          "topic": "Validate input"
+        }
       ],
       [
         "Call the action",
@@ -871,7 +1160,13 @@
         "Test the reply and the refusal",
         "Replace app/Home.mamba. Click Send Ari and follow ask. It marks the request busy, then waits for the helper. While the answer is on its way, the buttons are disabled. The helper turns either outcome into text, so ask can show that text and unlock the buttons. Start the project with npm run dev.",
         "grab {Komponent} from '@codecomeup/kofu/core'\ngrab {main, button, p} from '@codecomeup/kofu/view'\ngrab {sayHello} from './greeting'\n\nblueprint Home inheritsFrom Komponent\n  state: ->\n    reply: 'Pick a name.'\n    busy: no\n\n  ask: (name) =>\n    return if @state.busy\n    @setState busy: yes\n    reply = waitForIt sayHello name\n    @setState {reply, busy: no}\n\n  present: ->\n    busy = @state.busy\n    message = if busy then 'Waiting for a reply…' otherwise @state.reply\n    main =>\n      button {disabled: busy, onclick: => @ask ' Ari '}, 'Send Ari'\n      button {disabled: busy, onclick: => @ask '   '}, 'Send spaces'\n      p {'aria-live': 'polite'}, message\n\nshare {Home}",
-        "app/Home.mamba"
+        "app/Home.mamba",
+        null,
+        null,
+        {
+          "anchor": "reply",
+          "topic": "Handle a response"
+        }
       ],
       [
         "Leave room between the buttons",
@@ -897,7 +1192,15 @@
       ],
       [
         "Protect private data",
-        "Only return fields intended for the caller. Derive identity from trusted request context and check each operation against it. If the connection breaks after a write, the server may already have changed the record. Check the saved state before you try again."
+        "Only return fields intended for the caller. Derive identity from trusted request context and check each operation against it. If the connection breaks after a write, the server may already have changed the record. Check the saved state before you try again.",
+        null,
+        null,
+        null,
+        null,
+        {
+          "anchor": "access",
+          "topic": "Check access"
+        }
       ],
       [
         "Whose name is on the request?",
@@ -949,7 +1252,13 @@
         "What should a second Open do?",
         "In lesson 5.2, a reader can open one letter from two tabs. Both should show the text. Only the first open should change the unread count. Save this direct-call exercise as first-read.mamba next to inbox.mamba and run npx mamba --strict first-read.mamba. Predict what will be left for Sera after Ivo tries first.",
         "grab {serverFn, problem} from '@codecomeup/kofu/server'\n\nmarkRead = serverFn (input, ctx) ->\n  unless ctx?.viewerId\n    panic problem 401, 'Sign in first.'\n  letter = ctx.letters.get input.id\n  unless letter\n    panic problem 404, 'No letter.'\n  unless letter.recipient is ctx.viewerId\n    panic problem 403, 'For the recipient only.'\n  ctx.unread.delete input.id\n  letter.body\n\nletters = make Map()\nletters.set 'bell', {recipient: 'Sera', body: 'Ring twice.'}\nunread = make Set ['bell']\n\nvisit = (viewerId) ->\n  attempt\n    body = waitForIt markRead {id: 'bell'}, {viewerId, letters, unread}\n    present viewerId, body, unread.size\n  onFail error\n    present viewerId, error.status, unread.size\n\nwaitForIt visit 'Ivo'\nwaitForIt visit 'Sera'\nwaitForIt visit 'Sera'",
-        "first-read.mamba"
+        "first-read.mamba",
+        null,
+        null,
+        {
+          "anchor": "first-read",
+          "topic": "Track repeated calls"
+        }
       ],
       [
         "Read the last column",
@@ -981,7 +1290,13 @@
         "Can the visitor try again?",
         "In Code Come Up lesson 7.4 you choose the smallest check that can catch a broken promise. What if the server is healthy but the visitor loses one reply? Use the original fullstack greeting and Playwright setup from Would the button work for Sera? in Hydration. Keep the app running. Save this file next to package.json and run npx mamba --strict retry.mamba.",
         "grab {chromium} from 'playwright'\ngrab {expect} from 'playwright/test'\n\nretry = ->\n  browser = waitForIt chromium.launch()\n  attempt\n    page = waitForIt browser.newPage()\n    block = (route) -> route.abort()\n    waitForIt page.route '**/_kofu/actions/*', block, {times: 1}\n    waitForIt page.goto 'http://127.0.0.1:3000/'\n    button = page.getByRole 'button', {name: 'Say hello'}\n    title = page.getByRole 'heading', {level: 1}\n    waitForIt button.click()\n    waitForIt expect(title).toHaveText 'Try again.'\n    waitForIt expect(button).toBeEnabled()\n    present 'First click failed · button available'\n    waitForIt button.click()\n    waitForIt expect(title).toHaveText 'Hello again.'\n    present 'Second click worked'\n  regardless\n    waitForIt browser.close()\n\nretry()",
-        "retry.mamba"
+        "retry.mamba",
+        null,
+        null,
+        {
+          "anchor": "retry",
+          "topic": "Test a retry"
+        }
       ],
       [
         "Why block only one request?",
@@ -1001,7 +1316,8 @@
         {
           "anchor": "pack-preview",
           "url": "https://codecomeup.com/learn/9-6-the-runesmith-s-forge/",
-          "label": "Code Come Up · 9.6 The Runesmith’s Forge"
+          "label": "Code Come Up · 9.6 The Runesmith’s Forge",
+          "topic": "Check quantities"
         }
       ],
       [
@@ -1039,8 +1355,8 @@
       ]
     ],
     [
-      "What would happen if you checked only that the input was a string?",
-      "Three spaces would pass. After trimming, there would be no name to greet. Check both the type and the length of the trimmed text on the server."
+      "Try the welcome action with ' Ari ', three spaces and the number 7. What should each caller see? Which part of the check prevents an exception when the input is a number?",
+      "The first call returns Welcome, Ari. The other two raise a 400 problem with Enter a name. The string check fails for 7, so and skips the trim call. A spaces-only string passes the type check but has length zero after trimming."
     ],
     [
       "Action",
@@ -1069,7 +1385,13 @@
         "Turn a row into a task",
         "Start in the basic starter from CLI and builds. Save this file as app/Tasks.mamba. Each task inherits get and set from Model. The model property on Tasks tells Kofu which blueprint to use for each row. Give every row a unique string or numeric ID. When a task is created or edited, Kofu checks the proposed record. If validate returns a message, Kofu throws a TypeError and keeps the old title.",
         "grab {Model, Collection} from '@codecomeup/kofu/core'\n\nblueprint Task inheritsFrom Model\n  validate: (item) ->\n    unless _.isString(item.title) and item.title.trim().length\n      'Enter a title.'\n\nblueprint Tasks inheritsFrom Collection\n  model: Task\n\nshare {Task, Tasks}",
-        "app/Tasks.mamba"
+        "app/Tasks.mamba",
+        null,
+        null,
+        {
+          "anchor": "tasks",
+          "topic": "Build a collection"
+        }
       ],
       [
         "Show the next two errands",
@@ -1079,7 +1401,15 @@
       ],
       [
         "Rename one record in two places",
-        "Click Rename milk. Both Next up and the first row should say Oat milk. The button finds task 7 by ID, even though Bread occupies the first position in the collection. The task emits a change, the collection passes it on, and one listener asks Kofu to redraw both lines. A second click proposes the same title, so there’s no new change event. Refresh and Milk returns. This example only edited memory."
+        "Click Rename milk. Both Next up and the first row should say Oat milk. The button finds task 7 by ID, even though Bread occupies the first position in the collection. The task emits a change, the collection passes it on, and one listener asks Kofu to redraw both lines. A second click proposes the same title, so there’s no new change event. Refresh and Milk returns. This example only edited memory.",
+        null,
+        null,
+        null,
+        null,
+        {
+          "anchor": "rename",
+          "topic": "Edit a record"
+        }
       ],
       [
         "Try a different preview",
@@ -1089,7 +1419,13 @@
         "Share state between components",
         "The next examples are independent. In a cart, quantity and price can change separately. Compute the total from both. Calling makeCart creates a new cart with a total of 395 cents. Set the quantity to 2 and total.get() gives 790. Reset both inputs in one batch to avoid showing an intermediate total.",
         "grab {createStore, derived, batch} from '@codecomeup/kofu/core'\n\nmakeCart = ->\n  quantity = createStore 1\n  cents = createStore 395\n  total = derived [quantity, cents], (count, price) -> count * price\n  reset = ->\n    batch ->\n      quantity.set 1\n      cents.set 395\n  {quantity, cents, total, reset}\n\nshare {makeCart}",
-        "app/cart.mamba"
+        "app/cart.mamba",
+        null,
+        null,
+        {
+          "anchor": "shared-data",
+          "topic": "Share data"
+        }
       ],
       [
         "Share a request between readers",
@@ -1107,7 +1443,13 @@
         "Save a quest and read it back",
         "Here’s a separate exercise you can run against the Express quest board from Code Come Up lesson 4.4. Start that server first. It needs POST /quests and GET /quests/:id. In the Kofu project save this file beside package.json. Adjust the port to match the quest server. Run npx mamba --strict quest.mamba from this project. You only need the quest server running. Each run creates one new record.",
         "grab {Model} from '@codecomeup/kofu/core'\n\nblueprint Quest inheritsFrom Model\n  url: 'http://localhost:3000/quests'\n\nvisit = ->\n  quest = make Quest {title: 'Fetch the \"banner\"'}\n  present \"New before save? #{quest.isNew()}\"\n  attempt\n    waitForIt quest.save()\n    present \"Saved #{quest.get 'id'} · #{quest.get 'status'}\"\n    quest.set 'title', 'A local draft'\n    present quest.get 'title'\n    waitForIt quest.fetch()\n    present quest.get 'title'\n  onFail error\n    present error.message\n\nvisit()",
-        "quest.mamba"
+        "quest.mamba",
+        null,
+        null,
+        {
+          "anchor": "save",
+          "topic": "Save a record"
+        }
       ],
       [
         "Which title survived?",
@@ -1173,7 +1515,13 @@
         "Did a rejected edit change the list?",
         "Use app/Tasks.mamba from the top of this page in a basic starter. Install Jest 29.7.0 as a development dependency. Copy just the jest.config.cjs from Code Come Up 7.1 into this project. Save the file below next to that configuration. Run npx jest --runInBand --no-cache --verbose tasks.test.mamba. No server is needed.",
         "grab {Tasks} from './app/Tasks.mamba'\n\ndescribe 'Editing the shopping list', ->\n  it 'rejects a blank title and keeps Milk', ->\n    tasks = make Tasks [{id: 7, title: 'Milk'}]\n    milk = tasks.get 7\n    erase = -> milk.set 'title', '  '\n    expect(erase).toThrow 'Enter a title.'\n    expect(milk.get 'title').toBe 'Milk'\n\n  it 'accepts a useful change on the same record', ->\n    tasks = make Tasks [{id: 7, title: 'Milk'}]\n    tasks.get(7).set 'title', 'Oat milk'\n    expect(tasks.get(7).get 'title').toBe 'Oat milk'",
-        "tasks.test.mamba"
+        "tasks.test.mamba",
+        null,
+        null,
+        {
+          "anchor": "test",
+          "topic": "Test a refusal"
+        }
       ],
       [
         "Make a bad edit slip through",
@@ -1240,7 +1588,15 @@
     [
       [
         "Divide the responsibilities",
-        "Follow a click on Buy milk in the Todo example. A Kofu model holds the task in the browser. A server action checks the request. The action calls a repository, a small set of functions that can read and change MongoDB documents. Only the server needs a database connection. You can use a different database by changing those functions."
+        "Follow a click on Buy milk in the Todo example. A Kofu model holds the task in the browser. A server action checks the request. The action calls a repository, a small set of functions that can read and change MongoDB documents. Only the server needs a database connection. You can use a different database by changing those functions.",
+        null,
+        null,
+        null,
+        null,
+        {
+          "anchor": "storage",
+          "topic": "Connect storage"
+        }
       ],
       [
         "Give each viewer their own list",
@@ -1258,7 +1614,13 @@
         "Try the second save",
         "Both tabs saw revision 4. Tab A checks the box. Tab B tries to clear it using the old revision. Before you run this program, decide which value you expect to see when the list reloads.",
         "grab {MongoClient} from 'mongodb'\ngrab {randomUUID} from 'node:crypto'\n\ncomplete = (rows, owner, item) ->\n  match = {_id: item.id, owner, revision: item.revision}\n  update = {$set: {done: item.done}, $inc: {revision: 1}}\n  rows.findOneAndUpdate match, update, {returnDocument: 'after'}\n\npractice = ->\n  uri = process.env.MONGODB_URI\n  unless uri\n    panic make Error 'Set MONGODB_URI for the practice server first.'\n  client = make MongoClient uri\n  id = randomUUID()\n  attempt\n    waitForIt client.connect()\n    rows = client.db('guild_practice').collection 'tasks'\n    task = {_id: id, owner: 'Ari', title: 'Buy milk', done: no, revision: 4}\n    waitForIt rows.insertOne task\n    attempt\n      first = waitForIt complete rows, 'Ari', {id, revision: 4, done: yes}\n      second = waitForIt complete rows, 'Ari', {id, revision: 4, done: no}\n      saved = waitForIt rows.findOne {_id: id}\n      present 'Tab A saved revision', first.revision\n      present 'Tab B matched a task?', second isnt nothing\n      present 'Done after reload?', saved.done\n    regardless\n      waitForIt rows.deleteOne {_id: id}\n  regardless\n    waitForIt client.close()\n\npractice()",
-        "two-tabs.mamba"
+        "two-tabs.mamba",
+        null,
+        null,
+        {
+          "anchor": "revision",
+          "topic": "Simulate two saves"
+        }
       ],
       [
         "Read the result",
@@ -1272,7 +1634,13 @@
         "Test the owner separately",
         "Make three runs of two-tabs.mamba. Change only the second call. Keep Tab A as written so every run starts the second save at revision 5. In the table below, the last column comes from the fresh database read.",
         "Caller    Sent revision    Matched    Done after reload\nAri            4             false          true\nAri            5             true           false\nBo             5             false          true",
-        "Terminal"
+        "Terminal",
+        null,
+        null,
+        {
+          "anchor": "owner",
+          "topic": "Test ownership"
+        }
       ],
       [
         "What did the third run prove?",
@@ -1296,7 +1664,13 @@
         "Would your test catch a missing owner?",
         "The last-potion demo can pass even if the filter forgets the owner. Both calls name Sera. Make a copy named review-potion.mamba. In the inner attempt, replace the section from replies through the last present with the lines below. Keep the surrounding cleanup. Indent the first line to match the old replies line.",
         "wrong = waitForIt spendOne packs, id, 'Ivo'\nafterIvo = waitForIt packs.findOne {_id: id}\nunless wrong.matchedCount is 0 and afterIvo.quantity is 1\n  panic 'Ivo changed Sera’s pack'\npresent 'PASS Ivo leaves one'\n\nreplies = waitForAll [\n  spendOne packs, id, 'Sera'\n  spendOne packs, id, 'Sera'\n]\ncounts = (reply.modifiedCount forEvery reply in replies)\nsaved = waitForIt packs.findOne {_id: id}\nunless counts.sort().join(',') is '0,1' and saved.quantity is 0\n  panic 'Check both receipts and the balance'\npresent 'PASS one change, zero left'",
-        "Inside review-potion.mamba"
+        "Inside review-potion.mamba",
+        null,
+        null,
+        {
+          "anchor": "checks",
+          "topic": "Check the test"
+        }
       ],
       [
         "Prove the check can fail",
@@ -1337,7 +1711,8 @@
         {
           "anchor": "compare-restores",
           "url": "https://codecomeup.com/learn/12-3-sprint-3-harden/",
-          "label": "Code Come Up · 12.3 Sprint 3 — Harden"
+          "label": "Code Come Up · 12.3 Sprint 3 — Harden",
+          "topic": "Compare restored data"
         }
       ],
       [
@@ -1384,7 +1759,13 @@
         "Create a counter",
         "Use Node.js 22.15 or newer. Run these lines one at a time in a terminal. Choose a new folder name if desk already exists. The basic starter keeps its count in the browser. For a page that loads data and calls a server function, choose fullstack as shown in Getting started.",
         "npx @codecomeup/create-kofu-app@2.0.4 desk --template basic\ncd desk\nnpm install",
-        "Terminal"
+        "Terminal",
+        null,
+        null,
+        {
+          "anchor": "project",
+          "topic": "Create a project"
+        }
       ],
       [
         "Start the development server",
@@ -1394,7 +1775,15 @@
       ],
       [
         "Change the heading and its color",
-        "In app/Home.mamba, replace the heading “Hello, Kofu.” with “My desk”. In app/style.css, add h1 { color: gold; } at the end. Save both files. Kofu watches those files and restarts the server after a successful rebuild. Refresh to see a gold heading and Count 0. If compilation fails, the previous build stays available while you fix the error."
+        "In app/Home.mamba, replace the heading “Hello, Kofu.” with “My desk”. In app/style.css, add h1 { color: gold; } at the end. Save both files. Kofu watches those files and restarts the server after a successful rebuild. Refresh to see a gold heading and Count 0. If compilation fails, the previous build stays available while you fix the error.",
+        null,
+        null,
+        null,
+        null,
+        {
+          "anchor": "edit",
+          "topic": "Change a style"
+        }
       ],
       [
         "Find your edit in the JavaScript",
@@ -1406,7 +1795,13 @@
         "Build the app",
         "Stop the development server with Ctrl+C. The build turns main.mamba into dist/main.js for Node and client.mamba into dist/public/client.js for the browser. Because client.mamba imports app/style.css, you also get dist/public/client.css. Open dist/manifest.json to see which script and stylesheet the server will link.",
         "npm run build",
-        "Terminal"
+        "Terminal",
+        null,
+        null,
+        {
+          "anchor": "build",
+          "topic": "Build the app"
+        }
       ],
       [
         "Start the built server",
@@ -1422,7 +1817,13 @@
         "What travels with a build?",
         "Try this on your laptop with the fullstack greeting from Getting started. Run npm run build in that project, then save the check below beside package.json. The manifest is a list of the browser files the server expects. A browser asks for /client.js. Where would you look for that file on disk?",
         "grab {existsSync, readFileSync} from 'node:fs'\n\nassets = JSON.parse readFileSync('dist/manifest.json', 'utf8')\nfiles = ['dist/main.js', 'dist/public' + assets.script, 'dist/public' + assets.style]\n\nforEvery file in files\n  unless existsSync file\n    panic make Error \"Build file missing: #{file}\"\n  present 'found', file",
-        "inspect.mamba"
+        "inspect.mamba",
+        null,
+        null,
+        {
+          "anchor": "inspect",
+          "topic": "Inspect the output"
+        }
       ],
       [
         "Three files, one unanswered question",
@@ -1450,7 +1851,8 @@
         {
           "anchor": "ready-for-guests",
           "url": "https://codecomeup.com/learn/10-4-warding-the-kingdom/",
-          "label": "Code Come Up · 10.4 Warding the Kingdom"
+          "label": "Code Come Up · 10.4 Warding the Kingdom",
+          "topic": "Check readiness"
         }
       ],
       [
@@ -1497,7 +1899,15 @@
     [
       [
         "Describe the next frame",
-        "A view tag returns a description of an element, including its tag, properties and children. A komponent call describes a child instance. During present the runtime also tracks which stores were read. Updating a store can then schedule work for its readers."
+        "A view tag returns a description of an element, including its tag, properties and children. A komponent call describes a child instance. During present the runtime also tracks which stores were read. Updating a store can then schedule work for its readers.",
+        null,
+        null,
+        null,
+        null,
+        {
+          "anchor": "render",
+          "topic": "Describe a view"
+        }
       ],
       [
         "Match children by identity",
@@ -1511,7 +1921,13 @@
         "Spend one round per click",
         "In a fresh basic starter, replace app/Home.mamba with this file. The first click creates the iterator. Only advance calls next. A render can happen for other reasons, so present reads the rounds already on screen. If it asked for another round every time, moving a row could spend a ticket.",
         "grab {Komponent} from '@codecomeup/kofu/core'\ngrab {main, h1, button, div, input, span, p} from '@codecomeup/kofu/view'\n\nschedule = ->\n  yield 'A'\n  yield 'B'\n  yield 'C'\n\nblueprint Home inheritsFrom Komponent\n  state: ->\n    rows: []\n    finished: no\n\n  advance: =>\n    @rounds ?= schedule()\n    ticket = @rounds.next()\n    if ticket.done\n      @setState finished: yes\n    otherwise\n      @setState rows: @state.rows.concat ticket.value\n\n  rotate: =>\n    rows = @state.rows\n    if rows.length > 1\n      @setState rows: [rows.at(-1), rows[0...-1]...]\n\n  present: ->\n    rows = @state.rows\n    finished = @state.finished\n    showRow = (id) ->\n      div {key: id}, ->\n        span \"Round #{id} \"\n        input {'aria-label': \"Note for #{id}\"}\n    main =>\n      h1 'Round notes'\n      button {onclick: @advance, disabled: finished}, 'Next'\n      button {onclick: @rotate}, 'Move last first'\n      div -> showRow id forEvery id in rows\n      p {'aria-live': 'polite'}, if finished then 'No more rounds.' otherwise 'Ready for the next round.'\n\nshare {Home}",
-        "app/Home.mamba"
+        "app/Home.mamba",
+        null,
+        null,
+        {
+          "anchor": "keys",
+          "topic": "Add keys"
+        }
       ],
       [
         "Give the controls some room",
@@ -1527,7 +1943,15 @@
       ],
       [
         "Watch the draft move",
-        "Press Move last first. The order becomes C, A, B. Bron should still be beside B, now in the last row. The input has no value supplied by the component. Its text survives because Kofu moved that row. Press Next again. The generator finally reports done and Next becomes unavailable. Reloading clears the draft."
+        "Press Move last first. The order becomes C, A, B. Bron should still be beside B, now in the last row. The input has no value supplied by the component. Its text survives because Kofu moved that row. Press Next again. The generator finally reports done and Next becomes unavailable. Reloading clears the draft.",
+        null,
+        null,
+        null,
+        null,
+        {
+          "anchor": "draft",
+          "topic": "Track a draft"
+        }
       ],
       [
         "Break the match",
@@ -1535,7 +1959,15 @@
       ],
       [
         "Follow the source",
-        "Start in core/src/Root.mamba for update scheduling. Tree.mamba handles instance identity and sibling reconciliation. Dom.mamba handles elements and controls. In the server package, entries.mamba builds separate dependency graphs and build.mamba replaces server action calls in browser code with client requests."
+        "Start in core/src/Root.mamba for update scheduling. Tree.mamba handles instance identity and sibling reconciliation. Dom.mamba handles elements and controls. In the server package, entries.mamba builds separate dependency graphs and build.mamba replaces server action calls in browser code with client requests.",
+        null,
+        null,
+        null,
+        null,
+        {
+          "anchor": "source",
+          "topic": "Read the source"
+        }
       ]
     ],
     [
@@ -1567,7 +1999,15 @@
     [
       [
         "Read the Todo examples",
-        "The next two snippets show parts of a larger app. They depend on server functions and a database that the starters do not include. TodoList turns the current viewer’s records into models. A model holds one task. The row on screen keeps a separate draft while you edit the title."
+        "The next two snippets show parts of a larger app. They depend on server functions and a database that the starters do not include. TodoList turns the current viewer’s records into models. A model holds one task. The row on screen keeps a separate draft while you edit the title.",
+        null,
+        null,
+        null,
+        null,
+        {
+          "anchor": "todo",
+          "topic": "Todo"
+        }
       ],
       [
         "Todo with MongoDB",
@@ -1583,11 +2023,27 @@
       ],
       [
         "Open Bench",
-        "Letterpress has one seat left. Two visitors in different sessions try to reserve it. The first sees the reservation under My seats. The second gets a message to refresh the schedule. The server keeps these reservations in memory, so restarting it clears them."
+        "Letterpress has one seat left. Two visitors in different sessions try to reserve it. The first sees the reservation under My seats. The second gets a message to refresh the schedule. The server keeps these reservations in memory, so restarting it clears them.",
+        null,
+        null,
+        null,
+        null,
+        {
+          "anchor": "bench",
+          "topic": "Open Bench"
+        }
       ],
       [
         "Goat Cafe",
-        "A signed-in customer picks Seafood and changes the cart. After visiting Previous Orders and going Back, the menu still shows the selected category. Opening a receipt by URL loads the customer’s order history and uses the ID in the URL to select the order."
+        "A signed-in customer picks Seafood and changes the cart. After visiting Previous Orders and going Back, the menu still shows the selected category. Opening a receipt by URL loads the customer’s order history and uses the ID in the URL to select the order.",
+        null,
+        null,
+        null,
+        null,
+        {
+          "anchor": "cafe",
+          "topic": "Goat Cafe"
+        }
       ]
     ],
     [
@@ -1615,43 +2071,151 @@
   [
     "/api/",
     "API reference",
-    "Kofu 2 groups its application APIs under @codecomeup/kofu. Import the subpath for the part of the application you’re writing.",
+    "Install @codecomeup/kofu once. Each import below selects part of the same package. For the shelf, address and stock examples, save the named file beside package.json in either starter and run npx mamba --strict followed by its filename. The snippets labeled MambaScript show just the imports.",
     [
       [
         "@codecomeup/kofu/core",
-        "Komponent owns props and state. setState merges changes and schedules a render. mount creates a browser root. hydrate adopts server HTML. Events, Model and Collection handle subscriptions and records.",
+        "Extend Komponent and implement present to return one root element. Read parent inputs through @props. Define state as a method that returns the initial object. Once Kofu creates the component, @state holds that object. Use @setState with a patch or a function of the current state and props. The merge is shallow. To change one nested field, copy its siblings into the new nested object.",
         "grab {Komponent, Events, Model, Collection, mount, hydrate} from '@codecomeup/kofu/core'",
-        "MambaScript"
+        "MambaScript",
+        null,
+        null,
+        {
+          "anchor": "core",
+          "topic": "Components"
+        }
       ],
       [
         "@codecomeup/kofu/view",
-        "Call tags with attributes and text or a synchronous block of children. Use className for a CSS class, onclick for a handler and key for stable sibling identity.",
+        "A view tag takes an optional selector, an attributes object and children. For example, p '.price', 'Free' creates a paragraph with the class price. A block of children must run synchronously. Put onclick on a button and pass a function. Give each list item a stable string or number as its key. In komponent Row, {key: id, title}, Row receives title through @props. Kofu reserves key to match siblings.",
         "grab {main, h1, div, p, button, input, komponent} from '@codecomeup/kofu/view'",
-        "MambaScript"
+        "MambaScript",
+        null,
+        null,
+        {
+          "anchor": "view",
+          "topic": "View tags"
+        }
       ],
       [
         "@codecomeup/kofu/router",
-        "route defines a route tree. matcher validates path and search values. Router owns navigation, loader state, a query client and a store. Link and Outlet are available from the core module.",
-        "grab {Router, route, matcher, redirect} from '@codecomeup/kofu/router'\ngrab {Link, Outlet, QueryClient, createStore, derived, batch} from '@codecomeup/kofu/core'",
-        "MambaScript"
+        "Use route to associate a path with a page. A matcher checks an address against those patterns. A Router can also navigate, run loaders and keep the current result. Use Link to build a navigable anchor and Outlet to show the child of a nested route. Import these two from core. Matchers are useful on their own when you want to test a URL without loading a page.",
+        "grab {Router, route, matcher, redirect} from '@codecomeup/kofu/router'\ngrab {Link, Outlet} from '@codecomeup/kofu/core'",
+        "MambaScript",
+        null,
+        null,
+        {
+          "anchor": "router",
+          "topic": "Router"
+        }
       ],
       [
         "@codecomeup/kofu/server",
         "serve returns middleware for an Express app. Pass routes and a context factory to serve pages. anonymousViewer reads a browser identity in that factory. serverFn defines an action. Use problem for a client error with a message you are willing to show the visitor. In the starter, listen starts the HTTP server on the configured port and returns the server.",
         "grab {serve, listen, anonymousViewer, serverFn, problem} from '@codecomeup/kofu/server'",
-        "MambaScript"
+        "MambaScript",
+        null,
+        null,
+        {
+          "anchor": "server",
+          "topic": "Server functions"
+        }
       ],
       [
         "@codecomeup/kofu/core/render",
-        "render accepts a component type and props. It returns escaped HTML and releases subscriptions. Use it in server code only.",
+        "Call render with a component type and a props object on the server. It returns an HTML string, escapes text and releases temporary subscriptions. Pass in the data you already loaded. Rendering does not run browser mount hooks. To check a label containing an ampersand, run the receipt example in Server rendering.",
         "grab {render} from '@codecomeup/kofu/core/render'",
-        "MambaScript"
+        "MambaScript",
+        null,
+        null,
+        {
+          "anchor": "render",
+          "topic": "HTML rendering"
+        }
+      ],
+      [
+        "mount and hydrate",
+        "For a browser-only widget, mount Widget, host, props creates a root in the host element. Keep the returned root. Use root.update with the next props and root.unmount() to remove the widget and its listeners. For a starter page with server HTML, use hydrate {routes} in client.mamba. It finds the element with ID kofu, reads the route snapshot and returns a promise for the root. Use one entry point per host.",
+        null,
+        null,
+        null,
+        null,
+        {
+          "anchor": "roots",
+          "topic": "Browser roots"
+        }
+      ],
+      [
+        "When component methods run",
+        "Kofu calls komponentGenesis after initializing state, including during server rendering. Start browser-only work in komponentDidMount. After a later update, komponentDidUpdate runs for components that presented again. Pair a timer or a document listener with cleanup in komponentWillUnmount. For subscriptions made through @listenTo, Kofu calls stopListening when the component leaves."
+      ],
+      [
+        "createStore, derived and batch",
+        "Use createStore for a value that several readers need. A store provides get, set and subscribe. You can pass a replacement value or a function of the current value to set. A subscriber receives later changes and subscribe returns a function that stops listening. A derived value offers get and subscribe. Use batch for a synchronous group of writes. Follow the total.mamba experiment in Events and reactivity to see which values reach a listener.",
+        "grab {createStore, derived, batch} from '@codecomeup/kofu/core'",
+        "MambaScript",
+        null,
+        null,
+        {
+          "anchor": "stores",
+          "topic": "Stores"
+        }
+      ],
+      [
+        "Model and Collection",
+        "Run npx mamba --strict shelf.mamba. The first line printed is Atlas. Which book comes first after the insert? A collection looks up an ID with get and a position with at. Each item is a model, so the second get on a line reads one of its fields. Each model in the collection needs a unique string or numeric ID.",
+        "grab {Collection} from '@codecomeup/kofu/core'\n\nbooks = make Collection [{id: 7, title: 'Atlas'}]\npresent books.at(0).get 'title'\nbooks.add {id: 3, title: 'Birds'}, {at: 0}\nbooks.get(7).set 'title', 'World Atlas'\npresent books.at(0).get 'title'\npresent books.get(7).get 'title'",
+        "shelf.mamba",
+        null,
+        null,
+        {
+          "anchor": "models",
+          "topic": "Records"
+        }
+      ],
+      [
+        "Check the identity",
+        "Look for Birds, then World Atlas. The insert moved book 7 to position 1, yet the ID lookup still found it. Calling set updates the model in memory. To persist a change, configure a service for the model and use save. A model can define validate to reject a proposed record before it replaces the current attributes."
+      ],
+      [
+        "matcher and href",
+        "Run npx mamba --strict address.mamba. The matcher turns the name and values into /books/7?page=2. Calling it with that path returns the matching record. Because both fields use Int, adding one to the page prints 3. Replace result = match path with result = match '/books/7?page=two'. The conversion fails before any loader runs.",
+        "grab {Komponent} from '@codecomeup/kofu/core'\ngrab {route, matcher} from '@codecomeup/kofu/router'\ngrab {p} from '@codecomeup/kofu/view'\n\nblueprint Book inheritsFrom Komponent\n  present: -> p 'Reading'\n\nchapter = route '/books/:id', Book,\n  name: 'book'\n  params: {id: 'Int'}\n  search: {page: 'Int'}\n\nmatch = matcher [chapter]\npath = match.href {name: 'book', params: {id: 7}, search: {page: 2}}\npresent path\nresult = match path\npresent result.search.page + 1",
+        "address.mamba",
+        null,
+        null,
+        {
+          "anchor": "matcher",
+          "topic": "Match URLs"
+        }
+      ],
+      [
+        "QueryClient",
+        "Use one key for each distinct result. Include the inputs that can change the answer. Run npx mamba --strict stock.mamba. Calling peek reads a cached value without fetching. Calling invalidate with a prefix drops matching entries. Predict which values remain when the prefix includes book 7.",
+        "grab {QueryClient} from '@codecomeup/kofu/core'\n\ncache = make QueryClient()\ncache.set ['stock', 7], 4\ncache.set ['stock', 8], 2\ncache.invalidate ['stock', 7]\npresent cache.peek(['stock', 7]) orElse 'Missing'\npresent cache.peek ['stock', 8]",
+        "stock.mamba",
+        null,
+        null,
+        {
+          "anchor": "queries",
+          "topic": "Query cache"
+        }
+      ],
+      [
+        "Read through the cache",
+        "The output is Missing and 2. Change the prefix to ['stock'] to remove both. The first read still prints Missing. The second now returns undefined. To load a value, pass a key and a function to fetch. The function receives an abort signal. Calls for the same key can share an in-flight request. The staleTime option sets how long a completed value can satisfy another fetch, in milliseconds. Create a separate client per server request when the results belong to a visitor."
       ],
       [
         "Where does Express hand off to Kofu?",
         "In a fresh basic starter, open main.mamba. Replace just the line app.use serve {routes, context} with these three registrations. Leave listen app, port at the end. Start with npm run dev. Try each path below at the same origin. Which handler ends each visit?",
         "app.get '/api/board', (req, res) ->\n  res.json {name: 'Guild board', open: yes}\n\napp.use serve {routes, context}\n\napp.use (req, res) ->\n  res.status(404).json {message: 'No such path'}",
-        "main.mamba"
+        "main.mamba",
+        null,
+        null,
+        {
+          "anchor": "express",
+          "topic": "Express"
+        }
       ],
       [
         "Check three document requests",
@@ -1663,8 +2227,8 @@
       ]
     ],
     [
-      "Which import should a browser component avoid?",
-      "Render helpers, database clients and request handlers belong on the server. Use view tags, components and the client proxy generated for a named server action."
+      "You insert a new book at position 0. Which expression still finds the original Atlas? If the cache key for its stock is ['stock', 7], which invalidation also drops the stock for book 8?",
+      "books.get(7) follows Atlas even after its position changes. books.at(0) now returns Birds. Calling cache.invalidate ['stock'] removes both entries because their keys start with the same item. Use ['stock', 7] to remove only the first book’s stock."
     ],
     [
       "Layers",
@@ -1690,21 +2254,35 @@
     "Kofu 2.0.4 pairs with MambaScript 2.0.4. The generator uses the same versions for both templates. Start with the counter below or use the full-stack starter in Getting started to call a server function.",
     [
       [
-      "Create a counter",
-      "Use Node.js 22.15 or newer. Run these commands in a terminal from a folder that doesn’t already contain my-app. The generator creates the folder and starter files. Installing the framework gives this project its own kofu command.",
-      "npx @codecomeup/create-kofu-app@2.0.4 my-app --template basic\ncd my-app\nnpm install",
-        "Terminal"
+        "Create a counter",
+        "Use Node.js 22.15 or newer. Run these commands in a terminal from a folder that doesn’t already contain my-app. The generator creates the folder and starter files. Installing the framework gives this project its own kofu command.",
+        "npx @codecomeup/create-kofu-app@2.0.4 my-app --template basic\ncd my-app\nnpm install",
+        "Terminal",
+        null,
+        null,
+        {
+          "anchor": "starter",
+          "topic": "Create a project"
+        }
       ],
-    [
-      "Check the starter",
-      "Save PORT=3000 in a file named .env beside package.json. Run npm run dev and open the address it prints. Click Count 0 once. You should see Count 1. Refresh to reset it, then press Ctrl+C in the terminal to stop the server. For a greeting that uses a server action, follow Getting started with the fullstack template.",
-      null,
-      null,
-      "/docs/"
-    ],
+      [
+        "Check the starter",
+        "Save PORT=3000 in a file named .env beside package.json. Run npm run dev and open the address it prints. Click Count 0 once. You should see Count 1. Refresh to reset it, then press Ctrl+C in the terminal to stop the server. For a greeting that uses a server action, follow Getting started with the fullstack template.",
+        null,
+        null,
+        "/docs/"
+      ],
       [
         "Moving from version 1",
-        "The unscoped kofujs package is the earlier framework. Keep your existing project intact and generate a new one alongside it. Port one route, replace JSX with view tags, and move browser-only work into komponentDidMount. Confirm that the initial HTML and the first interactive render agree before moving a second route."
+        "The unscoped kofujs package is the earlier framework. Keep your existing project intact and generate a new one alongside it. Port one route, replace JSX with view tags, and move browser-only work into komponentDidMount. Confirm that the initial HTML and the first interactive render agree before moving a second route.",
+        null,
+        null,
+        null,
+        null,
+        {
+          "anchor": "migration",
+          "topic": "Upgrade from v1"
+        }
       ],
       [
         "What the framework handles",

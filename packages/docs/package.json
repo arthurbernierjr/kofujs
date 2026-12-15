@@ -5,7 +5,8 @@
   "scripts": {
     "build": "kofu build && node dist/main.js",
     "start": "node dist/main.js preview",
-    "test": "mamba --strict tests/site.mamba"
+    "test": "mamba --strict tests/site.mamba",
+    "prebuild": "npm ci --include=dev --no-audit --no-fund"
   },
   "dependencies": {
     "express": "5.3.0",

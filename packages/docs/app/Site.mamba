@@ -22,27 +22,38 @@ repo = 'https://github.com/arthurbernierjr/kofujs'
 
 entries = pages.slice 1
 
-# Rank title matches before snippet matches. Preserve reading order within each group.
+# Keep established course links and short topic links stable across edits.
+# Other headings still need a target when search hits a code sample.
+sectionId = (part, index) -> part[6]?.anchor or "section-#{index + 1}"
+
+# Return one destination per guide. Prefer its title, then the first
+# matching section, then supporting material such as the practice question.
 findPages = (phrase, snippets) ->
   query = phrase.trim().toLowerCase()
   titles = []
   others = []
+  includes = (fields) -> fields.join(' ').toLowerCase().includes query
   forEvery page in entries
-    if page[1].toLowerCase().includes query
-      titles.push page
-    otherwise
-      # Search what readers see, including the live code in place of @Counter.
-      [path, title, intro, sections, practice, steps, captions, picture] = page
-      body = [path, intro, practice, steps, captions, picture?.alt].join ' '
-      forEvery part in sections
-        [heading, prose, source, filename] = part
-        if source is '@Counter'
-          source = snippets.Counter
-        body += ' ' + [heading, prose, source, filename].join ' '
-      if path is '/examples/'
-        body += ' ' + Object.values(snippets).join ' '
-      if body.toLowerCase().includes query
-        others.push page
+    [path, title, intro, sections, practice, steps, captions, picture] = page
+    if includes [title]
+      titles.push [path, title]
+      continue
+    if path is '/examples/' and includes Object.values(snippets)
+      others.push [path + '#lab', title, 'Live preview']
+      continue
+    matches = (part) ->
+      [heading, prose, source, filename] = part
+      if source is '@Counter'
+        source = snippets.Counter
+      includes [heading, prose, source, filename, part[6]?.topic]
+    index = sections.findIndex matches
+    if index >= 0
+      part = sections[index]
+      others.push [path + '#' + sectionId(part, index), title, part[0]]
+    otherwise if includes practice
+      others.push [path + '#practice', title, 'Try it yourself']
+    otherwise if includes [path, intro, steps, captions, picture?.alt]
+      others.push [path, title]
   titles.concat others
 
 # Function · mark
@@ -96,6 +107,9 @@ blueprint Docs inheritsFrom Komponent
   # solution hidden.
   # Example    The initial query is empty, so opening search lists all articles.
   state: ->
+    # Hash navigation can trigger popstate. These static routes have no
+    # loader, so keep this document’s original snapshot through Back and Forward.
+    snapshot: @props.data
     query: ''
     open: no
     menu: no
@@ -164,7 +178,8 @@ blueprint Docs inheritsFrom Komponent
       @setState {open: yes, menu: no}
       return
     if event.key is 'Escape'
-      field.blur()
+      if @state.open and event.target.closest('.search')
+        field.focus()
       @setState {open: no, menu: no, query: ''}
       return
     if event.metaKey or event.ctrlKey or event.altKey or event.shiftKey or event.isComposing
@@ -218,17 +233,21 @@ blueprint Docs inheritsFrom Komponent
   # before comparing each article.
   # Example    A query for ' KOFU ' matches the same pages as 'kofu'.
   finder: ->
-    matches = if @state.open then findPages(@state.query, @props.data.snippets) otherwise []
+    matches = if @state.open then findPages(@state.query, @state.snapshot.snippets) otherwise []
     # Function · row
-    # Convert the matching record to a named link using its canonical path.
-    # Example    row pages[1] links to the first guide.
-    row = (page) -> a {href: page[0]}, page[1]
+    # Include the heading so readers can distinguish hits in different lessons.
+    close = => @setState open: no
+    row = ([href, title, heading]) ->
+      a {href, onclick: close}, ->
+        span title
+        if heading
+          span '.result-heading', heading
     # Callback · div
     # Use a visible query as the source of truth for the field and hide its shortcut
     # hint once the reader starts typing.
     # Example    Focusing an empty field shows the complete index.
     div '.search', =>
-      input '#search', {type: 'search', 'aria-label': 'Search docs', placeholder: 'Search docs', oninput: @search, onfocus: @show, onclick: @show, value: @state.query, autocomplete: 'off'}
+      input '#search', {type: 'search', 'aria-label': 'Search docs', placeholder: 'Search docs', oninput: @search, onfocus: @show, onclick: @show, value: @state.query, autocomplete: 'off', 'aria-keyshortcuts': 'Control+k Meta+k'}
       unless @state.query
         span '.shortcut', 'Ctrl K'
       if @state.open
@@ -238,7 +257,7 @@ blueprint Docs inheritsFrom Komponent
         div '.results', ->
           row item forEvery item in matches
           unless matches.length
-            p 'No matching pages'
+            p {role: 'status'}, 'No matching pages'
 
   # Method · Docs.top
   # Build the shared header for the active catalogue index. Its controls are siblings
@@ -344,7 +363,7 @@ blueprint Docs inheritsFrom Komponent
     # Callback · section
     # Make the lab an anchor target for links directly to the working examples.
     # Example    A link ending in #lab lands on the example selector.
-    section '#lab', =>
+    section '#lab', {tabindex: -1, 'aria-label': 'Live examples'}, =>
       # Callback · div
       # Use the widget registry for labels, keeping selectors aligned with available
       # examples.
@@ -356,7 +375,7 @@ blueprint Docs inheritsFrom Komponent
       # and experimentation.
       # Example    Change a counter by clicking the button described in its source.
       div '.pair', =>
-        @snippet @props.data.snippets[chosen], "#{chosen}.mamba", 'example'
+        @snippet @state.snapshot.snippets[chosen], "#{chosen}.mamba", 'example'
         # Callback · div
         # Separate the working component from the code pane and label it explicitly.
         # Example    A reader can click Reverse only in the preview.
@@ -478,7 +497,7 @@ blueprint Docs inheritsFrom Komponent
     # Callback · Exercise
     # Expose the reveal state as well as the answer to screen readers.
     # Example    The button reads Hide answer while the solution is open.
-    div '.practice', ->
+    div '#practice.practice', {tabindex: -1}, ->
       strong 'Try it yourself'
       p exercise[0]
       button {type: 'button', onclick: toggle, 'aria-expanded': visible}, if visible then 'Hide answer' otherwise 'Show an answer'
@@ -511,12 +530,9 @@ blueprint Docs inheritsFrom Komponent
         # A lesson can send readers straight to its exercise. Keep the fragment
         # stable when the heading changes, e.g. /docs/actions/#pack-preview.
         lesson = part[6]
-        if lesson
-          h2 {id: lesson.anchor}, part[0]
-        otherwise
-          h2 part[0]
+        h2 {id: sectionId(part, i), tabindex: -1}, part[0]
         p part[1]
-        if lesson
+        if lesson?.url
           a '.official', {href: lesson.url}, lesson.label + ' ↗'
         if part[4]
           label = if part[5] then 'React Router rendering' otherwise if part[4] is '/examples/' then 'Open the live counter' otherwise part[0]
@@ -524,7 +540,7 @@ blueprint Docs inheritsFrom Komponent
         if part[5]
           a '.official', {href: part[5]}, 'Read about Astro islands ↗'
       if part[2]
-        source = if part[2] is '@Counter' then @props.data.snippets.Counter otherwise part[2]
+        source = if part[2] is '@Counter' then @state.snapshot.snippets.Counter otherwise part[2]
         @snippet source, part[3], "sample-#{i}"
     # Callback · div
     # Keep navigation and the article in separate columns at wide widths, both inside
@@ -541,10 +557,19 @@ blueprint Docs inheritsFrom Komponent
       # Lead with the page goal. Follow the illustrated steps with examples, an exercise
       # and a next-page link.
       # Example    Releases ends the sequence with a link back to the API.
-      div '.body', =>
+      div '#article.body', {tabindex: -1}, =>
         a '.back', {href: '/'}, 'Kofu  /  2.0.4'
         h1 item[1]
         p '.intro', item[2]
+        # A compact index lets readers try the core exercise before moving
+        # to the longer, independent examples in the same guide.
+        nav '.outline', {'aria-label': 'On this page'}, ->
+          strong 'On this page'
+          if item[0] is '/examples/'
+            a {href: '#lab'}, 'Live preview'
+          forEvery part in item[3] when part[6]?.topic
+            a {href: '#' + part[6].anchor}, part[6].topic
+          a {href: '#practice'}, 'Try it yourself'
         @trace item
         if item[0] is '/examples/'
           @lab()
@@ -570,12 +595,14 @@ blueprint Docs inheritsFrom Komponent
   # hydration.
   # Example    Page zero shows the lab homepage and pages above zero show articles.
   present: ->
-    index = @props.data.index
+    index = @state.snapshot.index
     # Callback · div
     # Apply one theme to the entire document shell so navigation and examples stay
     # visually consistent.
     # Example    Choosing light removes the dark class.
     div {className: if @state.dark then 'site dark' otherwise 'site'}, =>
+      target = if index is 0 then '#lab' otherwise '#article'
+      a '.skip', {href: target}, 'Skip to content'
       @top index
       # Callback · main
       # Give the active content a single main landmark, keeping navigation outside it.

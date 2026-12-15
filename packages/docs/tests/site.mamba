@@ -7,6 +7,7 @@ grab assert from 'node:assert/strict'
 grab {readFileSync, readdirSync} from 'node:fs'
 grab path from 'node:path'
 grab {once} from 'node:events'
+grab {execFileSync} from 'node:child_process'
 grab express from 'express'
 grab {chromium} from 'playwright'
 grab {cs2js} from 'mambascript'
@@ -56,6 +57,21 @@ examples = ->
     assert.doesNotMatch file, /\.map$|\.env|node_modules|main\.js/
     if /\.(js|css|html|svg)$/.test file
       assert.doesNotMatch read("dist/site/#{file}"), /\/home\/|\/Users\/|\/var\/www\/|mongodb(\+srv)?:\/\/|\.server\.mamba\.js|sourceMappingURL=/
+
+# Execute the standalone examples exactly as copied. Keep this list explicit
+# so examples involving browser actions or external services are excluded.
+standalone = ->
+  outputs =
+    'total.mamba': ['Started at 1000', 'Changed to 1200', 'Now 400']
+    'shelf.mamba': ['Atlas', 'Birds', 'World Atlas']
+    'address.mamba': ['/books/7?page=2', '3']
+    'stock.mamba': ['Missing', '2']
+  forEvery filename, expected of outputs
+    samples = pages.flatMap (page) -> page[3].filter (part) -> part[3] is filename
+    assert.equal samples.length, 1, filename
+    input = cs2js samples[0][2], {bare: yes, modules: 'cjs', typeCheck: 'error'}
+    actual = execFileSync process.execPath, ['-'], {input, encoding: 'utf8'}
+    assert.deepEqual actual.trim().split(/\r?\n/), expected, filename
 
 # Function · browse
 # Open an isolated browser context with clipboard access to test the published documentation controls.
@@ -114,6 +130,11 @@ browse = (browser, url) ->
       assert.deepEqual waitForIt(hrefs('.actions a')), ['/docs/', '/examples/']
       assert.deepEqual waitForIt(hrefs('.topics a')), order.slice(1, 4)
     otherwise
+      # Every outline entry should be usable with plain HTML and should have
+      # exactly one target, including links imported from the course.
+      forEvery anchor in waitForIt hrefs('.outline a')
+        assert.match anchor, /^#[a-z0-9-]+$/
+        assert.equal waitForIt(page.locator(anchor).count()), 1, anchor
       current = order.indexOf item[0]
       assert.deepEqual waitForIt(hrefs('.side a')), order
       assert.deepEqual waitForIt(hrefs('.side a[aria-current=page]')), [item[0]]
@@ -169,12 +190,24 @@ browse = (browser, url) ->
   waitForIt page.locator('#search').fill 'components'
   assert.deepEqual waitForIt(hrefs('.results a:first-child')), ['/docs/components/']
   waitForIt page.locator('#search').fill '@state.count'
-  # The gate counter reads @state.count during hydration and on each click.
-  assert.deepEqual waitForIt(hrefs('.results a')), ['/docs/components/', '/docs/events/', '/docs/hydration/', '/examples/']
+  # Code matches open the relevant section inside each guide.
+  assert.deepEqual waitForIt(hrefs('.results a')), ['/docs/components/#counter', '/docs/events/#section-4', '/docs/hydration/#click', '/examples/#lab']
   waitForIt page.locator('#search').fill '@rounds.next'
-  assert.deepEqual waitForIt(hrefs('.results a')), ['/docs/internals/']
+  assert.deepEqual waitForIt(hrefs('.results a')), ['/docs/internals/#keys']
   waitForIt page.locator('#search').fill 'loadBook'
-  assert.deepEqual waitForIt(hrefs('.results a')), ['/docs/routing/']
+  assert.deepEqual waitForIt(hrefs('.results a')), ['/docs/routing/#library']
+  waitForIt page.keyboard.press 'Enter'
+  waitForIt page.waitForURL url + '/docs/routing/#library'
+  assert.equal waitForIt(page.locator(':target').innerText()), 'Give the library a door'
+  waitForIt page.locator('.outline a[href="#practice"]').click()
+  waitForIt page.locator('.practice button').click()
+  waitForIt page.goBack()
+  waitForIt page.waitForURL url + '/docs/routing/#library'
+  assert.equal waitForIt(page.locator('h1').innerText()), 'Routes and loaders'
+  waitForIt page.goForward()
+  waitForIt page.waitForURL url + '/docs/routing/#practice'
+  assert.equal waitForIt(page.locator('.solution').innerText()), pages[5][4][1]
+  waitForIt page.keyboard.press 'Control+k'
   waitForIt page.locator('#search').fill 'no such topic'
   waitForIt page.keyboard.press 'Enter'
   assert.equal waitForIt(page.locator('.results p').innerText()), 'No matching pages'
@@ -246,6 +279,7 @@ preview = ->
 # the runner waits for its result and reports failures under this case.
 # Example    mamba --strict tests/site.mamba
 test 'Docs and published snippets agree under both strict parsers', examples
+test 'Standalone examples print the results predicted in the guides', standalone
 # Test · Rendered pages, links, mobile navigation, search, previews and private release artifacts
 # Register preview as the handler for “Rendered pages, links, mobile navigation, search, previews and
 # private release artifacts” so the runner waits for its result and reports failures under this case.

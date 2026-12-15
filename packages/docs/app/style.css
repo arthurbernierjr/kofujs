@@ -165,3 +165,15 @@ h2{font-size:27px;margin:40px 0 14px}
 .official{display:inline-block;color:var(--accent);margin:10px 18px 0 0;text-decoration:underline;text-underline-offset:4px}
 .body h2{overflow-wrap:anywhere}
 @media(max-width:560px){.stations{display:grid;grid-template-columns:1fr 1fr;gap:9px;background:none}.stations button{padding:10px 6px}.pathhead{font-size:11px}.pathway p{min-height:5.1em}}
+
+/* Keep the first keyboard stop visible above the header when focused. */
+.skip{position:absolute;top:8px;left:5%;z-index:5;transform:translateY(-160%);padding:10px 16px;border-radius:8px;background:var(--accent);color:var(--paper)}
+.skip:focus{transform:none;color:var(--paper)}
+.outline{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 20px;margin-top:22px;max-width:66ch;padding:12px 0;border-block:1px solid var(--line)}
+.outline strong{width:100%;font-size:15px}
+.outline a{padding-block:4px;color:var(--accent);text-decoration:underline;text-underline-offset:4px}
+.outline a:hover{text-decoration-thickness:2px}
+.body :target{scroll-margin-top:24px}
+.body h2:target{color:var(--accent)}
+.results{width:min(340px,84vw);min-width:0;overflow-wrap:anywhere}
+.result-heading{display:block;font-size:14px;color:var(--muted)}
