@@ -11,7 +11,7 @@
     "readiness": "npm --prefix server run readiness",
     "verify": "npm run test:unit && npm --prefix core run test:browser && npm --prefix server run test:mobile && npm --prefix server run test:integration && npm --prefix server run test:workspace && npm run test:alpha && npm --prefix server run test:cafe",
     "deployment": "npm run launch:build && npm --prefix server run deployment",
-    "audit": "pnpm audit && npm --prefix .. audit --omit=dev",
+    "audit": "pnpm audit && npm --prefix .. audit --include=dev && npm --prefix core audit --include=dev && npm --prefix server audit --include=dev && npm --prefix docs audit --include=dev && npm --prefix ../editor audit --include=dev",
     "benchmark": "npm run build && npm --prefix server run benchmark",
     "production:check": "npm run audit && npm run release:check && npm --prefix server run deployment",
     "release:check": "npm run verify && npm run readiness && npm --prefix server run benchmark",

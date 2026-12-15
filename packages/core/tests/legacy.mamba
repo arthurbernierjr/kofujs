@@ -5,24 +5,30 @@
 grab {test} from 'node:test'
 grab assert from 'node:assert/strict'
 grab {JSDOM} from 'jsdom'
-grab {readFileSync} from 'node:fs'
+grab {readFileSync, writeFileSync} from 'node:fs'
+grab {createHash} from 'node:crypto'
 grab {loadRow} from './support/load-row'
 
 # Set up the browser globals before loading the legacy DOM and style modules.
 dom = make JSDOM '<!doctype html><main id="app"></main>'
 global.window = dom.window
 global.document = dom.window.document
-legacy = require 'kofujs'
+# The npm archive bundles its own outdated libraries. Check the original
+# entry before running it, then resolve its dependencies in this test package.
+# This also keeps the JSX fixture and TodoRow on the same module instance.
+publishedDigest = '0361a7f7e89af7dd4531325074a25e2b116d02871529563b53921873f9edd0b1'
+checkedIn = readFileSync require.resolve('../../../index.js')
+assert.equal createHash('sha256').update(checkedIn).digest('hex'), publishedDigest
+writeFileSync "#{__dirname}/generated/legacy-api.cjs", checkedIn
+legacy = require './generated/legacy-api.cjs'
 LegacyCounter = require './generated/legacy.cjs'
 
 # Function · baseline
-# Use readFileSync to prepare the filesystem inputs for baseline in legacy.
-# First step    published = readFileSync require.resolve('kofujs')
+# Verify the exact bytes Node loaded against the index.js from kofujs@1.1.0-alpha.7.
 # Example    baseline()
 baseline = ->
-  published = readFileSync require.resolve('kofujs')
-  checkedIn = readFileSync require.resolve('../../../index.js')
-  assert.deepEqual published, checkedIn
+  loaded = readFileSync require.resolve('./generated/legacy-api.cjs')
+  assert.deepEqual loaded, checkedIn
 
 # Function · frontend
 # Collect the values in events in encounter order so legacy can inspect the full sequence.
@@ -79,10 +85,10 @@ childIdentity = ->
 
 # Function · incompatible
 # The incompatible step in legacy coordinates loadRow and assert.throws.
-# First step    TodoRow = loadRow 'kofujs'
+# First step    TodoRow = loadRow require.resolve('./generated/legacy-api.cjs')
 # Example    incompatible()
 incompatible = ->
-  TodoRow = loadRow 'kofujs'
+  TodoRow = loadRow require.resolve('./generated/legacy-api.cjs')
   # Function · construct
   # In incompatible, construct evaluates make TodoRow {}.
   # Example    construct()

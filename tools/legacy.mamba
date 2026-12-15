@@ -1,0 +1,84 @@
+# Build the version 1 library and demo without changing the archived npm entry
+# or the checked-in demo. Kofu 2 has an independent build under packages/.
+grab {build, context} from 'esbuild'
+grab {cpSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs'
+grab path from 'node:path'
+
+mode = process.argv[2]
+root = path.resolve __dirname, '..'
+output = path.join root, 'dist/legacy/demo'
+options =
+  absWorkingDir: root
+  bundle: yes
+  platform: 'browser'
+  define: {global: 'globalThis'}
+
+# Function · demo
+# Provide the original JSX factory and a local shell for deep links. Only
+# watch mode subscribes to esbuild's change events. Example    npm run watch
+demo = ->
+  mkdirSync output, {recursive: yes}
+  cpSync path.join(root, 'public/assets'), path.join(output, 'assets'), {recursive: yes}
+  shell = readFileSync path.join(root, 'src/templates/template.html'), 'utf8'
+  html = shell.replace('href="assets/', 'href="/assets/').replace('</body>', '<script src="/js/App.js"></script></body>')
+  writeFileSync path.join(output, 'index.html'), html
+  options.entryPoints = ['src/example/index.js']
+  options.outfile = path.join output, 'js/App.js'
+  options.loader = {'.js': 'jsx'}
+  options.jsxFactory = 'h'
+  if mode is 'demo'
+    return waitForIt build options
+  if mode is 'watch'
+    options.footer = {js: "new EventSource('/esbuild').addEventListener('change', () => location.reload())"}
+  port = Number(process.env.PORT or 8000)
+  unless Number.isInteger(port) and port >= 0 and port <= 65535
+    panic make Error 'PORT must be an integer from 0 to 65535.'
+  session = waitForIt context options
+  attempt
+    waitForIt session.rebuild()
+    waitForIt session.watch() if mode is 'watch'
+    address = waitForIt session.serve {host: '127.0.0.1', port, servedir: output, fallback: path.join(output,'index.html')}
+    present "Kofu 1 demo at http://127.0.0.1:#{address.port}"
+  onFail error
+    waitForIt session.dispose()
+    panic error
+
+# Function · umd
+# Keep the global names expected by the original script-tag consumers.
+# The npm fixture at the root must remain byte-for-byte unchanged.
+# Example    npm run pre
+umd = ->
+  {rollup} = require 'rollup'
+  globals =
+    snabbdom: 'snabbdom'
+    'snabbdom/modules/class': 'classModule'
+    'snabbdom/modules/eventlisteners': 'eventModule'
+    'snabbdom/modules/props': 'propsModule'
+    'snabbdom/modules/dataset': 'dataSetModule'
+    'snabbdom/modules/attributes': 'attributeModule'
+    'snabbdom/h': 'h$2'
+    rxjs: 'rx'
+    'lodash.map': 'map'
+    'lodash.filter': 'filter'
+    'lodash.reduce': 'reduce'
+    jss: 'jss'
+    'jss-preset-default': 'preset'
+    color: 'color'
+    'vanilla-router': 'Router'
+  graph = waitForIt rollup {input: path.join(root,'framework.js'), external: Object.keys(globals)}
+  attempt
+    waitForIt graph.write {file: path.join(root,'dist/legacy/index.js'), format: 'umd', name: 'myBundle', globals}
+  regardless
+    waitForIt graph.close()
+
+if mode is 'umd'
+  waitForIt umd()
+otherwise if mode is 'library'
+  options.entryPoints = ['lib/kofu-framework/index.js']
+  options.outfile = 'webpacked.js'
+  options.minify = yes
+  waitForIt build options
+otherwise if mode in ['demo', 'watch', 'serve']
+  waitForIt demo()
+otherwise
+  panic make Error 'Choose library, umd, demo, watch or serve.'

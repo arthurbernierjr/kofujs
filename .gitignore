@@ -145,3 +145,6 @@ test-results/
 
 /packages/COMPONENTS-AND-EDITOR.md
 /packages/RELEASE.md
+
+# Generated version 1 browser library
+/webpacked.js

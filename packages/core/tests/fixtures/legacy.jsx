@@ -1,5 +1,5 @@
 // Native subclass and JSX are intentional here. This is the original consumer API.
-const { Komponent, h } = require('kofujs')
+const { Komponent, h } = require('../generated/legacy-api.cjs')
 
 // LegacyCounter freezes the original lifecycle and JSX behavior for comparison.
 // Example    mount this counter, click once and compare the event log with Kofu.

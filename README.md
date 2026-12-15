@@ -49,4 +49,16 @@ Save, wait for Kofu to rebuild, then refresh. The first greeting should stay the
 
 Kofu 2 uses `@codecomeup/kofu`, which includes the `kofu` command. The starter is `@codecomeup/create-kofu-app`. The [unscoped kofujs package](https://www.npmjs.com/package/kofujs) and the legacy JavaScript code at the root of this repository belong to version 1. Keep existing apps intact while [moving one route at a time](https://kofu.codecomeup.com/releases/). Version 2 development happens in [packages](packages/).
 
+### Run the original demo
+
+For version 1 only, run `npm ci` at the repository root and then `npm start`. Open the printed loopback address. Choose `npm run watch` for a browser refresh when you edit the JSX. The MambaScript build uses esbuild and keeps the original distribution and demo files intact.
+
+| Root command | Output |
+| --- | --- |
+| `npm run build:fw` | Static demo in `dist/legacy/demo/` |
+| `npm run build` | Browser library in `webpacked.js` |
+| `npm run compile` or `npm run pre` | Rollup UMD build in `dist/legacy/index.js` |
+
+Run `npm --prefix packages run audit` to include both generations of tooling, the docs and the editor in dependency checks.
+
 [Code Come Up](https://codecomeup.com/), a technical education lab by Big Poppa Code, maintains Kofu, MambaScript and their related packages. Kofu is available under the [MIT License](LICENSE).

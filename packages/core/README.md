@@ -101,7 +101,7 @@ npm --prefix packages/core run test:browser
 
 ## Test boundaries
 
-[Legacy tests](tests/legacy.mamba) compare the version 1 npm entry with the checked-in distribution, then exercise JSX, styles, lifecycle, DOM clicks and the original inheritance failure. [Construction tests](tests/komponent.mamba) exercise the MambaScript base and native JS subclasses. [Todo tests](tests/todo.mamba) cover the row and its actions. [Parity tests](tests/parity.mamba) compare strict compiler output across both parsers in both module formats.
+[Legacy tests](tests/legacy.mamba) verify the checked-in entry against the SHA-256 digest of `index.js` from `kofujs@1.1.0-alpha.7`. The test copies that file into the generated fixture directory so it resolves freshly installed dependencies. This avoids installing the old archive’s bundled dependency tree. The tests exercise JSX, styles, lifecycle, DOM clicks and the original inheritance failure. [Construction tests](tests/komponent.mamba) exercise the MambaScript base and native JS subclasses. [Todo tests](tests/todo.mamba) cover the row and its actions. [Parity tests](tests/parity.mamba) compare strict compiler output across both parsers in both module formats.
 
 [Data tests](tests/data.mamba) cover event ownership, validation, index integrity and reset behavior. [Page tests](tests/page.mamba) mount the complete TodoPage, change models directly, submit forms, filter, simulate failures and verify that repeated unmounting leaves no page listeners. A second Chromium test runs the full workflow with the app stylesheet at phone width.
 
