@@ -3,23 +3,47 @@
 # contains the URL, title, introduction, sections, exercise, diagram labels
 # and captions. The server supplies the selected page index and example text.
 
-grab {Komponent} from '@kofu/core'
-grab {a, div, p, h1, h2, pre, code, span, strong, main, img, header, nav, footer, input, button, section, komponent} from '@kofu/view'
-grab {route} from '@kofu/router'
+grab {Komponent} from '@codecomeup/kofu/core'
+grab {a, div, p, h1, h2, pre, code, span, strong, main, img, header, nav, footer, input, button, section, komponent} from '@codecomeup/kofu/view'
+grab {route} from '@codecomeup/kofu/router'
 grab {Counter} from './Counter'
 grab {Toggle} from './Toggle'
 grab {List} from './List'
 
 pages = require './pages.json'
 widgets = {Counter, Toggle, List}
+# Keep the experiment next to the live control and the code ready to copy.
+experiments = {
+  Counter: 'Click + twice, then − once. Each button passes a different amount to step.'
+  Toggle: 'Press the switch twice. One value controls both the label and aria-pressed.'
+  List: 'Reverse the list. Sky moves to the top and keeps the same key.'
+}
 repo = 'https://github.com/arthurbernierjr/kofujs'
 
 entries = pages.slice 1
-# Function · nextPage
-# Return the following catalogue entry. The article supplies a fallback when the
-# reader reaches the end.
-# Example    nextPage 0 finds the first guide after the homepage.
-nextPage = (index) -> pages[index + 1]
+
+# Rank title matches before snippet matches. Preserve reading order within each group.
+findPages = (phrase, snippets) ->
+  query = phrase.trim().toLowerCase()
+  titles = []
+  others = []
+  forEvery page in entries
+    if page[1].toLowerCase().includes query
+      titles.push page
+    otherwise
+      # Search what readers see, including the live code in place of @Counter.
+      [path, title, intro, sections, practice, steps, captions, picture] = page
+      body = [path, intro, practice, steps, captions, picture?.alt].join ' '
+      forEvery part in sections
+        [heading, prose, source, filename] = part
+        if source is '@Counter'
+          source = snippets.Counter
+        body += ' ' + [heading, prose, source, filename].join ' '
+      if path is '/examples/'
+        body += ' ' + Object.values(snippets).join ' '
+      if body.toLowerCase().includes query
+        others.push page
+  titles.concat others
 
 # Function · mark
 # Give both ends of every page the same recognizable link back home.
@@ -88,6 +112,8 @@ blueprint Docs inheritsFrom Komponent
   komponentDidMount: ->
     document.addEventListener 'keydown', @keyboard
     document.addEventListener 'click', @dismiss
+    @desktop = window.matchMedia '(min-width: 821px)'
+    @desktop.addEventListener 'change', @closeMenu
     attempt
       if localStorage.getItem('kofu-theme') is 'light'
         @setState dark: no
@@ -101,6 +127,7 @@ blueprint Docs inheritsFrom Komponent
   komponentWillUnmount: ->
     document.removeEventListener 'keydown', @keyboard
     document.removeEventListener 'click', @dismiss
+    @desktop.removeEventListener 'change', @closeMenu
     clearTimeout @timer
 
   # Method · Docs.toggleTheme
@@ -126,20 +153,47 @@ blueprint Docs inheritsFrom Komponent
   # Method · Docs.keyboard
   # Use Ctrl K or Command K to focus and select the query. Escape resets both
   # overlays. Enter activates the first match from the search field.
-  # Example    Type a phrase with no matches and Enter leaves the page unchanged.
+  # Up and Down move through results. Left and Right follow the reading path
+  # when focus is outside interactive controls.
   keyboard: (event) =>
     field = document.getElementById 'search'
     if (event.metaKey or event.ctrlKey) and event.key.toLowerCase() is 'k'
       event.preventDefault()
       field.focus()
       field.select()
-      @setState open: yes
+      @setState {open: yes, menu: no}
+      return
     if event.key is 'Escape'
-      @setState {open: no, menu: no, query: ''}
       field.blur()
+      @setState {open: no, menu: no, query: ''}
+      return
+    if event.metaKey or event.ctrlKey or event.altKey or event.shiftKey or event.isComposing
+      return
+    if @state.open and event.target.closest('.search') and event.key in ['ArrowDown', 'ArrowUp']
+      links = Array.from document.querySelectorAll('.results a')
+      if links.length
+        event.preventDefault()
+        position = links.indexOf document.activeElement
+        if event.key is 'ArrowDown'
+          links[(position + 1) % links.length].focus()
+        otherwise if position <= 0
+          links[links.length - 1].focus()
+        otherwise
+          links[position - 1].focus()
+      return
     if @state.open and event.key is 'Enter' and document.activeElement is field
       result = document.querySelector '.results a'
       result?.click()
+    if @state.open or @state.menu or event.repeat or event.defaultPrevented
+      return
+    if event.target.closest('a, input, button, textarea, select, pre, [contenteditable]')
+      return
+    if event.key in ['ArrowLeft', 'ArrowRight']
+      selector = if event.key is 'ArrowLeft' then '.previous' otherwise '.next'
+      destination = document.querySelector selector
+      if destination
+        event.preventDefault()
+        destination.click()
 
   # Method · Docs.search
   # Keep the query synchronized with typing and reveal matching pages.
@@ -148,24 +202,23 @@ blueprint Docs inheritsFrom Komponent
   # Method · Docs.show
   # Reopen the results without clearing the query when the field regains focus.
   # Example    Click the search box after dismissing the list.
-  show: => @setState {open: yes}
+  show: => @setState {open: yes, menu: no}
   # Method · Docs.menu
-  # Toggle the compact navigation while keeping the search state intact.
+  # Opening the compact navigation dismisses the search results.
   # Example    Activate Menu twice to restore the previous layout.
-  menu: => @setState {menu: not @state.menu}
+  menu: => @setState {menu: not @state.menu, open: no}
+
+  # Return to the short primary links when leaving the mobile layout.
+  closeMenu: =>
+    if @state.menu
+      @setState menu: no
 
   # Method · Docs.finder
   # Search across the catalogue without a network request. Trim and lowercase once
   # before comparing each article.
   # Example    A query for ' KOFU ' matches the same pages as 'kofu'.
   finder: ->
-    query = @state.query.trim().toLowerCase()
-    # Function · match
-    # Include titles, body copy, snippets and checkpoint captions in a case-insensitive
-    # substring match.
-    # Example    A function mentioned only in a sample can still lead to its guide.
-    match = (page) -> JSON.stringify(page).toLowerCase().includes query
-    matches = _.filter entries, match
+    matches = if @state.open then findPages(@state.query, @props.data.snippets) otherwise []
     # Function · row
     # Convert the matching record to a named link using its canonical path.
     # Example    row pages[1] links to the first guide.
@@ -190,15 +243,12 @@ blueprint Docs inheritsFrom Komponent
   # Method · Docs.top
   # Build the shared header for the active catalogue index. Its controls are siblings
   # of the navigation so the search field stays reachable.
-  # Example    @top 8 marks Examples as current.
+  # Example    On the rendering guide, Docs is the active section.
   top: (index) ->
-    # Function · link
-    # Resolve a primary destination by index and announce its active state to assistive
-    # technology.
-    # Example    link 7, 'API', yes marks the API link current.
-    link = (item, label, active) ->
+    path = pages[index][0]
+    link = (href, label, active) ->
       current = if active then 'page' otherwise 'false'
-      a {href: pages[item][0], 'aria-current': current}, label
+      a {href, 'aria-current': current}, label
     # Callback · header
     # Provide a header landmark above the reading area on every route.
     # Example    The home and guide headers share one menu button.
@@ -216,12 +266,13 @@ blueprint Docs inheritsFrom Komponent
         # individual lessons in learning order.
         # Example    A phone reader can jump directly to hydration.
         nav {className: if @state.menu then 'links expanded' otherwise 'links', 'aria-label': 'Primary'}, ->
-          link 1, 'Docs', index >= 1 and index <= 6
           if expanded
-            link id, pages[id][1], index is id forEvery id in [2, 10, 5, 3, 11, 12, 4, 13, 6, 14, 15]
-          link 7, 'API', index is 7
-          link 8, 'Examples', index is 8
-          link 9, 'Releases', index is 9
+            link item[0], item[1], item[0] is path forEvery item in entries
+          otherwise
+            link '/docs/', 'Docs', path.startsWith('/docs/')
+            link '/examples/', 'Examples', path is '/examples/'
+            link '/api/', 'API', path is '/api/'
+            link '/releases/', 'Releases', path is '/releases/'
         @finder()
         button '.icon.theme', {onclick: @toggleTheme, 'aria-label': 'Toggle color theme', 'aria-pressed': @state.dark}
         a '.icon.git', {href: repo, 'aria-label': 'Kofu on GitHub'}
@@ -321,6 +372,7 @@ blueprint Docs inheritsFrom Komponent
           # Example    The List order cannot become the Toggle value.
           div '.stage', ->
             komponent widgets[chosen], {key: chosen}
+          p '.experiment', experiments[chosen]
 
   # Method · Docs.actions
   # Give first-time readers a guided route and experienced readers an immediate
@@ -356,26 +408,25 @@ blueprint Docs inheritsFrom Komponent
         h1 ->
           span 'Full-stack apps,'
           span '.accent', 'in MambaScript.'
-        p 'Kofu brings components, server functions, and routing together in one framework. Render HTML on the server and make it interactive in the browser.'
+        p 'Kofu sends a page of HTML from the server, then connects the controls in your browser. Try the counter below. Click + and look for the line that adds one.'
         @actions()
       img '.art', {src: '/stack.svg', alt: '', width: 620, height: 460}
     @lab()
     # Callback · nav
     # Turn the example into a path to the concepts behind it.
-    # Example    Choose the server-function guide to learn where a request goes.
+    # Example    After trying Counter, follow its click into a handler.
     nav '.topics', ->
       a {href: '/docs/frameworks/'}, 'How frameworks work →'
       a {href: '/docs/components/'}, 'Build a component →'
-      a {href: '/docs/actions/'}, 'Call a server function →'
+      a {href: '/docs/events/'}, 'Follow a click →'
 
   # Method · Docs.trace
-  # Let readers step through a process at their own pace. Selected guides also include
-  # a full illustration for studying the entire sequence.
+  # Let readers open the illustration or explore one checkpoint at a time.
   # Example    On hydration, the image shows the counter before and after a click.
-  trace: (item, index) ->
+  trace: (item) ->
     labels = item[5]
     selected = @state.phase
-    picture = {11: 'server-rendering', 12: 'hydration', 15: 'framework-strategies'}[index]
+    picture = item[7]
     # Function · station
     # Build one step selector. Label zero is the diagram title, so the visible step text
     # starts at position plus one.
@@ -395,8 +446,8 @@ blueprint Docs inheritsFrom Komponent
       # Callback · Diagram zoom
       # Link the responsive thumbnail to its full-size vector illustration.
       # Example    Open a diagram to inspect small labels without losing detail.
-      a '.illustration', {href: "/#{picture}.svg"}, ->
-        img {src: "/#{picture}.svg", alt: "Open the complete #{item[1]} diagram"}
+      a '.illustration', {href: "/#{picture.file}.svg"}, ->
+        img {src: "/#{picture.file}.svg", alt: picture.alt, width: 800, height: 450}
     # Callback · Step explorer
     # Pair all four selectors with one caption that announces each new step.
     # Example    A single click updates the highlighted station and its text.
@@ -430,14 +481,14 @@ blueprint Docs inheritsFrom Komponent
     div '.practice', ->
       strong 'Try it yourself'
       p exercise[0]
-      button {type: 'button', onclick: toggle, 'aria-expanded': visible}, if visible then 'Hide answer' otherwise 'Check my answer'
+      button {type: 'button', onclick: toggle, 'aria-expanded': visible}, if visible then 'Hide answer' otherwise 'Show an answer'
       if visible
         p '.solution', exercise[1]
 
   # Method · Docs.article
   # Turn one catalogue page into a guided sequence of explanation, diagram, examples
   # and practice.
-  # Example    @article 8 includes the live component lab.
+  # Example    The Examples article includes the live component lab.
   article: (index) ->
     item = pages[index]
     # Function · sidebar
@@ -457,10 +508,19 @@ blueprint Docs inheritsFrom Komponent
       # associated code.
       # Example    A framework comparison can link to the original guide.
       section ->
-        h2 part[0]
+        # A lesson can send readers straight to its exercise. Keep the fragment
+        # stable when the heading changes, e.g. /docs/actions/#pack-preview.
+        lesson = part[6]
+        if lesson
+          h2 {id: lesson.anchor}, part[0]
+        otherwise
+          h2 part[0]
         p part[1]
+        if lesson
+          a '.official', {href: lesson.url}, lesson.label + ' ↗'
         if part[4]
-          a '.official', {href: part[4]}, 'Read the official guide ↗'
+          label = if part[5] then 'React Router rendering' otherwise if part[4] is '/examples/' then 'Open the live counter' otherwise part[0]
+          a '.official', {href: part[4]}, label + ' ↗'
         if part[5]
           a '.official', {href: part[5]}, 'Read about Astro islands ↗'
       if part[2]
@@ -480,25 +540,30 @@ blueprint Docs inheritsFrom Komponent
       # Callback · div
       # Lead with the page goal. Follow the illustrated steps with examples, an exercise
       # and a next-page link.
-      # Example    The final article loops back to the first guide.
+      # Example    Releases ends the sequence with a link back to the API.
       div '.body', =>
         a '.back', {href: '/'}, 'Kofu  /  2.0.3'
         h1 item[1]
         p '.intro', item[2]
-        @trace item, index
-        if index is 8
+        @trace item
+        if item[0] is '/examples/'
           @lab()
         item[3].forEach block
         @practice item[4]
-        if index is 9
+        if item[0] is '/releases/'
           # Callback · div
           # Offer additional learning paths alongside the release history.
           # Example    The first-component link opens the corresponding MambaScript lesson.
           div '.legacy', ->
             a {href: 'https://mambascript.org/ecosystem/kofujs/'}, 'Kofu and MambaScript ↗'
-            a {href: 'https://mambascript.org/learn/4-10-the-illusionist-s-primer/'}, 'Build your first component ↗'
-        following = nextPage(index) or pages[1]
-        a '.next', {href: following[0]}, "#{following[1]} →"
+            a {href: 'https://codecomeup.com/learn/4-10-the-illusionist-s-primer/'}, 'Build your first component ↗'
+        nav '.pager', {'aria-label': 'Reading order'}, ->
+          previous = pages[index - 1]
+          following = pages[index + 1]
+          if index > 1
+            a '.previous', {href: previous[0], rel: 'prev', 'aria-keyshortcuts': 'ArrowLeft'}, "← #{previous[1]}"
+          if following
+            a '.next', {href: following[0], rel: 'next', 'aria-keyshortcuts': 'ArrowRight'}, "#{following[1]} →"
 
   # Method · Docs.present
   # Use the server-selected index to display the same initial content during

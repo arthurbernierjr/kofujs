@@ -2,7 +2,6 @@ packages:
   - cli
   - create-kofu-app
   - examples/workshops
-  - docs
   - core
   - router
   - server

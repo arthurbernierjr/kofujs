@@ -1,0 +1,497 @@
+# Kofu · Illustrations.mamba
+# Build-time SVG artwork. Each subject has two compositions. The smaller one
+# uses a 400 × 225 drawing area so labels stay legible on narrow screens.
+# The original three field guides remain standalone assets.
+
+# SVG strings are inserted as text, never markup.
+escape = (value) -> String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+
+# Drawing primitives · coordinates are local to the current composition.
+textAt = (x, y, words, style = 'label', anchor = 'start') ->
+  "<text x='#{x}' y='#{y}' class='#{style}' text-anchor='#{anchor}'>#{escape words}</text>"
+
+center = (x, y, words, style = 'label') -> textAt x, y, words, style, 'middle'
+
+panel = (x, y, width, height, style = 'panel', radius = 12) ->
+  "<rect x='#{x}' y='#{y}' width='#{width}' height='#{height}' rx='#{radius}' class='#{style}'/>"
+
+line = (path, style = 'gold') ->
+  "<path d='#{path}' class='#{style}'/>"
+
+arrow = (path, color = 'gold') ->
+  "<path d='#{path}' class='#{color}' marker-end='url(##{color})'/>"
+
+dot = (x, y, radius, style = 'node') ->
+  "<circle cx='#{x}' cy='#{y}' r='#{radius}' class='#{style}'/>"
+
+# A miniature browser window with a title bar.
+windowBox = (x, y, width, height, label) ->
+  [
+    panel x, y, width, height
+    line "M#{x} #{y+38}h#{width}", 'rule'
+    dot x+17, y+19, 3
+    dot x+28, y+19, 3
+    dot x+39, y+19, 3
+    textAt x+56, y+24, label, 'mono'
+  ].join ''
+
+# The two layouts share a title, an accessible description and a visual key.
+plate = (picture, title, note, wide, narrow) ->
+  """
+  <svg xmlns="http://www.w3.org/2000/svg" width="800" height="450" viewBox="0 0 800 450" role="img" aria-labelledby="title detail">
+  <title id="title">#{escape title}</title>
+  <desc id="detail">#{escape picture.alt}</desc>
+  <defs>
+    <linearGradient id="paper" x2="1" y2="1">
+      <stop stop-color="#18171a"/><stop offset=".6" stop-color="#0c0c0f"/><stop offset="1" stop-color="#161310"/>
+    </linearGradient>
+    <radialGradient id="halo">
+      <stop stop-color="#f5bf58" stop-opacity=".13"/><stop offset="1" stop-color="#f5bf58" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="face" x2=".8" y2="1">
+      <stop stop-color="#28272b"/><stop offset="1" stop-color="#131316"/>
+    </linearGradient>
+    <linearGradient id="metal" x2="1" y2=".6">
+      <stop stop-color="#ffedbc"/><stop offset="1" stop-color="#edb955"/>
+    </linearGradient>
+    <pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse">
+      <circle cx="3" cy="3" r=".85" fill="#f8d477" opacity=".2"/>
+    </pattern>
+    <pattern id="scale" width="26" height="12" patternUnits="userSpaceOnUse">
+      <path d="M1 0v10M7 0v4M13 0v4M19 0v4" stroke="#a3874d"/>
+    </pattern>
+    <marker id="gold" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M1 1L7 4L1 7Z" fill="#f8d477"/></marker>
+    <marker id="ice" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M1 1L7 4L1 7Z" fill="#8dddfa"/></marker>
+    <style>
+      text{font:18px 'DM Sans',Arial,sans-serif;fill:#faf4e7}
+      .title{font-size:32px;font-weight:700;letter-spacing:-.7px}
+      .tag,.mono,.code{font-family:'Liberation Mono',monospace}
+      .tag{font-size:13px;font-weight:700;letter-spacing:1.1px}
+      .mono{font-size:15px}.code{font-size:18px}
+      .label{font-size:19px;font-weight:600}.note{font-size:17px;fill:#d6d0c6}
+      .number{font-size:38px;font-weight:700}
+      .panel{fill:url(#face);stroke:#625842}
+      .amber{fill:#2b2315;stroke:#f8d477}.blue{fill:#10232c;stroke:#8dddfa}
+      .rule{stroke:#615640}.gold{stroke:#f8d477}.ice{stroke:#8dddfa}
+      path.rule,path.gold,path.ice{fill:none;stroke-linejoin:round;stroke-linecap:round}
+      path.gold,path.ice{stroke-width:2}
+      text.gold,.node{fill:#f8d477;stroke:none}text.ice,.end{fill:#8dddfa;stroke:none}
+      .key{fill:url(#metal)}text.ink{fill:#15110a}
+      .small{display:none}
+      @media(max-width:625px){.small{display:inline}.wide{display:none}}
+    </style>
+  </defs>
+  <rect x="1" y="1" width="798" height="448" rx="18" fill="url(#paper)" stroke="#57462d"/>
+  <rect x="20" y="102" width="760" height="263" fill="url(#dots)"/>
+  <ellipse cx="400" cy="230" rx="355" ry="180" fill="url(#halo)"/>
+  <g class="wide">
+    <path transform="translate(30 16) scale(.35)" fill="#f8d477" d="M3 7 18 2v49L3 57zM21 25 39 5h18L35 29l23 25H38L21 34z"/>
+    #{textAt 59, 32, 'KOFU  /  FIELD GUIDE', 'tag gold'}
+    <rect x="614" y="21" width="156" height="12" fill="url(#scale)"/>
+    #{textAt 30, 80, title, 'title'}
+    #{wide.join ''}
+    #{line 'M32 382H768', 'rule'}
+    #{center 400, 420, note, 'note'}
+  </g>
+  <g class="small" transform="scale(2)">
+    #{narrow.join ''}
+  </g>
+  </svg>
+  """
+
+# Getting started · the starter calls the same function in two different ways.
+greeting = (picture) ->
+  wide = [
+    windowBox 35, 124, 276, 210, 'First visit'
+    center 173, 221, 'Hello from Kofu.', 'label'
+    panel 105, 249, 136, 45, 'key', 22
+    center 173, 278, 'Say hello', 'label ink'
+    line 'M227 282l8 29 6-11 12-3Z', 'ice'
+    arrow 'M312 190H485'
+    center 400, 171, 'Click', 'label gold'
+    center 400, 228, 'greet', 'code'
+    center 400, 255, '“again”', 'code gold'
+    windowBox 489, 124, 276, 210, 'After the click'
+    center 627, 221, 'Hello again.', 'label ice'
+    panel 559, 249, 136, 45, 'key', 22
+    center 627, 278, 'Say hello', 'label ink'
+  ]
+  narrow = [
+    textAt 20, 39, 'First visit', 'label gold'
+    textAt 172, 39, 'Hello from Kofu.'
+    panel 20, 77, 132, 52, 'key', 26
+    center 86, 109, 'Say hello', 'label ink'
+    arrow 'M160 103H211'
+    textAt 224, 109, "greet 'again'", 'code'
+    arrow 'M304 129v27', 'ice'
+    textAt 20, 192, 'New heading', 'label ice'
+    textAt 172, 192, 'Hello again.', 'label'
+  ]
+  plate picture, 'One greeting on arrival, another on click', 'The loader calls greet on the first visit. The button calls it with the input “again”.', wide, narrow
+
+# Components · the sibling on the right has its own state.
+instances = (picture) ->
+  counter = (x, y, value) ->
+    [
+      panel x-80, y-34, 160, 68
+      panel x-69, y-18, 36, 36, 'key', 10
+      center x-51, y+7, '−', 'label ink'
+      center x, y+12, value, 'number'
+      panel x+33, y-18, 36, 36, 'key', 10
+      center x+51, y+7, '+', 'label ink'
+    ].join ''
+  wide = [
+    panel 294, 103, 212, 54, 'amber'
+    center 400, 137, 'Home', 'code gold'
+    line 'M400 157V174H204V192M400 174H596V192'
+    dot 400, 174, 4
+    textAt 122, 213, 'Counter A', 'code'
+    textAt 514, 213, 'Counter B', 'code'
+    counter 204, 268, 2
+    counter 596, 268, 0
+    arrow 'M304 339Q274 335 260 298', 'ice'
+    textAt 318, 347, 'Two clicks', 'label ice'
+    center 596, 347, 'Still at zero', 'note'
+  ]
+  narrow = [
+    center 200, 33, 'Home', 'code gold'
+    line 'M200 43V57H106V76M200 57H294V76'
+    counter 106, 112, 2
+    counter 294, 112, 0
+    center 106, 186, 'Two clicks', 'label ice'
+    center 294, 186, 'No clicks', 'label'
+  ]
+  plate picture, 'Two counters, two independent counts', 'Home uses Counter twice. A click updates only the instance that received it.', wide, narrow
+
+# Events · a write fans out to both readers.
+bag = (picture) ->
+  wide = [
+    panel 35, 182, 156, 94
+    line 'M55 210h28l4 38H51zM61 216v-9a8 8 0 0 1 16 0v9'
+    textAt 103, 236, 'Add', 'label gold'
+    arrow 'M191 229H287'
+    center 239, 210, 'add()', 'mono gold'
+    dot 361, 229, 69, 'amber'
+    center 361, 220, 'count', 'code gold'
+    center 361, 255, '0 → 1', 'label'
+    arrow 'M430 229C493 229 480 158 548 158', 'ice'
+    arrow 'M430 229C493 229 480 300 548 300', 'ice'
+    panel 552, 111, 210, 94, 'blue'
+    textAt 573, 146, 'HEADER', 'tag ice'
+    textAt 573, 180, 'Bag  (1)', 'label'
+    panel 552, 253, 210, 94, 'blue'
+    textAt 573, 288, 'CHECKOUT', 'tag ice'
+    textAt 573, 322, '1 book', 'label'
+  ]
+  narrow = [
+    panel 20, 19, 105, 50, 'key', 25
+    center 72, 51, 'Add', 'label ink'
+    arrow 'M132 44H187'
+    textAt 204, 51, 'count   0 → 1', 'code gold'
+    line 'M278 68V93H105V125M278 93H295V125', 'ice'
+    panel 20, 125, 170, 81, 'blue'
+    panel 210, 125, 170, 81, 'blue'
+    center 105, 156, 'Header', 'label ice'
+    center 105, 188, 'Bag (1)'
+    center 295, 156, 'Checkout', 'label ice'
+    center 295, 188, '1 book'
+  ]
+  plate picture, 'One store updates two views', 'Both components read count during present, so Kofu knows which views to update.', wide, narrow
+
+# Routing · split the address into two typed inputs. The page number is
+# a search field, while the book ID is part of the path.
+bookRoute = (picture) ->
+  wide = [
+    panel 62, 119, 380, 56
+    textAt 88, 155, '/books/', 'code'
+    textAt 164, 155, '7', 'code gold'
+    textAt 176, 155, '?page=', 'code'
+    textAt 241, 155, '1', 'code ice'
+    textAt 304, 154, 'ADDRESS', 'tag'
+    arrow 'M169 164V232'
+    arrow 'M246 164C246 209 350 185 350 232', 'ice'
+    panel 83, 237, 172, 91, 'amber'
+    center 169, 272, 'PATH  /  :id', 'tag gold'
+    center 169, 304, 'id = 7', 'code'
+    panel 264, 237, 172, 91, 'blue'
+    center 350, 272, 'SEARCH', 'tag ice'
+    center 350, 304, 'page = 1', 'code'
+    line 'M169 328V351H350V328'
+    arrow 'M350 351H469Q482 351 482 338V264Q482 251 495 251H522'
+    center 479, 230, 'loader', 'mono gold'
+    windowBox 528, 122, 231, 206, 'Book'
+    line 'M554 198q40-16 80 0 40-16 80 0v79q-40-16-80 0-40-16-80 0zM634 198V277', 'ice'
+    center 595, 239, 'No. 7', 'mono'
+    center 675, 239, 'p. 1', 'mono'
+  ]
+  narrow = [
+    center 200, 39, '/books/7?page=1', 'code'
+    arrow 'M195 50Q110 53 110 83'
+    arrow 'M275 50Q299 53 299 83', 'ice'
+    panel 21, 88, 170, 64, 'amber'
+    center 106, 127, 'id = 7', 'code gold'
+    panel 209, 88, 170, 64, 'blue'
+    center 294, 127, 'page = 1', 'code ice'
+    center 200, 193, 'Load book 7 and show page 1.', 'label'
+  ]
+  plate picture, 'Which book? Which page?', 'The route books/:id takes the ID from the path and the page number from the query.', wide, narrow
+
+# Server functions · both inputs reach the same validation branch.
+welcome = (picture) ->
+  wide = [
+    textAt 44, 137, 'BROWSER', 'tag gold'
+    textAt 296, 137, 'SERVER', 'tag'
+    textAt 527, 137, 'REPLY', 'tag ice'
+    line 'M236 113V350M496 113V350', 'rule'
+    textAt 44, 195, "welcome 'Ari'", 'code gold'
+    textAt 44, 295, "welcome '  '", 'code gold'
+    arrow 'M199 189Q229 189 266 217'
+    arrow 'M199 289Q229 289 266 257'
+    line 'M278 237L366 165L454 237L366 309Z'
+    center 366, 232, 'Name after'
+    center 366, 255, 'trim?'
+    arrow 'M464 237Q490 184 518 184', 'ice'
+    arrow 'M464 237Q490 284 518 284'
+    textAt 528, 176, 'YES  /  200', 'tag ice'
+    textAt 528, 204, 'Welcome, Ari', 'label'
+    textAt 528, 276, 'NO  /  400', 'tag gold'
+    textAt 528, 304, 'Enter a name.', 'label'
+  ]
+  narrow = [
+    center 200, 39, 'Server checks the trimmed name', 'label'
+    line 'M21 59H379M21 138H379', 'rule'
+    textAt 22, 105, "'Ari'", 'code gold'
+    arrow 'M101 99H156', 'ice'
+    textAt 173, 105, 'Welcome, Ari', 'label ice'
+    textAt 22, 183, "'  '", 'code gold'
+    arrow 'M101 177H156'
+    textAt 173, 183, '400 · Enter a name.', 'label'
+  ]
+  plate picture, 'What does the server send back?', 'A string of spaces reaches the server. Trimming it leaves no name to greet.', wide, narrow
+
+# Models · one row in a collection feeds two separate displays.
+taskList = (picture) ->
+  wide = [
+    panel 37, 111, 249, 245
+    textAt 58, 150, 'Tasks', 'label'
+    line 'M56 170H267M56 280H267', 'rule'
+    textAt 62, 198, '6 · Bread', 'code'
+    panel 53, 214, 217, 52, 'amber'
+    textAt 62, 246, '7 · Oat milk', 'code gold'
+    textAt 62, 318, '8 · Coffee', 'code'
+    arrow 'M271 240C390 240 370 162 496 162', 'ice'
+    arrow 'M271 240C390 240 370 303 496 303', 'ice'
+    center 393, 246, 'change', 'mono ice'
+    panel 501, 113, 256, 98, 'blue'
+    textAt 520, 151, 'LIST ROW', 'tag ice'
+    panel 521, 170, 18, 18, 'blue', 4
+    textAt 556, 186, 'Oat milk', 'label'
+    panel 501, 254, 256, 98, 'blue'
+    textAt 520, 292, 'SUMMARY', 'tag ice'
+    textAt 520, 327, 'Next up · Oat milk', 'label'
+  ]
+  narrow = [
+    textAt 18, 41, 'Task 7', 'label'
+    textAt 110, 41, 'Milk', 'code'
+    arrow 'M171 35h48'
+    textAt 241, 41, 'Oat milk', 'code gold'
+    line 'M200 63V87H99V105M200 87H301V105', 'ice'
+    panel 16, 105, 167, 94, 'blue'
+    panel 217, 105, 167, 94, 'blue'
+    center 99, 143, 'List row', 'label ice'
+    center 301, 143, 'Summary', 'label ice'
+    center 99, 178, 'Oat milk'
+    center 301, 178, 'Oat milk'
+  ]
+  plate picture, 'Rename one task in a collection', 'After task 7 changes from Milk to Oat milk, one listener refreshes the row and the summary.', wide, narrow
+
+# Database · time runs downward. The second tab arrives after the revision advances.
+revision = (picture) ->
+  wide = [
+    center 128, 130, 'TAB A', 'tag gold'
+    center 400, 130, 'SAVED TASK', 'tag'
+    center 672, 130, 'TAB B', 'tag gold'
+    line 'M128 144V350M672 144V350', 'rule'
+    line 'M400 145V349', 'ice'
+    dot 400, 161, 6, 'end'
+    textAt 420, 168, 'Revision 4', 'label'
+    dot 128, 212, 6
+    arrow 'M134 212H392'
+    center 259, 195, 'Expects 4', 'code gold'
+    dot 400, 212, 6, 'end'
+    textAt 420, 224, 'Saved', 'label ice'
+    dot 400, 260, 6, 'end'
+    textAt 377, 266, 'Revision 5', 'label', 'end'
+    dot 672, 293, 6
+    arrow 'M666 293H408'
+    center 540, 278, 'Expects 4', 'code gold'
+    line 'M393 286l14 14M393 300l14-14'
+    arrow 'M406 339H664', 'ice'
+    center 540, 328, 'No match', 'label ice'
+  ]
+  narrow = [
+    center 200, 35, 'Both tabs read revision 4', 'label'
+    line 'M17 56H383M17 133H383', 'rule'
+    textAt 20, 102, 'Tab A · 4', 'label gold'
+    arrow 'M122 96H174', 'ice'
+    textAt 190, 102, 'Save as revision 5', 'label ice'
+    textAt 20, 180, 'Tab B · 4', 'label gold'
+    line 'M122 174H164M158 168l12 12M158 180l12-12'
+    textAt 190, 180, 'No match · reload', 'label'
+  ]
+  plate picture, 'Why only the first save succeeds', 'For the same task and viewer, the second write still asks for revision 4. It finds 5.', wide, narrow
+
+# Build · once compiled, a browser entry and a Node entry have different destinations.
+bundles = (picture) ->
+  wide = [
+    center 400, 133, 'npm run build', 'code gold'
+    line 'M400 143V162H195V183M400 162H605V183'
+    dot 400, 162, 4
+    panel 34, 183, 322, 171, 'amber'
+    textAt 60, 217, 'NODE  /  SERVER', 'tag gold'
+    textAt 60, 259, 'main.mamba', 'code'
+    arrow 'M70 272V302'
+    textAt 60, 333, 'dist/main.js', 'code gold'
+    panel 444, 183, 322, 171, 'blue'
+    textAt 470, 217, 'PUBLIC  /  BROWSER', 'tag ice'
+    textAt 470, 259, 'client.mamba', 'code'
+    arrow 'M480 272V302', 'ice'
+    textAt 470, 333, 'dist/public/client.js', 'code ice'
+  ]
+  narrow = [
+    center 200, 33, 'npm run build', 'code gold'
+    line 'M200 46V62H103V83M200 62H297V83'
+    center 103, 111, 'main.mamba', 'code'
+    center 297, 111, 'client.mamba', 'code'
+    arrow 'M103 126V152'
+    arrow 'M297 126V152', 'ice'
+    center 103, 188, 'Node', 'label gold'
+    center 297, 188, 'Browser', 'label ice'
+  ]
+  plate picture, 'Two entry files, two destinations', 'npm start runs the server entry. Visitors download the browser bundle and public assets.', wide, narrow
+
+# Internals · trace the actual keys between the two list orders.
+siblingKeys = (picture) ->
+  row = (x, y, key, value, active) ->
+    frame = if active then 'blue' otherwise 'panel'
+    color = if active then 'code ice' otherwise 'code gold'
+    [
+      panel x, y, 205, 52, frame
+      textAt x+17, y+33, key, color
+      line "M#{x+50} #{y+9}v34", 'rule'
+      textAt x+70, y+33, value, 'label'
+    ].join ''
+  wide = [
+    textAt 45, 132, 'BEFORE', 'tag gold'
+    textAt 550, 132, 'AFTER MOVING C', 'tag ice'
+    row 45, 154, 'A', 'Bread', no
+    row 45, 228, 'B', 'Mil▏', yes
+    row 45, 302, 'C', 'Tea', no
+    row 550, 154, 'C', 'Tea', no
+    row 550, 228, 'A', 'Bread', no
+    row 550, 302, 'B', 'Mil▏', yes
+    arrow 'M251 328C384 328 417 180 544 180'
+    arrow 'M251 180C384 180 417 254 544 254'
+    arrow 'M251 254C384 254 417 328 544 328', 'ice'
+  ]
+  narrow = [
+    center 49, 49, 'A', 'code gold'
+    center 49, 105, 'B', 'code ice'
+    center 49, 161, 'C', 'code gold'
+    center 351, 49, 'C', 'code gold'
+    center 351, 105, 'A', 'code gold'
+    center 351, 161, 'B', 'code ice'
+    arrow 'M71 155C178 155 223 43 326 43'
+    arrow 'M71 43C178 43 223 99 326 99'
+    arrow 'M71 99C178 99 223 155 326 155', 'ice'
+    center 200, 201, 'Draft “Mil” follows key B to row 3.', 'label'
+  ]
+  plate picture, 'The draft moves with key B', 'B moved from the second row to the third. Its input still holds the unfinished “Mil”.', wide, narrow
+
+# Examples · connect the revision returned by the write to the rendered count.
+todoWrite = (picture) ->
+  wide = [
+    windowBox 32, 116, 246, 227, 'Before'
+    textAt 55, 195, '2 open', 'label'
+    panel 56, 219, 20, 20, 'amber', 5
+    textAt 90, 235, 'Buy milk'
+    panel 56, 267, 20, 20, 'panel', 5
+    textAt 90, 283, 'Walk dog'
+    center 400, 171, 'setDone', 'code gold'
+    center 400, 203, 'revision 4', 'mono'
+    arrow 'M293 224H504'
+    center 400, 266, 'Now revision 5', 'label ice'
+    windowBox 522, 116, 246, 227, 'After the save'
+    textAt 545, 195, '1 open', 'label ice'
+    panel 546, 219, 20, 20, 'blue', 5
+    line 'M550 228l5 6 9-11', 'ice'
+    textAt 580, 235, 'Buy milk', 'ice'
+    line 'M578 229H651', 'ice'
+    panel 546, 267, 20, 20, 'panel', 5
+    textAt 580, 283, 'Walk dog'
+  ]
+  narrow = [
+    textAt 19, 45, '2 open', 'label'
+    panel 132, 24, 24, 24, 'amber', 5
+    textAt 174, 44, 'Buy milk'
+    arrow 'M144 59V154'
+    textAt 174, 101, 'Save confirmed', 'label gold'
+    textAt 174, 129, 'Revision 4 → 5', 'note'
+    textAt 19, 187, '1 open', 'label ice'
+    panel 132, 168, 24, 24, 'blue', 5
+    line 'M136 179l6 7 11-13', 'ice'
+    textAt 174, 187, 'Buy milk', 'ice'
+    line 'M171 181H247', 'ice'
+  ]
+  plate picture, 'When does the open count change?', 'The model accepts the saved task. Only “Walk dog” remains open.', wide, narrow
+
+# API · use the package subpath to distinguish the base class from the view helper.
+importMap = (picture) ->
+  wide = [
+    panel 30, 192, 221, 66, 'amber'
+    center 140, 231, '@codecomeup/kofu', 'code gold'
+    line 'M251 225H287V125H322M287 175H322M287 225H322M287 225V325H322M287 275H322'
+    dot 287, 225, 4
+    textAt 334, 132, '/core', 'code gold'
+    textAt 334, 182, '/view', 'code gold'
+    textAt 334, 232, '/router', 'code gold'
+    textAt 334, 282, '/server', 'code gold'
+    textAt 334, 332, '/core/render', 'code gold'
+    line 'M493 105V346', 'rule'
+    textAt 515, 132, 'Komponent · base class'
+    textAt 515, 182, 'komponent · child view'
+    textAt 515, 232, 'route · URL pattern'
+    textAt 515, 282, 'serverFn · action', 'ice'
+    textAt 515, 332, 'render · HTML', 'ice'
+  ]
+  narrow = [
+    textAt 17, 29, '@codecomeup/kofu', 'code gold'
+    line 'M17 41H383M188 53V205', 'rule'
+    textAt 17, 74, '/core', 'code gold'
+    textAt 17, 107, '/view', 'code gold'
+    textAt 17, 140, '/router', 'code gold'
+    textAt 17, 173, '/server', 'code gold'
+    textAt 17, 206, '/core/render', 'code gold'
+    textAt 205, 74, 'Komponent', 'code'
+    textAt 205, 107, 'komponent', 'code'
+    textAt 205, 140, 'route', 'code'
+    textAt 205, 173, 'serverFn', 'code ice'
+    textAt 205, 206, 'render', 'code ice'
+  ]
+  plate picture, 'Where does each import live?', 'Extend Komponent from core. Call komponent from view to place a child on the page.', wide, narrow
+
+
+# Export a standalone diagram for a catalogue record.
+illustrate = (picture) ->
+  scenes = {
+    greeting, instances, bag, welcome, revision, bundles
+    'book-route': bookRoute
+    'task-list': taskList
+    'sibling-keys': siblingKeys
+    'todo-write': todoWrite
+    'import-map': importMap
+  }
+  draw = scenes[picture.file]
+  if draw then draw(picture) otherwise nothing
+
+share {illustrate}

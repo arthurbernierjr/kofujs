@@ -7,7 +7,7 @@
     "pack:registry": "npm --prefix server run pack:alpha -- --registry",
     "build": "npm --prefix core run build && npm --prefix server run build",
     "test": "npm run test:unit && npm run test:projects",
-    "launch:build": "npm run build && npm --prefix server run pack:alpha && npm --prefix docs run build",
+    "launch:build": "npm run build && npm --prefix server run pack:alpha && npm --prefix docs ci && npm --prefix docs run build",
     "readiness": "npm --prefix server run readiness",
     "verify": "npm run test:unit && npm --prefix core run test:browser && npm --prefix server run test:mobile && npm --prefix server run test:integration && npm --prefix server run test:workspace && npm run test:alpha && npm --prefix server run test:cafe",
     "deployment": "npm run launch:build && npm --prefix server run deployment",

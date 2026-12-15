@@ -1,8 +1,8 @@
 # Kofu · List.mamba
 # Follow a color through a reorder to see why identity and position differ.
 
-grab {Komponent} from '@kofu/core'
-grab {div, button, ul, li} from '@kofu/view'
+grab {Komponent} from '@codecomeup/kofu/core'
+grab {div, button, ul, li} from '@codecomeup/kofu/view'
 
 # Blueprint · List
 # A single flag controls the order. Each color keeps its own key.

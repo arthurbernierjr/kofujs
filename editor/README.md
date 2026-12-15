@@ -4,7 +4,7 @@ Go from a button to its server action without losing your place. This extension 
 
 ## Build a counter
 
-1. With Node.js 22.15 or newer, run `npx @codecomeup/create-kofu-app@2.0.2 counter --template basic`. Enter the folder, run `npm install` and follow the generated README to start development.
+1. With Node.js 22.15 or newer, run `npx @codecomeup/create-kofu-app@2.0.3 counter --template basic`. Enter the folder, run `npm install` and follow the generated README to start development.
 2. Create `app/Counter.mamba`. Choose **Kofu: Insert Recipe** and select `kfcounter`. Keep the defaults and save.
 3. In `app/Home.mamba`, select all and insert `kfcompose`. Save and refresh the browser. You should see **Attendance** above a counter. Click + twice. The count should be 2.
 4. Change the starting value to 10. Predict the result of two clicks before refreshing.

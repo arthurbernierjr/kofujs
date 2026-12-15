@@ -31,6 +31,8 @@ npm --prefix packages run launch:build
 npm --prefix packages/docs start
 ```
 
+The docs are a standalone npm application. The launch build runs `npm ci` in `packages/docs` to install the published framework inside the application. This keeps browser source maps within the project boundary. To build just the docs, run `npm ci` and `npm run build` in that directory.
+
 Open the printed address for the [Kofu docs](docs), live MambaScript examples and the API guide. The [two-package preview](ALPHA.md) uses separate, private test archives. Registry builds use [the public package names](API.md#public-imports). The static site is in `packages/docs/dist/site`. Run `npm --prefix packages run test:alpha` with `TEST_MONGO_URI` set to exercise the local ZIP. See the [compatibility checks](COMPATIBILITY.md).
 
 ## Production validation

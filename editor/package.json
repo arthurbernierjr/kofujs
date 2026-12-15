@@ -2,7 +2,7 @@
   "name": "kofu",
   "displayName": "Kofu for MambaScript",
   "description": "Build Kofu pages, server actions and stores with linked snippets, API hints and quick navigation between client and server files.",
-  "version": "2.0.2",
+  "version": "2.0.3",
   "publisher": "arthurbernierjr",
   "license": "MIT",
   "icon": "icon.png",
@@ -50,7 +50,7 @@
     "package": "vsce package --no-dependencies"
   },
   "devDependencies": {
-    "mambascript": "2.0.2",
+    "mambascript": "2.0.3",
     "@vscode/vsce": "4.1.1"
   }
 }

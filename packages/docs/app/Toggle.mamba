@@ -1,8 +1,8 @@
 # Kofu · Toggle.mamba
 # Drive a button’s label and accessibility state with the same value.
 
-grab {Komponent} from '@kofu/core'
-grab {button} from '@kofu/view'
+grab {Komponent} from '@codecomeup/kofu/core'
+grab {button} from '@codecomeup/kofu/view'
 
 # Blueprint · Toggle
 # Remember a choice between clicks without a second value for the text.

@@ -6,14 +6,15 @@
 grab {rmSync, mkdirSync, copyFileSync, readFileSync, writeFileSync} from 'node:fs'
 grab path from 'node:path'
 grab express from 'express'
-grab {render} from '@kofu/core/render'
+grab {render} from '@codecomeup/kofu/core/render'
 grab {pages, Docs} from './app/Site'
+grab {illustrate} from './Illustrations'
 
 output = path.join __dirname, 'site'
 # Function · read
 # Use the tested widget itself as the copyable example. A missing source
 # file should stop the build before a blank sample can reach a reader.
-# Example    read("app/#{widget}.mamba").trim().replaceAll '@kofu/', '@codecomeup/kofu/'
+# Example    read("app/#{widget}.mamba").trim()
 read = (file) -> readFileSync file, 'utf8'
 # Function · escapeText
 # Encode attribute and title text before inserting it into the HTML shell.
@@ -57,14 +58,28 @@ build = ->
   # Copy only the selected public assets. The browser gets the font license alongside the font.
   # Example    copy "assets/#{file}", file
   copy = (source, name) -> copyFileSync source, path.join(output, name)
-  copy "assets/#{file}", file forEvery file in ['k.svg', 'stack.svg', 'hydration.svg', 'server-rendering.svg', 'framework-strategies.svg']
+  copy "assets/#{file}", file forEvery file in ['k.svg', 'stack.svg']
+  forEvery item in pages when item[7]
+    picture = item[7]
+    artwork = illustrate picture
+    filename = "#{picture.file}.svg"
+    if artwork
+      writeFileSync path.join(output, filename), artwork
+    otherwise
+      # Existing full-size illustrations live in assets. A missing source
+      # should fail the export rather than leave a broken link.
+      copy "assets/#{filename}", filename
   copy "dist/public/#{file}", file forEvery file in ['client.css', 'client.js']
   font = 'node_modules/@fontsource-variable/dm-sans'
   copy "#{font}/files/dm-sans-latin-wght-normal.woff2", 'dm-sans.woff2'
   copy "#{font}/LICENSE", 'dm-sans-license.txt'
   snippets = {}
   forEvery widget in ['Counter', 'Toggle', 'List']
-    snippets[widget] = read("app/#{widget}.mamba").trim().replaceAll '@kofu/', '@codecomeup/kofu/'
+    # Preserve the teaching notes in the source files. The live lab shows just
+    # the executable example and uses that same text for Copy.
+    source = read "app/#{widget}.mamba"
+    code = source.replace /^[ \t]*#.*\n/gm, ''
+    snippets[widget] = code.trim()
   # Function · each
   # Preserve the page index from the catalog so the client selects the same article.
   # Example    each page, index

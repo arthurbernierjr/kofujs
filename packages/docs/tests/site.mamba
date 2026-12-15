@@ -17,21 +17,15 @@ pages = require '../app/pages.json'
 # Example    read("#{folder}/#{file}")
 read = (path) -> readFileSync path, 'utf8'
 
-# Function · examples
-# Run cs2js on the examples input so site can check how the compiler handles it.
-# First step    compile = (parser) -> cs2js source, {parser, bare: yes, modules: 'cjs', typeCheck:
-# 'error'}
+# examples checks parser agreement on the runnable snippets and the browser
+# asset list. The browser checks CSS rules in browse.
 # Example    examples()
 examples = ->
-  # Function · check
-  # Run cs2js on the check input so examples can check how the compiler handles it.
-  # First step    compile = (parser) -> cs2js source, {parser, bare: yes, modules: 'cjs', typeCheck:
-  # 'error'}
-  # Example    check read("#{folder}/#{file}"), file
+  # check compares a snippet across parsers so the same code works under either.
+  # Example    check read('app/Counter.mamba'), 'Counter'
   check = (source, name) ->
-    # Function · compile
-    # Compile the fixture to JavaScript for check so the test can inspect the emitted program.
-    # Example    compile('fast')
+    # Compile a snippet in strict mode with the requested parser.
+    # Example    compile 'fast'
     compile = (parser) -> cs2js source, {parser, bare: yes, modules: 'cjs', typeCheck: 'error'}
     assert.equal compile('fast'), compile('peg'), name
   forEvery folder in ['.', 'app', 'tests']
@@ -41,9 +35,17 @@ examples = ->
   # Example    A reader should copy the same server import their app uses.
   forEvery page in pages
     assert.doesNotMatch JSON.stringify(page), /@kofu\/|kofujs\/|npx create-kofu-app\b/, page[0]
-    forEvery part in page[3] when part[2] and part[2] isnt '@Counter' and part[3] isnt 'Terminal'
+    forEvery part in page[3] when part[2] and part[2] isnt '@Counter' and part[3] isnt 'Terminal' and part[3] isnt 'app/style.css'
       check part[2], part[3]
-  expected = ['client.js', 'client.css', 'k.svg', 'stack.svg', 'server-rendering.svg', 'hydration.svg', 'framework-strategies.svg', 'dm-sans.woff2', 'dm-sans-license.txt', ]
+  expected = ['client.js', 'client.css', 'k.svg', 'stack.svg', 'dm-sans.woff2', 'dm-sans-license.txt']
+  forEvery item in pages when item[0] isnt '/' and item[0] isnt '/releases/'
+    {file, alt} = item[7]
+    expected.push "#{file}.svg"
+    assert.ok alt.length > 60
+    image = read "dist/site/#{file}.svg"
+    assert.match image, /<title id="title">/
+    assert.match image, /<desc id="detail">/
+    assert.match image, /@media\(max-width:625px\)/
   expected.push item[0].slice(1) + 'index.html' forEvery item in pages
   files = readdirSync 'dist/site', {recursive: yes, withFileTypes: yes}
   actual = []
@@ -80,6 +82,10 @@ browse = (browser, url) ->
   # In browse, the callback evaluates item[0].
   # Example    item[0]
   paths = pages.map (item) -> item[0]
+  order = ['/docs/', '/docs/frameworks/', '/docs/components/', '/docs/events/', '/docs/routing/', '/docs/rendering/', '/docs/hydration/', '/docs/actions/', '/docs/models/', '/docs/database/', '/docs/cli/', '/docs/internals/', '/examples/', '/api/', '/releases/']
+  assert.deepEqual paths.slice(1), order
+  destinations = (anchors) -> anchors.map (anchor) -> anchor.getAttribute 'href'
+  hrefs = (selector) -> page.locator(selector).evaluateAll destinations
   forEvery item in pages
     response = waitForIt page.goto url + item[0]
     assert.equal response.status(), 200
@@ -88,12 +94,38 @@ browse = (browser, url) ->
     assert.match html, /<meta name="description"/
     assert.ok (waitForIt page.title()).includes item[1]
     assert.equal (waitForIt page.locator('#kofu-data').count()), 0
+    # A copied CSS snippet should create one rule without silently losing a declaration.
+    # A misspelled gap property, for example, would disappear in the browser.
+    forEvery part in item[3] when part[3] is 'app/style.css'
+      validRule = waitForIt page.evaluate ((css) ->
+        sheet = make CSSStyleSheet()
+        sheet.replaceSync css
+        rule = sheet.cssRules[0]
+        names = (pair.split(':')[0].trim() forEvery pair in css.split('{')[1].split('}')[0].split(';') when pair.trim())
+        sheet.cssRules.length is 1 and names.length > 0 and names.every (name) -> rule.style.getPropertyValue(name).length > 0
+      ), part[2]
+      assert.ok validRule, part[0]
     links = waitForIt page.evaluate urls
     # Callback · links.some
     # In urls, the callback evaluates link.includes('create-kofujs-app').
     # Example    link.includes('create-kofujs-app')
     assert.ok not links.some((link) -> link.includes('create-kofujs-app'))
-    if item[0] isnt '/'
+    if item[0] is '/'
+      assert.deepEqual waitForIt(hrefs('.actions a')), ['/docs/', '/examples/']
+      assert.deepEqual waitForIt(hrefs('.topics a')), order.slice(1, 4)
+    otherwise
+      current = order.indexOf item[0]
+      assert.deepEqual waitForIt(hrefs('.side a')), order
+      assert.deepEqual waitForIt(hrefs('.side a[aria-current=page]')), [item[0]]
+      assert.deepEqual waitForIt(hrefs('.previous')), if current then [order[current - 1]] otherwise []
+      assert.deepEqual waitForIt(hrefs('.next')), order.slice(current + 1, current + 2)
+      if item[7]
+        assert.deepEqual waitForIt(hrefs('.illustration')), ["/#{item[7].file}.svg"]
+        image = page.locator '.illustration img'
+        assert.equal waitForIt(image.getAttribute('alt')), item[7].alt
+        assert.ok waitForIt image.evaluate (node) -> node.complete and node.naturalWidth > 0
+      otherwise
+        assert.equal waitForIt(page.locator('.illustration').count()), 0
       waitForIt page.locator('.stations button').last().click()
       assert.equal waitForIt(page.locator('.pathway p').innerText()), item[6][3]
       waitForIt page.locator('.practice button').click()
@@ -108,15 +140,45 @@ browse = (browser, url) ->
     forEvery width in [1280, 821, 390, 320]
       waitForIt page.setViewportSize {width, height: 800}
       assert.ok waitForIt page.evaluate(fits), "#{item[0]} #{width}"
-  assert.equal (waitForIt page.request.get(url + '/kofujs-2.0.3-candidate-1.zip')).status(), 404
+  assert.equal (waitForIt page.request.get(url + '/kofujs-2.0.2-candidate-1.zip')).status(), 404
   absent = waitForIt page.request.get url + '/missing/'
   assert.equal absent.status(), 404
 
   waitForIt page.goto url
   waitForIt page.click '.menu'
   waitForIt page.locator('.links').getByText('Server functions').waitFor()
+  assert.deepEqual waitForIt(hrefs('.links a')), order
   waitForIt page.locator('.links a').first().click()
   waitForIt page.waitForURL url + '/docs/'
+  waitForIt page.keyboard.press 'ArrowRight'
+  waitForIt page.waitForURL url + '/docs/frameworks/'
+  waitForIt page.keyboard.press 'ArrowLeft'
+  waitForIt page.waitForURL url + '/docs/'
+  waitForIt page.keyboard.press 'Control+k'
+  waitForIt page.locator('.results').waitFor()
+  assert.deepEqual waitForIt(hrefs('.results a')), order
+  waitForIt page.keyboard.press 'ArrowRight'
+  waitForIt page.keyboard.press 'ArrowDown'
+  waitForIt page.keyboard.press 'ArrowDown'
+  assert.deepEqual waitForIt(hrefs('.results a:focus')), ['/docs/frameworks/']
+  waitForIt page.keyboard.press 'ArrowUp'
+  assert.deepEqual waitForIt(hrefs('.results a:focus')), ['/docs/']
+  waitForIt page.keyboard.press 'Escape'
+  assert.equal waitForIt(page.locator('.results').count()), 0
+  waitForIt page.keyboard.press 'Control+k'
+  waitForIt page.locator('#search').fill 'components'
+  assert.deepEqual waitForIt(hrefs('.results a:first-child')), ['/docs/components/']
+  waitForIt page.locator('#search').fill '@state.count'
+  # The gate counter reads @state.count during hydration and on each click.
+  assert.deepEqual waitForIt(hrefs('.results a')), ['/docs/components/', '/docs/events/', '/docs/hydration/', '/examples/']
+  waitForIt page.locator('#search').fill '@rounds.next'
+  assert.deepEqual waitForIt(hrefs('.results a')), ['/docs/internals/']
+  waitForIt page.locator('#search').fill 'loadBook'
+  assert.deepEqual waitForIt(hrefs('.results a')), ['/docs/routing/']
+  waitForIt page.locator('#search').fill 'no such topic'
+  waitForIt page.keyboard.press 'Enter'
+  assert.equal waitForIt(page.locator('.results p').innerText()), 'No matching pages'
+  waitForIt page.keyboard.press 'Escape'
   waitForIt page.click '.theme'
   waitForIt page.locator('.site:not(.dark)').waitFor()
   waitForIt page.reload()
@@ -148,7 +210,17 @@ browse = (browser, url) ->
   # In browse, clipboard evaluates navigator.clipboard.readText().
   # Example    clipboard()
   clipboard = -> navigator.clipboard.readText()
-  assert.equal (waitForIt page.evaluate(clipboard)), read('app/List.mamba').trim().replaceAll('@kofu/', '@codecomeup/kofu/')
+  forEvery widget in ['List', 'Counter', 'Toggle']
+    waitForIt click widget
+    waitForIt click "Copy #{widget}.mamba"
+    shown = waitForIt page.locator('#example').textContent()
+    original = read "app/#{widget}.mamba"
+    assert.match original, /# Blueprint/
+    assert.doesNotMatch shown, /^\s*#/m
+    assert.equal shown, original.replace(/^[ \t]*#.*\n/gm, '').trim().replaceAll('@kofu/', '@codecomeup/kofu/')
+    assert.equal waitForIt(page.evaluate(clipboard)), shown
+    compile = (parser) -> cs2js shown, {parser, bare: yes, modules: 'cjs', typeCheck: 'error'}
+    assert.equal compile('fast'), compile('peg'), widget
   assert.deepEqual errors, []
   waitForIt context.close()
 

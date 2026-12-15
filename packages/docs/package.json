@@ -8,16 +8,12 @@
     "test": "mamba --strict tests/site.mamba"
   },
   "dependencies": {
-    "@kofu/core": "workspace:*",
-    "@kofu/router": "workspace:*",
-    "@kofu/view": "workspace:*",
-    "@kofu/server": "workspace:*",
     "express": "5.3.0",
     "mambascript": "2.0.3",
-    "@fontsource-variable/dm-sans": "5.3.1"
+    "@fontsource-variable/dm-sans": "5.3.1",
+    "@codecomeup/kofu": "2.0.3"
   },
   "devDependencies": {
-    "@kofu/cli": "workspace:*",
     "playwright": "1.65.2"
   }
 }

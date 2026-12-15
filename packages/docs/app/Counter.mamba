@@ -1,8 +1,8 @@
 # Kofu · Counter.mamba
 # Follow a click from a button to a number on the screen.
 
-grab {Komponent} from '@kofu/core'
-grab {button, div, span} from '@kofu/view'
+grab {Komponent} from '@codecomeup/kofu/core'
+grab {button, div, span} from '@codecomeup/kofu/view'
 
 # Blueprint · Counter
 # Each counter owns its count. Two counters can change independently.
