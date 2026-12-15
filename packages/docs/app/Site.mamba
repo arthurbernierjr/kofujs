@@ -14,7 +14,7 @@ pages = require './pages.json'
 widgets = {Counter, Toggle, List}
 # Keep the experiment next to the live control and the code ready to copy.
 experiments = {
-  Counter: 'Click + twice, then − once. Each button passes a different amount to step.'
+  Counter: 'You should get 1. Follow @step 1 into step. That 1 becomes delta in @state.count + delta. Switch to List and back to reset.'
   Toggle: 'Press the switch twice. One value controls both the label and aria-pressed.'
   List: 'Reverse the list. Sky moves to the top and keeps the same key.'
 }
@@ -427,7 +427,7 @@ blueprint Docs inheritsFrom Komponent
         h1 ->
           span 'Full-stack apps,'
           span '.accent', 'in MambaScript.'
-        p 'Kofu sends a page of HTML from the server, then connects the controls in your browser. Try the counter below. Click + and look for the line that adds one.'
+        p 'Kofu sends a page of HTML from the server, then connects the controls in your browser. Start at zero. Click + twice, then − once. What number should be left?'
         @actions()
       img '.art', {src: '/stack.svg', alt: '', width: 620, height: 460}
     @lab()
@@ -437,7 +437,7 @@ blueprint Docs inheritsFrom Komponent
     nav '.topics', ->
       a {href: '/docs/frameworks/'}, 'How frameworks work →'
       a {href: '/docs/components/'}, 'Build a component →'
-      a {href: '/docs/events/'}, 'Follow a click →'
+      a {href: '/docs/events/'}, 'Explore events →'
 
   # Method · Docs.trace
   # Let readers open the illustration or explore one checkpoint at a time.

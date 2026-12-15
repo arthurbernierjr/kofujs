@@ -122,10 +122,10 @@
     [
       [
         "Try one click in Examples",
-        "Open Examples in the navigation and choose Counter. Think of + as Add a book. Click it once, then click −. Watch the number go from 0 to 1 and back to 0. The buttons and the number together form a component, a reusable part of the page.",
+        "The live example opens with Counter selected. If you already tried it, switch to List and back to Counter to start at zero. Think of + as Add a book. Click it once, then click −. Watch the number go from 0 to 1 and back to 0. The buttons and the number together form a component, a reusable part of the page.",
         null,
         null,
-        "/examples/",
+        "/examples/#lab",
         null,
         {
           "anchor": "click",
@@ -255,10 +255,10 @@
     [
       [
         "Try the live counter in Examples",
-        "In Examples, click + twice and − once. You should see 1. Now open the hello project from Getting started and save the code below as app/Counter.mamba. A component is one part of a page, with its own inputs and behavior. A blueprint describes how to make one. By inheriting from Komponent, Counter gets a method called setState that tells Kofu when something changes.",
+        "In Examples, start with Counter at zero. Click + twice and − once. You should see 1. Now open the hello project from Getting started and save the code below as app/Counter.mamba. A component is one part of a page, with its own inputs and behavior. A blueprint describes how to make one. By inheriting from Komponent, Counter gets a method called setState that tells Kofu when something changes.",
         "@Counter",
         "app/Counter.mamba",
-        "/examples/",
+        "/examples/#lab",
         null,
         {
           "anchor": "counter",
@@ -361,7 +361,7 @@
       ],
       [
         "End a shift",
-        "Can you tell a hidden counter from a clock that has really stopped? Keep a copy of your door experiment. In the basic starter replace app/Home.mamba with this page. Open the browser console before you start a shift.",
+        "Can you tell a hidden counter from a clock that has really stopped? Stay in the hello project. Save a copy of the two-door Home outside the app folder, then replace app/Home.mamba with this page. Open the browser console and refresh to start the clock.",
         "grab {Komponent} from '@codecomeup/kofu/core'\ngrab {main, h1, button, p, komponent} from '@codecomeup/kofu/view'\n\nblueprint Watch inheritsFrom Komponent\n  state: -> {ticks: 0}\n\n  tick: =>\n    @setState (before) -> {ticks: before.ticks + 1}\n\n  komponentDidMount: ->\n    @timer = setInterval @tick, 1000\n\n  komponentWillUnmount: ->\n    clearInterval @timer\n    present 'Watch stopped'\n\n  present: -> p \"Ticks · #{@state.ticks}\"\n\nblueprint Home inheritsFrom Komponent\n  state: -> {visible: yes}\n\n  change: =>\n    @setState (before) -> {visible: not before.visible}\n\n  present: ->\n    main =>\n      h1 'Night watch'\n      label = if @state.visible then 'End shift' otherwise 'Start shift'\n      button {onclick: @change}, label\n      komponent Watch if @state.visible\n\nshare {Home}",
         "app/Home.mamba",
         null,
@@ -535,7 +535,7 @@
     ],
     [
       "Go back to the first two-door Home and Counter.mamba. A group of five enters Door A and then leaves. Change both buttons to count by five. What numbers should appear after each click? Can you reset a single door without refreshing?",
-      "Change @step 1 to @step 5 and @step(-1) to @step(-5). From zero, + should show 5 and − should bring it back to 0. Door B stays at 0. For a reset, add button {onclick: => @setState count: 0}, 'Reset' beneath the other buttons. Raise both counts, then reset only A. B should keep its count."
+      "Change @step 1 to @step 5 and @step(-1) to @step(-5). From zero, + should show 5 and − should bring it back to 0. Door B stays at 0. Keep the reset method and Reset button from the first exercise. Raise both counts, then reset only A. B should keep its count."
     ],
     [
       "Trace Door A",
@@ -644,7 +644,7 @@
       ],
       [
         "Try a paste and a reset",
-        "Type bridge. The number reaches zero. Paste bridges and it drops to −1. Press Clear. Both the input and the count reset even though clearing the draft did not involve typing. A second state field for the count would give every edit two values to keep in sync."
+        "Type bridge. The number reaches zero. Select the whole word and paste bridges and it drops to −1. Press Clear. Both the input and the count reset even though clearing the draft did not involve typing. A second state field for the count would give every edit two values to keep in sync."
       ],
       [
         "Why does a fox cost two?",
@@ -750,7 +750,7 @@
       ],
       [
         "Count the requests",
-        "Choose Mark paid. The handler changes the practice record, then leaves Home in the uncertain phase. The tutor sees No reply. Predict both counts before you press Check again. That second handler reads @saved. It never calls mark. The headline changes to Paid with one read and one write."
+        "Choose Mark paid. The handler changes the practice record, then leaves Home in the uncertain phase. The tutor sees No reply. Predict both counts before you press Check again. That second handler reads @saved, a field on this instance that stands in for the server’s record. It never calls mark. The headline changes to Paid with one read and one write."
       ],
       [
         "Try the other ending",
@@ -1090,7 +1090,7 @@
       ],
       [
         "Would the button work for Sera?",
-        "A heading alone can fool a browser test. Return to the unmodified fullstack greeting from Getting started for this exercise. Keep it separate from the basic counter. Build it and run it at http://127.0.0.1:3000 with that exact origin configured. Use a second terminal in this project to install the browser tools from Code Come Up lesson 7.3.",
+        "A heading alone can fool a browser test. Return to the unmodified fullstack greeting from Getting started for this exercise. Keep it separate from the basic counter. Follow “Start the built server” in CLI and builds. In your local .env set PORT=3000, KOFU_ORIGIN=http://127.0.0.1:3000 and a private KOFU_SESSION_KEY generated from at least 32 random bytes. Run npm run build, then npm start. Leave the server running. Use a second terminal in this project to install the browser tools from Code Come Up lesson 7.3.",
         "npm install --save-dev --save-exact playwright@1.65.2\nnpx playwright install chromium",
         "Terminal",
         null,
@@ -1270,7 +1270,7 @@
       ],
       [
         "One machine, two origins",
-        "Use the fullstack greeting on your laptop. Build and start it with KOFU_ORIGIN set to http://127.0.0.1:3000 and PORT set to 3000. Open that address in a fresh tab. Click Say hello and check for Hello again. Now open http://localhost:3000 in another tab. If localhost reaches the same server, will the same button work? If the page won’t open, your browser may be trying an IPv6 address while the starter listens on IPv4. Return to the numeric address."
+        "Use the fullstack greeting on your laptop. Follow “Start the built server” in CLI and builds. In the ignored .env set PORT=3000 and KOFU_ORIGIN=http://127.0.0.1:3000. Generate at least 32 random bytes for KOFU_SESSION_KEY and store the encoded text there too. Run npm run build and then npm start. Open that address in a fresh tab. Click Say hello and check for Hello again. Now open http://localhost:3000 in another tab. If localhost reaches the same server, will the same button work? If the page won’t open, your browser may be trying an IPv6 address while the starter listens on IPv4. Return to the numeric address."
       ],
       [
         "Read the first failed POST",
@@ -1699,7 +1699,7 @@
       ],
       [
         "Two tabs, one change",
-        "In the database, match the lesson ID, the owner and the old status Needs checking in the same update that sets Paid. If no row matched, look up the same lesson with the same owner. A Paid row can answer a retry. An absent row gives the same response as a row belonging to a different tutor. Test both cases before you restore Home. This design records a status. It never charges a card."
+        "In the database, match the lesson ID, the owner and the old status Needs checking in the same update that sets Paid. If no row matched, look up the same lesson with the same owner. A Paid row can answer a retry. An absent row gives the same response as a row belonging to a different tutor. Home only simulates two outcomes. Compare a lost reply with a lost request, then restore Home. In the ledger from lesson 9.5, repeat the owner-scoped read with a nonexistent ID and again with a lesson owned by the other tutor. Can the caller tell those responses apart? This design records a status. It never charges a card."
       ],
       [
         "Two rows came back. Which two?",
@@ -1809,7 +1809,7 @@
       ],
       [
         "Keep the session key private",
-        "Use a secret generator to create at least 32 random bytes and store the resulting text as KOFU_SESSION_KEY in your runtime environment. For the local check you can put it in .env. Keep the key out of version control. Changing it invalidates existing anonymous sessions. Start the server below and check the heading again.",
+        "For a local session key, run node -p \"require('node:crypto').randomBytes(32).toString('hex')\" in a private terminal. Put the resulting text after KOFU_SESSION_KEY= in the ignored .env file. Generate a separate secret for each environment. Keep the key out of version control. Changing it invalidates existing anonymous sessions. Start the server below and check the heading again.",
         "npm start",
         "Terminal"
       ],
@@ -1959,7 +1959,7 @@
       ],
       [
         "Follow the source",
-        "Start in core/src/Root.mamba for update scheduling. Tree.mamba handles instance identity and sibling reconciliation. Dom.mamba handles elements and controls. In the server package, entries.mamba builds separate dependency graphs and build.mamba replaces server action calls in browser code with client requests.",
+        "In the kofujs source checkout, start in packages/core/src/Root.mamba for update scheduling. Tree.mamba handles instance identity and sibling reconciliation. Dom.mamba handles elements and controls. In packages/server/src, entries.mamba builds separate dependency graphs and build.mamba replaces server action calls in browser code with client requests.",
         null,
         null,
         null,
@@ -2251,12 +2251,12 @@
   [
     "/releases/",
     "Releases",
-    "Kofu 2.0.4 pairs with MambaScript 2.0.4. The generator uses the same versions for both templates. Start with the counter below or use the full-stack starter in Getting started to call a server function.",
+    "The 2.0.4 generator requests @codecomeup/kofu 2.0.4 and mambascript ^2.0.4. The caret allows compatible updates within version 2. Start with the counter below or try the full-stack greeting in Getting started.",
     [
       [
         "Create a counter",
         "Use Node.js 22.15 or newer. Run these commands in a terminal from a folder that doesn’t already contain my-app. The generator creates the folder and starter files. Installing the framework gives this project its own kofu command.",
-        "npx @codecomeup/create-kofu-app@2.0.4 my-app --template basic\ncd my-app\nnpm install",
+        "npx @codecomeup/create-kofu-app@2.0.4 my-app --template basic\ncd my-app\nnpm install\nnpm ls @codecomeup/kofu mambascript --depth=0",
         "Terminal",
         null,
         null,

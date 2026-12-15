@@ -157,7 +157,15 @@ browse = (browser, url) ->
       if link.endsWith '.svg'
         assert.equal (waitForIt page.request.get(url + link)).status(), 200
       otherwise
-        assert.ok paths.includes(link), link
+        # A practice link must reach both a guide and the exercise it names.
+        [route, fragment] = link.split '#'
+        assert.ok paths.includes(route), link
+        if fragment
+          assert.match fragment, /^[a-z0-9-]+$/
+          target = waitForIt page.request.get url + route
+          assert.equal target.status(), 200
+          markup = waitForIt target.text()
+          assert.ok markup.includes('id="' + fragment + '"'), link
     forEvery width in [1280, 821, 390, 320]
       waitForIt page.setViewportSize {width, height: 800}
       assert.ok waitForIt page.evaluate(fits), "#{item[0]} #{width}"
