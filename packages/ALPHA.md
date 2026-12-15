@@ -1,13 +1,13 @@
-## Kofu 2.0.2 local compatibility archive
+## Kofu 2.0.3 local compatibility archive
 
-To build a new app with the public packages, use `npx @codecomeup/create-kofu-app@2.0.2 hello --template fullstack`. The public framework is `@codecomeup/kofu`. See the [installation guide](https://kofu.codecomeup.com/docs/).
+To build a new app with the public packages, use `npx @codecomeup/create-kofu-app@2.0.3 hello --template fullstack`. The public framework is `@codecomeup/kofu`. See the [installation guide](https://kofu.codecomeup.com/docs/).
 
 The steps below exercise a private compatibility build with Node.js 22.15 or newer. Inside this archive alone the framework uses the historical name `kofujs` and the matching generator uses `create-kofu-app`. Installing the unscoped framework from npm would select an earlier API.
 
 Unzip the compatibility archive into a new directory, open a terminal in it and run the following commands. Keep both tarballs next to your app for subsequent installs.
 
 ```sh
-npm exec --yes --package=./create-kofu-app-2.0.2.tgz -- create-kofu-app hello --template fullstack --local .
+npm exec --yes --package=./create-kofu-app-2.0.3.tgz -- create-kofu-app hello --template fullstack --local .
 cd hello
 npm install
 ```

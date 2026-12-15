@@ -108,7 +108,7 @@ browse = (browser, url) ->
     forEvery width in [1280, 821, 390, 320]
       waitForIt page.setViewportSize {width, height: 800}
       assert.ok waitForIt page.evaluate(fits), "#{item[0]} #{width}"
-  assert.equal (waitForIt page.request.get(url + '/kofujs-2.0.2-candidate-1.zip')).status(), 404
+  assert.equal (waitForIt page.request.get(url + '/kofujs-2.0.3-candidate-1.zip')).status(), 404
   absent = waitForIt page.request.get url + '/missing/'
   assert.equal absent.status(), 404
 

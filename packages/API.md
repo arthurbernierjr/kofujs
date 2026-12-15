@@ -1,9 +1,9 @@
-# Kofu 2.0.2 application API
+# Kofu 2.0.3 application API
 
 Use Node.js 22.15 or newer. To create a project in a new folder, follow the [quickstart](QUICKSTART.md). The command below starts a page that keeps its own state. Choose `--template fullstack` to try a page with a loader and a server action.
 
 ```sh
-npx @codecomeup/create-kofu-app@2.0.2 my-app --template basic
+npx @codecomeup/create-kofu-app@2.0.3 my-app --template basic
 cd my-app
 npm install
 ```
@@ -35,7 +35,7 @@ Give repeated elements stable keys, as in `li {key: row.id}, span(row.title)`. W
 
 ## Public imports
 
-Install `@codecomeup/kofu@2.0.2` once. Each path below selects a part of that package. The generator is a separate tool for creating new projects.
+Install `@codecomeup/kofu@2.0.3` once. Each path below selects a part of that package. The generator is a separate tool for creating new projects.
 
 | Import path or command | Application API |
 | --- | --- |
@@ -46,7 +46,7 @@ Install `@codecomeup/kofu@2.0.2` once. Each path below selects a part of that pa
 | `@codecomeup/kofu/core/render` | Turn a component and its props into HTML with `render` on the server. |
 | `@codecomeup/kofu/server/build` | Use `buildApp` or `actionPlugin` in a custom build. Keep both out of browser code. |
 | `kofu` command | The framework includes this CLI. In your generated project, `npm run dev` and `npm run build` invoke it next to `main.mamba` and `client.mamba`. |
-| `npx @codecomeup/create-kofu-app@2.0.2` | Create a new application. Choose an unused folder and run `npm install` inside it. |
+| `npx @codecomeup/create-kofu-app@2.0.3` | Create a new application. Choose an unused folder and run `npm install` inside it. |
 
 ## Update one component
 

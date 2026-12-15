@@ -13,7 +13,7 @@
       [
         "Start with a working page",
         "Install Node.js 22.15 or newer. In a terminal, a window for typing commands, run these lines in order. The first creates a new folder. The next two enter it and download the libraries your app needs. The fourth sets the local port in a new .env file. The last starts your app.",
-        "npx @codecomeup/create-kofu-app@2.0.2 hello --template fullstack\ncd hello\nnpm install\nnode -e \"require('node:fs').writeFileSync('.env', 'PORT=3000\\\\n', {flag:'wx'})\"\nnpm run dev",
+        "npx @codecomeup/create-kofu-app@2.0.3 hello --template fullstack\ncd hello\nnpm install\nnode -e \"require('node:fs').writeFileSync('.env', 'PORT=3000\\\\n', {flag:'wx'})\"\nnpm run dev",
         "Terminal"
       ],
       [
@@ -253,7 +253,7 @@
       [
         "Create a project",
         "The command line interface (CLI) translates typed commands into build steps. Pick basic for a page with local state. Pick fullstack for a loader and a callable server function. Enter the generated folder, install dependencies and set PORT in .env before running the dev script.",
-        "npx @codecomeup/create-kofu-app@2.0.2 desk --template basic\ncd desk\nnpm install",
+        "npx @codecomeup/create-kofu-app@2.0.3 desk --template basic\ncd desk\nnpm install",
         "Terminal"
       ],
       [
@@ -392,12 +392,12 @@
   [
     "/releases/",
     "Releases",
-    "Kofu 2.0.2 brings components, routing, data and server actions together in @codecomeup/kofu. Code Come Up maintains the framework and its starter alongside MambaScript.",
+    "Kofu 2.0.3 brings components, routing, data and server actions together in @codecomeup/kofu. Code Come Up maintains the framework and its starter alongside MambaScript.",
     [
       [
         "Choose the right package",
         "Start a new project with @codecomeup/create-kofu-app. Use the basic template for a counter or fullstack to connect a page to a server action. Each project gets its own kofu command through the framework dependency.",
-        "npx @codecomeup/create-kofu-app@2.0.2 my-app --template basic",
+        "npx @codecomeup/create-kofu-app@2.0.3 my-app --template basic",
         "Terminal"
       ],
       [

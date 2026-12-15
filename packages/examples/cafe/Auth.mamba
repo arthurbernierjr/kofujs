@@ -53,7 +53,8 @@ blueprint Auth inheritsFrom Komponent
     @setState {fields, error: ''}
 
   # Method · Auth.submit
-  # Cancel the browser’s default action so the application can handle this interaction without navigating away.
+  # Check confirmation locally. Send only the fields each account endpoint
+  # accepts, even when the visitor has switched between the two forms.
   # Example    @submit event
   submit: (event) =>
     event.preventDefault()
@@ -64,7 +65,8 @@ blueprint Auth inheritsFrom Komponent
       return
     @setState {busy: yes}
     attempt
-      if signup then waitForIt signUp fields otherwise waitForIt login fields
+      {name, email, password} = fields
+      if signup then waitForIt signUp {name, email, password} otherwise waitForIt login {email, password}
       location.replace '/orders/new'
     onFail error
       reason = if signup then 'Sign Up Failed - Try Again' otherwise 'Log In Failed - Try Again'

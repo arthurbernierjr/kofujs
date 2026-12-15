@@ -1,6 +1,6 @@
-# Contribute to Kofu 2.0.2
+# Contribute to Kofu 2.0.3
 
-Building an application? Start with the [public quickstart](QUICKSTART.md). Use `npx @codecomeup/create-kofu-app@2.0.2 hello --template fullstack` in a fresh directory. The generated app depends on `@codecomeup/kofu@2.0.2`. Its imports use public paths such as `@codecomeup/kofu/core`.
+Building an application? Start with the [public quickstart](QUICKSTART.md). Use `npx @codecomeup/create-kofu-app@2.0.3 hello --template fullstack` in a fresh directory. The generated app depends on `@codecomeup/kofu@2.0.3`. Its imports use public paths such as `@codecomeup/kofu/core`.
 
 This contributor workspace uses private `@kofu/` aliases to link the framework modules during development. It contains the MambaScript implementation of Kofu and the [full Todo application](core/tests/fixtures/todos). The app uses MongoDB, Express, server functions, server rendering and browser hydration. Its own [package scripts](core/tests/fixtures/todos/package.json) exercise the local CLI.
 

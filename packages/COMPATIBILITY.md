@@ -1,6 +1,6 @@
-# Kofu 2.0.2 compatibility and verification
+# Kofu 2.0.3 compatibility and verification
 
-The [quickstart](QUICKSTART.md) uses `@codecomeup/create-kofu-app@2.0.2` and `@codecomeup/kofu@2.0.2`. The [application API](API.md) lists the public imports. The earlier unscoped `kofujs` package uses a different API. When migrating, keep the old application running and verify one route at a time against the same backend behavior.
+The [quickstart](QUICKSTART.md) uses `@codecomeup/create-kofu-app@2.0.3` and `@codecomeup/kofu@2.0.3`. The [application API](API.md) lists the public imports. The earlier unscoped `kofujs` package uses a different API. When migrating, keep the old application running and verify one route at a time against the same backend behavior.
 
 ## What can replace React today?
 
