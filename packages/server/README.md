@@ -1,4 +1,4 @@
-# Kofu 2.0.3 applications and server functions
+# Kofu 2.0.4 applications and server functions
 
 Application code imports `@codecomeup/kofu/server`. This workspace module builds the browser and server entry points, renders pages, serves assets and transports server function calls. The app owns the routes, context and data store. The [todo API](../core/tests/fixtures/todos/api/todos.server.mamba) is the reference consumer.
 

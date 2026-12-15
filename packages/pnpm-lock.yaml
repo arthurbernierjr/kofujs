@@ -8,7 +8,7 @@ overrides:
   '@kofu/core': workspace:*
   '@kofu/router': workspace:*
   '@kofu/view': workspace:*
-  mambascript: 2.0.3
+  mambascript: 2.0.4
   express: 5.3.0
   mongodb: 7.9.1
   test-exclude@8.0.0>glob: 14.0.6
@@ -25,8 +25,8 @@ importers:
         specifier: workspace:*
         version: link:../server
       mambascript:
-        specifier: 2.0.3
-        version: 2.0.3
+        specifier: 2.0.4
+        version: 2.0.4
 
   core:
     dependencies:
@@ -37,8 +37,8 @@ importers:
         specifier: workspace:*
         version: link:../view
       mambascript:
-        specifier: 2.0.3
-        version: 2.0.3
+        specifier: 2.0.4
+        version: 2.0.4
       snabbdom:
         specifier: 0.7.4
         version: 0.7.4
@@ -95,8 +95,8 @@ importers:
         specifier: 5.3.0
         version: 5.3.0
       mambascript:
-        specifier: 2.0.3
-        version: 2.0.3
+        specifier: 2.0.4
+        version: 2.0.4
       mongodb:
         specifier: 7.9.1
         version: 7.9.1
@@ -108,8 +108,8 @@ importers:
   create-kofu-app:
     dependencies:
       mambascript:
-        specifier: 2.0.3
-        version: 2.0.3
+        specifier: 2.0.4
+        version: 2.0.4
 
   examples/workshops:
     dependencies:
@@ -129,8 +129,8 @@ importers:
         specifier: 5.3.0
         version: 5.3.0
       mambascript:
-        specifier: 2.0.3
-        version: 2.0.3
+        specifier: 2.0.4
+        version: 2.0.4
     devDependencies:
       '@kofu/cli':
         specifier: workspace:*
@@ -156,8 +156,8 @@ importers:
         specifier: 5.3.0
         version: 5.3.0
       mambascript:
-        specifier: 2.0.3
-        version: 2.0.3
+        specifier: 2.0.4
+        version: 2.0.4
     devDependencies:
       c8:
         specifier: ^11.0.0
@@ -863,8 +863,8 @@ packages:
     resolution: {integrity: sha512-hXdUTZYIVOt1Ex//jAQi+wTZZpUpwBj/0QsOzqegb3rGMMeJiSEu5xLHnYfBrRV4RH2+OCSOO95Is/7x1WJ4bw==}
     engines: {node: '>=10'}
 
-  mambascript@2.0.3:
-    resolution: {integrity: sha512-nQ0t0t8XjFDgIDowAxPJD6WqnRJ5HUJ480eYCjQV2ETvhOubdfo1L+mpU6PX2jDg4OXxLmH/MHTElX9+pEKmhQ==}
+  mambascript@2.0.4:
+    resolution: {integrity: sha512-P+nK/yVf1PvqFFBIF3HRojq+cwxN/NZPS2jT7mma6+wVXET+xfx6rEhoXZxgxB1AoZFehVU0u3fDljZrd3eSwg==}
     engines: {node: '>=18'}
     hasBin: true
 
@@ -1954,7 +1954,7 @@ snapshots:
     dependencies:
       semver: 7.8.6
 
-  mambascript@2.0.3: {}
+  mambascript@2.0.4: {}
 
   math-intrinsics@1.1.0: {}
 

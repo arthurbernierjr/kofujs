@@ -1,4 +1,4 @@
-# Kofu 2.0.3 core
+# Kofu 2.0.4 core
 
 Components, stores and models share a public import, `@codecomeup/kofu/core`. Use the [quickstart](../QUICKSTART.md) to create an app. These examples use the public package. The contributor workspace links the same implementation through a private module alias.
 

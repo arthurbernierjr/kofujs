@@ -1,6 +1,6 @@
 <img src="packages/docs/assets/k.svg" width="68" height="68" alt="">
 
-# Kofu 2.0.3
+# Kofu 2.0.4
 
 Build web apps in [MambaScript](https://mambascript.org/). Kofu connects the first HTML your server sends to the buttons, forms and navigation people use in the browser. Write a page once, load its data on the server and keep it interactive after it arrives.
 
@@ -11,7 +11,7 @@ Build web apps in [MambaScript](https://mambascript.org/). Kofu connects the fir
 Install Node.js 22.15 or newer. Open a terminal in a folder where you can create a new project. Run the commands in order. The fourth creates a local `.env` file with an example development port.
 
 ```sh
-npx @codecomeup/create-kofu-app@2.0.3 hello --template fullstack
+npx @codecomeup/create-kofu-app@2.0.4 hello --template fullstack
 cd hello
 npm install
 node -e "require('node:fs').writeFileSync('.env', 'PORT=3000\\n', {flag:'wx'})"

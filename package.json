@@ -39,7 +39,7 @@
   },
   "devDependencies": {
     "esbuild": "0.25.12",
-    "mambascript": "2.0.3",
+    "mambascript": "2.0.4",
     "rollup": "4.71.1"
   },
   "browserslist": "> 0.25%, not dead"
