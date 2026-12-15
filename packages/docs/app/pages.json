@@ -17,7 +17,7 @@
       [
         "Create the project",
         "Install Node.js 22.15 or newer and open a terminal, a window where you type commands. New to the terminal? Code Come Up lesson 1.1 lets you practice. Run these lines one at a time. The first creates a new folder called hello. If hello already exists, use a new folder name in the first two commands. The second enters that folder and the third installs the libraries the app needs.",
-        "npx @codecomeup/create-kofu-app@2.0.3 hello --template fullstack\ncd hello\nnpm install",
+        "npx @codecomeup/create-kofu-app@2.0.4 hello --template fullstack\ncd hello\nnpm install",
         "Terminal"
       ],
       [
@@ -1383,7 +1383,7 @@
       [
         "Create a counter",
         "Use Node.js 22.15 or newer. Run these lines one at a time in a terminal. Choose a new folder name if desk already exists. The basic starter keeps its count in the browser. For a page that loads data and calls a server function, choose fullstack as shown in Getting started.",
-        "npx @codecomeup/create-kofu-app@2.0.3 desk --template basic\ncd desk\nnpm install",
+        "npx @codecomeup/create-kofu-app@2.0.4 desk --template basic\ncd desk\nnpm install",
         "Terminal"
       ],
       [
@@ -1687,12 +1687,12 @@
   [
     "/releases/",
     "Releases",
-    "Kofu 2.0.3 is available on npm. Start with the counter below or use the full-stack starter in Getting started to call a server function.",
+    "Kofu 2.0.4 pairs with MambaScript 2.0.4. The generator uses the same versions for both templates. Start with the counter below or use the full-stack starter in Getting started to call a server function.",
     [
       [
       "Create a counter",
       "Use Node.js 22.15 or newer. Run these commands in a terminal from a folder that doesn’t already contain my-app. The generator creates the folder and starter files. Installing the framework gives this project its own kofu command.",
-      "npx @codecomeup/create-kofu-app@2.0.3 my-app --template basic\ncd my-app\nnpm install",
+      "npx @codecomeup/create-kofu-app@2.0.4 my-app --template basic\ncd my-app\nnpm install",
         "Terminal"
       ],
     [

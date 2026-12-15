@@ -401,7 +401,7 @@ blueprint Docs inheritsFrom Komponent
       # release before installing.
       # Example    The release badge opens the changelog.
       div '.lead', =>
-        a '.badge', {href: '/releases/'}, 'Kofu 2.0.3 · Release notes'
+        a '.badge', {href: '/releases/'}, 'Kofu 2.0.4 · Release notes'
         # Callback · h1
         # Style the language name independently while preserving a single top-level heading.
         # Example    Screen readers encounter one heading for the two lines.
@@ -542,7 +542,7 @@ blueprint Docs inheritsFrom Komponent
       # and a next-page link.
       # Example    Releases ends the sequence with a link back to the API.
       div '.body', =>
-        a '.back', {href: '/'}, 'Kofu  /  2.0.3'
+        a '.back', {href: '/'}, 'Kofu  /  2.0.4'
         h1 item[1]
         p '.intro', item[2]
         @trace item

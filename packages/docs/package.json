@@ -1,6 +1,6 @@
 {
   "name": "kofu-docs",
-  "version": "2.0.3",
+  "version": "2.0.4",
   "private": true,
   "scripts": {
     "build": "kofu build && node dist/main.js",
@@ -9,9 +9,9 @@
   },
   "dependencies": {
     "express": "5.3.0",
-    "mambascript": "2.0.3",
+    "mambascript": "2.0.4",
     "@fontsource-variable/dm-sans": "5.3.1",
-    "@codecomeup/kofu": "2.0.3"
+    "@codecomeup/kofu": "2.0.4"
   },
   "devDependencies": {
     "playwright": "1.65.2"
