@@ -742,7 +742,7 @@
       ],
       [
         "Did the click reach the ledger?",
-        "Bran marks a lesson paid just as the connection drops. A second write is a guess. Let him ask what happened instead. In a spare fullstack starter, save app/Home.mamba, replace it with this component and run npm run dev. The private field @saved stands in for the server. Nothing leaves the page.",
+        "Bran marks a lesson paid just as the connection drops. A second write is a guess. Let him ask what happened instead. In a spare fullstack starter, save app/Home.mamba, replace it with this component and run npm run dev. The instance field @saved stands in for the server’s record. Nothing leaves the page.",
         "grab {Komponent} from '@codecomeup/kofu/core'\ngrab {main, span, h1, p, button} from '@codecomeup/kofu/view'\n\nblueprint Home inheritsFrom Komponent\n  state: -> {phase: 'open', writes: 0, reads: 0}\n\n  # The practice service changes its record but loses the reply.\n  mark: =>\n    return unless @state.phase is 'open'\n    @saved = 'Paid'\n    @setState phase: 'uncertain', writes: @state.writes + 1\n\n  check: =>\n    return unless @state.phase is 'uncertain'\n    @setState phase: @saved, reads: @state.reads + 1\n\n  present: ->\n    phase = @state.phase\n    heading = consider phase\n      when 'open' then 'Needs checking'\n      when 'uncertain' then 'No reply'\n      otherwise phase\n    main =>\n      span 'FINCH · TUESDAY'\n      h1 {role: 'status'}, heading\n      p \"Writes #{@state.writes} · Reads #{@state.reads}\"\n      button {onclick: @mark}, 'Mark paid' if phase is 'open'\n      button {onclick: @check}, 'Check again' if phase is 'uncertain'\n\nshare {Home}",
         "app/Home.mamba",
         null,
@@ -1103,7 +1103,9 @@
         null,
         {
           "anchor": "test",
-          "topic": "Automate the check"
+          "topic": "Automate the check",
+          "url": "/docs/cli/#start-built-server",
+          "label": "Start the built server"
         }
       ],
       [
@@ -1993,14 +1995,16 @@
       ],
       [
         "Follow the source",
-        "In the kofujs source checkout, start in packages/core/src/Root.mamba for update scheduling. Tree.mamba handles instance identity and sibling reconciliation. Dom.mamba handles elements and controls. In packages/server/src, entries.mamba builds separate dependency graphs and build.mamba replaces server action calls in browser code with client requests.",
+        "In the kofujs source checkout, start in packages/core/src/Root.mamba for update scheduling. Tree.mamba handles instance identity and sibling reconciliation. Dom.mamba handles elements and controls. In packages/server/src, entries.mamba builds separate dependency graphs and build.mamba replaces server action calls in browser code with client requests. Installed Kofu with npm? Open node_modules/@codecomeup/kofu/dist/. Look in core/ for Root.js, Tree.js and Dom.js, and in server/ for entries.js and build.js.",
         null,
         null,
         null,
         null,
         {
           "anchor": "source",
-          "topic": "Read the source"
+          "topic": "Read the source",
+          "url": "https://github.com/arthurbernierjr/kofujs",
+          "label": "Open the Kofu source repository"
         }
       ]
     ],
