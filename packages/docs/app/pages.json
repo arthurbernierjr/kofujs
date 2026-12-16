@@ -761,6 +761,26 @@
       [
         "Try the other ending",
         "Change the line that sets @saved to store 'Needs checking'. The practice service now simulates a change that never landed. Reload and repeat. The two numbers are identical, but the last heading is different. This tiny display stops there. In the full ledger the tutor can mark the lesson again after a successful read confirms it’s still open. Restore the starter when you finish."
+      ],
+      [
+        "Read a form on submit",
+        "A reader types a book title and presses Enter. Another clicks Preview. Both actions submit the form, so one onsubmit handler covers both. Save a copy of app/Home.mamba in the basic starter, replace it with this example and run npm run dev.",
+        "grab {Komponent} from '@codecomeup/kofu/core'\ngrab {main, form, label, input, button, p} from '@codecomeup/kofu/view'\n\nblueprint Home inheritsFrom Komponent\n  state: -> {title: ''}\n\n  preview: (event) =>\n    event.preventDefault()\n    fields = make FormData event.target\n    @setState {title: fields.get('title')}\n\n  present: ->\n    main =>\n      form {onsubmit: @preview}, =>\n        label {for: 'book'}, 'Book title'\n        input {id: 'book', name: 'title', required: yes}\n        button {type: 'submit'}, 'Preview'\n      p {'aria-live': 'polite'}, \"Preview: #{@state.title}\"\n\nshare {Home}",
+        "app/Home.mamba",
+        null,
+        null,
+        {
+          "anchor": "submit",
+          "topic": "Read a form on submit"
+        }
+      ],
+      [
+        "Which element does FormData need?",
+        "Type Dune and press Enter. Change the title to Kindred and click Preview. You should see “Preview: Kindred” without a page reload. The browser keeps your draft in the input until you submit. Calling preventDefault stops the browser from navigating away. Kofu listens at the app root and passes the original event to your handler. During this submit event, event.currentTarget is the root and event.target is the form. Give FormData the form."
+      ],
+      [
+        "Find the field by name",
+        "The label uses the input’s id, book. FormData uses its name, title. Remove name, reload and submit Dune again. The label still focuses the input, but fields.get('title') returns null. Restore name and try again. In a click handler, event.target could be the button or an icon inside it. Keep the handler on the form’s submit event. Restore your original Home when you finish."
       ]
     ],
     [
