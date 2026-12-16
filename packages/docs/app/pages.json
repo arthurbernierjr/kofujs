@@ -345,7 +345,7 @@
       ],
       [
         "Swap the doors",
-        "Return to the separate Counter.mamba file from the first exercise, including the line that shows its label. Replace Home with this version. Put two arrivals at A and one at B. Switch their positions. Before clicking, decide whether the first counter should still show 2.",
+        "Keep the labeled app/Counter.mamba with its Reset button. Keep the original two-door Home you saved before adding the shared total, and replace only the current app/Home.mamba with this version. Put two arrivals at A and one at B. When B moves to the top, will it show 1 or 2? Predict first, then click Swap doors.",
         "grab {Komponent} from '@codecomeup/kofu/core'\ngrab {main, h1, button, komponent} from '@codecomeup/kofu/view'\ngrab {Counter} from './Counter'\n\nblueprint Home inheritsFrom Komponent\n  state: -> {doors: ['A', 'B']}\n\n  swap: =>\n    @setState (current) ->\n      doors: current.doors.slice().reverse()\n\n  present: ->\n    main =>\n      h1 'Attendance'\n      button {onclick: @swap}, 'Swap doors'\n      forEvery door in @state.doors\n        komponent Counter, {key: door, label: \"Door #{door}\"}\n      return\n\nshare {Home}",
         "app/Home.mamba",
         null,
@@ -357,11 +357,11 @@
       ],
       [
         "Make the mistake on purpose",
-        "Door B should now appear first with 1. Door A should still show 2. Remove only key: door, then refresh, enter the same counts and swap again. Which label now gets the 2? Restore the key before you leave. A key identifies siblings. Use a stable record ID when the label itself can change. Kofu uses key for matching and passes label as a prop."
+        "Door B comes first with 1 and A keeps 2. In Home remove only “key: door,” from the Counter props. Save, refresh and set A to 2 and B to 1 again. Who gets the 2 this time? Swap and check. B comes first with 2 and A shows 1. Without keys, the first position kept its count when the label changed. Restore the key and save. Kofu uses key for matching and passes label as a prop. Use a stable record ID when labels can change."
       ],
       [
         "End a shift",
-        "Can you tell a hidden counter from a clock that has really stopped? Stay in the hello project. Save a copy of the two-door Home outside the app folder, then replace app/Home.mamba with this page. Open the browser console and refresh to start the clock.",
+        "Can you tell a hidden clock from one that has really stopped? Stay in the same fullstack hello project. Back up the Home with Swap doors outside the app folder. Replace app/Home.mamba with this page. Open the browser console and refresh. The clock starts immediately because Home begins with visible set to yes.",
         "grab {Komponent} from '@codecomeup/kofu/core'\ngrab {main, h1, button, p, komponent} from '@codecomeup/kofu/view'\n\nblueprint Watch inheritsFrom Komponent\n  state: -> {ticks: 0}\n\n  tick: =>\n    @setState (before) -> {ticks: before.ticks + 1}\n\n  komponentDidMount: ->\n    @timer = setInterval @tick, 1000\n\n  komponentWillUnmount: ->\n    clearInterval @timer\n    present 'Watch stopped'\n\n  present: -> p \"Ticks · #{@state.ticks}\"\n\nblueprint Home inheritsFrom Komponent\n  state: -> {visible: yes}\n\n  change: =>\n    @setState (before) -> {visible: not before.visible}\n\n  present: ->\n    main =>\n      h1 'Night watch'\n      label = if @state.visible then 'End shift' otherwise 'Start shift'\n      button {onclick: @change}, label\n      komponent Watch if @state.visible\n\nshare {Home}",
         "app/Home.mamba",
         null,
@@ -373,7 +373,7 @@
       ],
       [
         "Who owns the interval?",
-        "Wait for two ticks. Choose End shift. Watch leaves the tree and prints Watch stopped once. Home stays mounted, so its button can bring back a fresh Watch at zero. Repeat the test. A fresh zero alone tells you that you got a new instance. Look for clearInterval to see what stopped the old timer. Hiding the text with CSS would leave that instance running."
+        "Wait for two ticks, then choose End shift. Watch leaves the tree. Its komponentWillUnmount calls clearInterval and prints “Watch stopped” once in the console. Home stays mounted. Choose Start shift to see a fresh Watch at zero. A fresh zero tells you that you got a new instance. The clearInterval call is what stopped the old timer. Hiding the text with CSS would leave that timer running."
       ],
       [
         "Move the clock up a level",
@@ -534,8 +534,14 @@
       ]
     ],
     [
-      "Go back to the first two-door Home and Counter.mamba. A group of five enters Door A and then leaves. Change both buttons to count by five. What numbers should appear after each click? Can you reset a single door without refreshing?",
-      "Change @step 1 to @step 5 and @step(-1) to @step(-5). From zero, + should show 5 and − should bring it back to 0. Door B stays at 0. Keep the reset method and Reset button from the first exercise. Raise both counts, then reset only A. B should keep its count."
+      "In hello, restore the original two-door app/Home.mamba with the doors in fixed positions. Use the labeled app/Counter.mamba with one reset method and one Reset button per door. The links below help you rebuild either file. Change only the two step amounts so groups of five can enter and leave. Refresh to start at zero. Click + then − at A. What does each door show after each click? Now raise both to 5 and reset only A. What stays put?",
+      "Change @step 1 to @step 5 and @step(-1) to @step(-5). Reuse the existing reset method and button. A goes from 0 to 5 and back to 0 while B stays at 0. Click + once at each door to reach 5 and 5. Reset A and you should see A at 0 and B still at 5.",
+      [
+        ["#counter", "Counter.mamba"],
+        ["#props", "Original two-door Home"],
+        ["#section-6", "Show the door names"],
+        ["#handlers", "Add Reset"]
+      ]
     ],
     [
       "Trace Door A",
@@ -1694,7 +1700,7 @@
       ],
       [
         "Did Tuesday get paid?",
-        "A tutor marks a $30 lesson Paid. The connection drops. Was the change saved? Save app/Home.mamba in a fullstack starter, replace it with this rehearsal and run npm run dev. Both paths leave the same old label on screen. Choose Lose the request, then Check again. Repeat with Lose the reply. Before that second check, tell a partner what the tutor actually knows.",
+        "A tutor marks a $30 lesson Paid. The connection drops. Was the change saved? In a fullstack starter, save a copy of app/Home.mamba outside the app folder. Replace Home with this rehearsal and run npm run dev. Choose Lose the request. You’ll see “Needs checking” and “Couldn’t confirm. Check again.” Choose Check again. The warning clears and the status stays “Needs checking”. Now choose Lose the reply. The same status and warning appear. What does the tutor know so far? Choose Check again. This time the warning clears and the status changes to “Paid”.",
         "grab {Komponent} from '@codecomeup/kofu/core'\ngrab {main, span, h1, p, button} from '@codecomeup/kofu/view'\n\nblueprint Home inheritsFrom Komponent\n  state: ->\n    displayed: 'Needs checking'\n    saved: 'Needs checking'\n    uncertain: no\n\n  loseReply: (didSave :: Boolean) => =>\n    @setState\n      saved: if didSave then 'Paid' otherwise 'Needs checking'\n      uncertain: yes\n\n  checkAgain: =>\n    @setState displayed: @state.saved, uncertain: no\n\n  present: ->\n    waiting = @state.uncertain\n    main =>\n      span 'FINCH · TUESDAY · $30'\n      h1 @state.displayed\n      p {role: 'status'}, (if waiting then 'Couldn’t confirm. Check again.' otherwise 'Last confirmed status')\n      if waiting\n        button {onclick: @checkAgain}, 'Check again'\n      otherwise if @state.displayed isnt 'Paid'\n        button {onclick: @loseReply yes}, 'Lose the reply'\n        button {onclick: @loseReply no}, 'Lose the request'\n\nshare {Home}",
         "app/Home.mamba",
         null,
@@ -1707,11 +1713,19 @@
       ],
       [
         "What would a real read ask?",
-        "This component plays both roles in memory so you can choose the failure. The saved field stands in for storage. A reload resets everything. In the ledger from Code Come Up 9.5, Check again reads the lesson by ID and authenticated owner. Keep the last confirmed value and a warning if that read fails too. On a successful read, show the returned status. A filtered list can then drop Paid rows."
+        "Home simulates only those two losses in memory. The saved field stands in for storage. Reload to reset the rehearsal, then restore your original Home. For a separate paper exercise, open the lesson 9.5 ledger below. Sketch two calls to GET /api/lessons/:id with fictional tutor Ari signed in for both. First use a valid ID that no lesson has. Then use the ID of a lesson belonging to another fictional tutor, Bo. The server looks up the lesson by ID and authenticated owner Ari each time. What should Ari receive? Both responses should give 404 with the same generic body, such as {\"message\":\"Not found\"}. Neither reveals whether the lesson exists or gives owner or payment details.",
+        null,
+        null,
+        null,
+        null,
+        {
+          "url": "https://codecomeup.com/learn/9-5-grand-architecture/#cut-the-line-in-two-places",
+          "label": "Lesson 9.5 · Cut the line in two places"
+        }
       ],
       [
         "Two tabs, one change",
-        "In the database, match the lesson ID, the owner and the old status Needs checking in the same update that sets Paid. If no row matched, look up the same lesson with the same owner. A Paid row can answer a retry. An absent row gives the same response as a row belonging to a different tutor. Home only simulates two outcomes. Compare a lost reply with a lost request, then restore Home. In the ledger from lesson 9.5, repeat the owner-scoped read with a nonexistent ID and again with a lesson owned by the other tutor. Can the caller tell those responses apart? This design records a status. It never charges a card."
+        "Match the lesson ID, the authenticated owner and the old status “Needs checking” in the same update that sets “Paid”. If no row matches, read by that ID and the same authenticated owner. A confirmed “Paid” can settle a retry. On a successful read, show the returned status. A filtered list can then drop Paid rows. If the read fails, keep the last confirmed status on screen with a warning. This update records a status without charging anyone."
       ],
       [
         "Two rows came back. Which two?",

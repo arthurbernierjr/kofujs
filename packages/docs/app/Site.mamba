@@ -14,7 +14,7 @@ pages = require './pages.json'
 widgets = {Counter, Toggle, List}
 # Keep the experiment next to the live control and the code ready to copy.
 experiments = {
-  Counter: 'You should get 1. Follow @step 1 into step. That 1 becomes delta in @state.count + delta. Switch to List and back to reset.'
+  Counter: 'From zero, +, +, − gives 1, 2, 1. In @step 1, the 1 becomes delta in @state.count + delta. The − button passes −1. Switch to List and back to Counter to reset to zero.'
   Toggle: 'Press the switch twice. One value controls both the label and aria-pressed.'
   List: 'Reverse the list. Sky moves to the top and keeps the same key.'
 }
@@ -391,7 +391,10 @@ blueprint Docs inheritsFrom Komponent
           # Example    The List order cannot become the Toggle value.
           div '.stage', ->
             komponent widgets[chosen], {key: chosen}
-          p '.experiment', experiments[chosen]
+          div '.experiment', ->
+            div experiments[chosen]
+            if chosen is 'Counter'
+              a '.official', {href: '/docs/components/#section-4'}, 'Follow a click →'
 
   # Method · Docs.actions
   # Give first-time readers a guided route and experienced readers an immediate
@@ -500,6 +503,11 @@ blueprint Docs inheritsFrom Komponent
     div '#practice.practice', {tabindex: -1}, ->
       strong 'Try it yourself'
       p exercise[0]
+      if exercise[2]
+        nav {'aria-label': 'Return to the examples'}, ->
+          forEvery [href, label] in exercise[2]
+            a '.official', {href}, label
+          return
       button {type: 'button', onclick: toggle, 'aria-expanded': visible}, if visible then 'Hide answer' otherwise 'Show an answer'
       if visible
         p '.solution', exercise[1]

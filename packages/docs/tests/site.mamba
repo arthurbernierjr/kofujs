@@ -235,13 +235,30 @@ browse = (browser, url) ->
   # Activate the control by its accessible role and name so the test also checks how users find it.
   # Example    page.click '.menu'
   click = (name) -> page.getByRole('button', {name, exact: yes}).click()
+  # Match the hero prediction before leaving Counter. Returning mounts a new instance.
+  count = (value) -> page.locator('.stage').getByText(value, {exact: yes}).waitFor()
+  waitForIt count '0'
+  assert.match waitForIt(page.locator('.experiment').innerText()), /1, 2, 1/
   waitForIt click '+'
-  waitForIt page.locator('.stage').getByText('1', {exact: yes}).waitFor()
+  waitForIt count '1'
+  waitForIt click '+'
+  waitForIt count '2'
   waitForIt click '−'
-  waitForIt page.locator('.stage').getByText('0', {exact: yes}).waitFor()
+  waitForIt count '1'
+  waitForIt click 'List'
+  waitForIt page.locator('.stage li').first().waitFor()
+  assert.match waitForIt(page.locator('.experiment').innerText()), /Reverse the list/
+  assert.deepEqual waitForIt(hrefs('.experiment a')), []
+  waitForIt click 'Counter'
+  waitForIt count '0'
+  assert.match waitForIt(page.locator('.experiment').innerText()), /@state\.count \+ delta/
   waitForIt click 'Toggle'
   waitForIt click 'Off'
   waitForIt page.getByText('On', {exact: yes}).waitFor()
+  assert.match waitForIt(page.locator('.experiment').innerText()), /aria-pressed/
+  assert.deepEqual waitForIt(hrefs('.experiment a')), []
+  waitForIt click 'On'
+  waitForIt page.locator('.stage button[aria-pressed=false]').waitFor()
   waitForIt click 'List'
   waitForIt click 'Reverse'
   assert.deepEqual (waitForIt page.locator('.stage li').allTextContents()), ['Sky', 'Indigo', 'Cobalt']
@@ -262,6 +279,15 @@ browse = (browser, url) ->
     assert.equal waitForIt(page.evaluate(clipboard)), shown
     compile = (parser) -> cs2js shown, {parser, bare: yes, modules: 'cjs', typeCheck: 'error'}
     assert.equal compile('fast'), compile('peg'), widget
+  # Follow the preview into the guide, then revisit each prerequisite before revealing the answer.
+  waitForIt click 'Counter'
+  waitForIt page.locator('.experiment a').click()
+  waitForIt page.waitForURL url + '/docs/components/#section-4'
+  assert.equal waitForIt(page.locator(':target').innerText()), 'Read a click from bottom to top'
+  forEvery anchor in ['#counter', '#props', '#section-6', '#handlers']
+    waitForIt page.locator(".practice a[href='#{anchor}']").click()
+    waitForIt page.waitForURL url + '/docs/components/' + anchor
+    assert.equal waitForIt(page.locator('h2:target').count()), 1
   assert.deepEqual errors, []
   waitForIt context.close()
 
