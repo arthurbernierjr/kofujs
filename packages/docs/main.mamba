@@ -87,13 +87,6 @@ build = ->
   pages.forEach each
   present "Exported #{pages.length} pages to dist/site."
 
-# sitePort reads the numeric directory above the checkout, including a
-# suffix such as "3000-demo". An explicit PORT wins, even zero in tests.
-sitePort = ->
-  folder = process.cwd().split(require('node:path').sep).at(-4) or ''
-  digits = folder.match /^([1-9][0-9]{3,4})(?:-|$)/
-  Number(process.env.PORT ? digits?[1] ? 0)
-
 # Function · preview
 # Serve generated files locally and return a real 404 for missing pages during preview.
 # First step    app = express()
@@ -108,7 +101,8 @@ preview = ->
   # Function · ready
   # Print the assigned address only once the web server is ready to accept a connection.
   # Example    ready()
-  ready = -> present "http://localhost:#{server.address().port}/"
-  server = app.listen sitePort(), '127.0.0.1', ready
+  ready = -> present "kofu.codecomeup.com running on http://localhost:#{server.address().port}"
+  server = app.listen 8008, '127.0.0.1'
+  server.once 'listening', ready
 
 if process.argv[2] is 'preview' then preview() otherwise build()
