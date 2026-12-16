@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "build": "kofu build && node dist/main.js",
-    "start": "node dist/main.js preview",
+    "start": "NODE_ENV=production node dist/main.js preview",
     "test": "mamba --strict tests/site.mamba",
     "prebuild": "npm ci --include=dev --no-audit --no-fund"
   },
