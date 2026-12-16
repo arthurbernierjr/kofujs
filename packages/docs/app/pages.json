@@ -1270,15 +1270,27 @@
       ],
       [
         "One machine, two origins",
-        "Use the fullstack greeting on your laptop. Follow “Start the built server” in CLI and builds. In the ignored .env set PORT=3000 and KOFU_ORIGIN=http://127.0.0.1:3000. Generate at least 32 random bytes for KOFU_SESSION_KEY and store the encoded text there too. Run npm run build and then npm start. Open that address in a fresh tab. Click Say hello and check for Hello again. Now open http://localhost:3000 in another tab. If localhost reaches the same server, will the same button work? If the page won’t open, your browser may be trying an IPv6 address while the starter listens on IPv4. Return to the numeric address."
+        "Use the unmodified fullstack greeting from Getting started. Stop the development server and work in the project root with the runtime dependencies installed. Follow the linked setup to create an ignored .env with PORT=3000, KOFU_ORIGIN=http://127.0.0.1:3000 and a private KOFU_SESSION_KEY encoded from at least 32 random bytes. Run npm run build and then npm start. If the process exits, check the settings in .env. Leave the server running for both exercises.",
+        null,
+        null,
+        null,
+        null,
+        {
+          "url": "/docs/cli/#start-built-server",
+          "label": "Start the built server in CLI and builds"
+        }
+      ],
+      [
+        "Change just the host",
+        "Open http://127.0.0.1:3000 in a fresh tab. Click Say hello and look for Hello again. Now open http://localhost:3000 in a second tab. Will the same button work? If only localhost fails to connect, your browser may be trying IPv6 while the starter listens on IPv4. Use the numeric address and try the next test to see a refused request."
       ],
       [
         "Read the first failed POST",
-        "Both tabs can receive the first greeting. In the second, click Say hello and look for Try again. In Network, the session request returns 403 with Origin rejected. An origin combines the scheme, host and port. The host changed even though the computer didn’t. Return to the configured address and try again. When deploying, send visitors to one canonical HTTPS origin before loading the app. A certificate covering two names still leaves you with two origins."
+        "If the second tab connects, click Say hello there and look for Try again. In Network, the first session POST returns 403 with Origin rejected. This time the server answered and refused the request. An origin combines the scheme, host and port. The host changed even though the computer didn’t. Return to the configured address and try again. When deploying, send visitors to one canonical HTTPS origin before loading the app. A certificate covering two names still leaves you with two origins."
       ],
       [
         "Can a test see the refusal?",
-        "Start the fullstack greeting at http://127.0.0.1:3000 with that exact KOFU_ORIGIN as in the previous exercise. Install supertest@7.3.2 as a development dependency. In a second terminal, save this file beside package.json and run npx mamba --strict session.mamba. Both requests go to your local app. The example address appears only in a header.",
+        "Keep the built greeting running at http://127.0.0.1:3000. In a second terminal in the same project root, run npm install --save-dev supertest@7.3.2. Save the code below as session.mamba beside package.json and run npx mamba --strict session.mamba. Both requests go to your local app. The example address appears only in a header.",
         "grab request from 'supertest'\n\nsite = 'http://127.0.0.1:3000'\npost = (origin) ->\n  request(site).post('/_kofu/session').set('Origin', origin).send {}\n\ndenied = waitForIt post 'https://visitor.example'\nunless denied.status is 403\n  panic make Error 'Unexpected response for the visitor'\npresent 'Other origin', denied.status\n\naccepted = waitForIt post site\nunless accepted.status is 200 and accepted.body.token?.length\n  panic make Error 'Expected a session token'\npresent 'Configured origin', accepted.status\npresent 'Token present'",
         "session.mamba"
       ],
@@ -1805,7 +1817,15 @@
       ],
       [
         "Start the built server",
-        "Keep the runtime dependencies installed. Set PORT, KOFU_ORIGIN and KOFU_SESSION_KEY before starting. Development supplied defaults for the last two. For a local check with PORT=3000, set KOFU_ORIGIN=http://127.0.0.1:3000 in .env and open that exact address after starting. Use the public HTTPS origin in production, with no path or trailing slash."
+        "Keep the runtime dependencies installed. Set PORT, KOFU_ORIGIN and KOFU_SESSION_KEY before starting. Development supplied defaults for the last two. For a local check with PORT=3000, set KOFU_ORIGIN=http://127.0.0.1:3000 in .env and open that exact address after starting. Use the public HTTPS origin in production, with no path or trailing slash.",
+        null,
+        null,
+        null,
+        null,
+        {
+          "anchor": "start-built-server",
+          "topic": "Start the built server"
+        }
       ],
       [
         "Keep the session key private",
